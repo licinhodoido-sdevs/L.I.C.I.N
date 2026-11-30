@@ -1,0 +1,99 @@
+const projeto = "ypvixkrrtivrgeilzjff";
+const tickerValido = /^[A-Z]{4}[0-9]{1,2}$/;
+const publicos = new Set(["PETR4", "VALE3", "MGLU3", "ITUB4"]);
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+type Cotacao = { preco: number; data: string; fonte: "brapi" };
+type LinhaCache = { ticker: string; preco: number; data_mercado: string };
+
+function responder(corpo: object, status = 200) {
+  return Response.json(corpo, { status, headers: { ...cors, "Cache-Control": "no-store" } });
+}
+
+async function buscar(ticker: string, token?: string): Promise<LinhaCache | null> {
+  if (!token && !publicos.has(ticker)) return null;
+  try {
+    const r = await fetch("https://brapi.dev/api/quote/" + ticker, {
+      headers: token ? { Authorization: "Bearer " + token } : {},
+      redirect: "error",
+      signal: AbortSignal.timeout(5500),
+    });
+    if (!r.ok) return null;
+    const { results } = await r.json();
+    if (!Array.isArray(results)) return null;
+    const item = results.find(q => q?.symbol === ticker && q.currency === "BRL");
+    const preco = item?.regularMarketPrice;
+    const momento = item?.regularMarketTime;
+    if (!Number.isFinite(preco) || preco <= 0 || typeof momento !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}T/.test(momento) || !Number.isFinite(Date.parse(momento))) return null;
+    return { ticker, preco, data_mercado: new Date(momento).toISOString() };
+  } catch {
+    return null;
+  }
+}
+
+Deno.serve(async requisicao => {
+  if (requisicao.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  if (requisicao.method !== "POST") return responder({ erro: "Use POST." }, 405);
+  const autenticacao = requisicao.headers.get("Authorization");
+  if (!autenticacao?.startsWith("Bearer ")) return responder({ erro: "Entre na conta." }, 401);
+  const url = Deno.env.get("SUPABASE_URL");
+  const publicavel = Deno.env.get("SUPABASE_ANON_KEY");
+  const legado = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const idDeploy = Deno.env.get("DENO_DEPLOYMENT_ID");
+  if (!url || !publicavel || !legado || (idDeploy && !idDeploy.startsWith(projeto + "_"))) {
+    return responder({ erro: "Configure a função no projeto do Licin." }, 503);
+  }
+  try {
+    const user = await fetch(url + "/auth/v1/user", {
+      headers: { apikey: publicavel, Authorization: autenticacao },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!user.ok || (await user.json()).role !== "authenticated") return responder({ erro: "Sessão inválida." }, 401);
+    const texto = await requisicao.text();
+    if (texto.length > 2048) return responder({ erro: "Solicitação muito grande." }, 413);
+    let tickers;
+    try { ({ tickers } = JSON.parse(texto)); }
+    catch { return responder({ erro: "Informe os códigos dos ativos." }, 400); }
+    if (!Array.isArray(tickers) || tickers.length > 20 ||
+        tickers.some(ticker => typeof ticker !== "string" || !tickerValido.test(ticker))) {
+      return responder({ erro: "Informe até 20 códigos de ativos da B3." }, 400);
+    }
+    if (!tickers.length) return responder({ cotacoes: {} });
+    const lista: string[] = [...new Set<string>(tickers)];
+    const cache = new URL(url + "/rest/v1/cotacoes_cache");
+    cache.searchParams.set("ticker", "in.(" + lista.join(",") + ")");
+    cache.searchParams.set("select", "ticker,preco,data_mercado");
+    cache.searchParams.set("consultado_em", "gte." + new Date(Date.now() - 600000).toISOString());
+    const headers = { apikey: legado, Authorization: "Bearer " + legado };
+    const resposta = await fetch(cache, { headers, signal: AbortSignal.timeout(8000) });
+    if (!resposta.ok) return responder({ erro: "Cache indisponível." }, 503);
+    const linhas: LinhaCache[] = await resposta.json();
+    const cotacoes: Record<string, Cotacao> = {};
+    const adicionar = (q: LinhaCache) => {
+      cotacoes[q.ticker] = { preco: q.preco, data: q.data_mercado, fonte: "brapi" };
+    };
+    linhas.forEach(adicionar);
+    const faltantes = lista.filter(ticker => !Object.hasOwn(cotacoes, ticker));
+    const token = Deno.env.get("BRAPI_TOKEN");
+    const novos = (await Promise.all(faltantes.map(ticker => buscar(ticker, token))))
+      .filter((valor): valor is LinhaCache => valor !== null);
+    if (novos.length) {
+      novos.forEach(adicionar);
+      try {
+        await fetch(url + "/rest/v1/rpc/licin_guardar_cotacoes", {
+          method: "POST",
+          headers: { ...headers, "Content-Type": "application/json" },
+          body: JSON.stringify({ registros: novos }),
+          signal: AbortSignal.timeout(8000),
+        });
+      } catch { /* A cotação da fonte segue válida quando o cache falha. */ }
+    }
+    return responder({ cotacoes });
+  } catch {
+    return responder({ erro: "Serviço de cotações indisponível." }, 503);
+  }
+});

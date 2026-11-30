@@ -1,0 +1,211 @@
+(() => {
+  'use strict';
+
+  const tiposDisponiveis = ['Dividendo', 'JCP'];
+  const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+  const moedaUnitario = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 8 });
+  const nomesMes = new Intl.DateTimeFormat('pt-BR', { month: 'short', timeZone: 'UTC' });
+  const mesesAno = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+  const dataBR = iso => iso.split('-').reverse().join('/');
+  const diasEntre = (inicio, fim) => (Date.parse(fim) - Date.parse(inicio)) / 86400000;
+  function centavosExatos(evento) {
+    const unidades = BigInt(Math.round(evento.valorPorAcao * 1e8));
+    return (unidades * BigInt(evento.quantidadeElegivel) + 500000n) / 1000000n;
+  }
+  const totalBrutoCentavos = evento => Number(centavosExatos(evento));
+  const formatarCentavos = centavos => moeda.format(`${centavos / 100n}.${String(centavos % 100n).padStart(2, '0')}`);
+  const valorBruto = evento => formatarCentavos(centavosExatos(evento));
+
+  function resumoAnual(direitos, ano) {
+    const meses = mesesAno.map(mes => ({ mes, Dividendo: 0n, JCP: 0n }));
+    const totais = { Dividendo: 0n, JCP: 0n };
+    const pagamentos = direitos.filter(evento => evento.pagamento.slice(0, 4) === String(ano));
+    for (const evento of pagamentos) {
+      const mes = Number(evento.pagamento.slice(5, 7)) - 1;
+      const centavos = centavosExatos(evento);
+      meses[mes][evento.tipo] += centavos;
+      totais[evento.tipo] += centavos;
+    }
+    return { meses, totais, pagamentos };
+  }
+
+  function obterDireitos(anuncios, quantidadeNaData) {
+    return anuncios.map(evento => ({
+      ...evento,
+      quantidadeElegivel: quantidadeNaData
+        ? quantidadeNaData(evento.ticker, evento.dataCom)
+        : evento.quantidadeElegivel,
+    })).filter(evento => evento.quantidadeElegivel > 0)
+      .sort((a, b) => a.pagamento.localeCompare(b.pagamento));
+  }
+
+  function calcularAvisos(agenda, referencia, { dias = 7, tipos = tiposDisponiveis, lidos = new Set() } = {}) {
+    return obterDireitos(agenda).map(evento => ({
+      ...evento,
+      diasAte: diasEntre(referencia, evento.pagamento),
+      lido: lidos.has(evento.id),
+    })).filter(evento => tipos.includes(evento.tipo) && evento.diasAte >= 0 && evento.diasAte <= dias);
+  }
+
+  function quando(dias) {
+    if (dias === 0) return 'Hoje';
+    if (dias === 1) return 'Amanhã';
+    return 'Em ' + dias + ' dias';
+  }
+
+  function calendario(iso) {
+    const mes = nomesMes.format(new Date(iso)).replace('.', '');
+    return `<time class="av-data" datetime="${iso}" aria-label="${dataBR(iso)}">
+      <span>${mes}</span><strong>${iso.slice(-2)}</strong></time>`;
+  }
+
+  function resumoEvento(evento) {
+    return `<li class="av-linha">
+      ${calendario(evento.pagamento)}
+      <div class="av-ident"><strong>${evento.ticker}</strong><small>${evento.tipo}</small></div>
+      <span class="av-valor">${valorBruto(evento)}</span>
+    </li>`;
+  }
+
+  function linhaAgenda(evento, situacao = '') {
+    return `<li class="av-linha av-linha-agenda">
+      ${calendario(evento.pagamento)}
+      <div class="av-ident"><strong>${evento.ticker}</strong>
+        <small>${evento.tipo} · Data-com ${dataBR(evento.dataCom)}</small>
+        <small>${evento.quantidadeElegivel} ações × ${moedaUnitario.format(evento.valorPorAcao)} por ação</small>
+        ${situacao ? `<small>${situacao}</small>` : ''}
+      </div><div class="av-total"><small>Valor bruto</small><strong>${valorBruto(evento)}</strong></div>
+    </li>`;
+  }
+
+  function linhaAviso(evento) {
+    const textoBotao = evento.lido ? 'Marcar como não lido' : 'Marcar como lido';
+    return `<li class="av-aviso">
+      <div class="av-aviso-topo"><strong>${evento.ticker}</strong><span>${quando(evento.diasAte)}</span></div>
+      <div>${evento.tipo} · ${valorBruto(evento)} brutos</div>
+      <small>Pagamento previsto em ${dataBR(evento.pagamento)}.</small>
+      <button type="button" class="av-leitura" data-leitura="${evento.id}" aria-label="${textoBotao} · ${evento.ticker}">${textoBotao}</button>
+    </li>`;
+  }
+
+  function lista(itens, htmlLinha, mensagemVazia) {
+    return itens.length
+      ? `<ul class="av-lista">${itens.map(item => htmlLinha(item)).join('')}</ul>`
+      : `<p class="av-vazio">${mensagemVazia}</p>`;
+  }
+
+  function situacaoPagamento(pagamento, referencia) {
+    if (pagamento < referencia) return 'Data prevista já passou · crédito a conferir';
+    return pagamento === referencia ? 'Pagamento previsto para hoje' : 'Pagamento futuro previsto';
+  }
+
+  function linhaMensal(rotulo, valores) {
+    return `<tr><th scope="row">${rotulo}</th><td>${formatarCentavos(valores.Dividendo)}</td>
+      <td>${formatarCentavos(valores.JCP)}</td><td>${formatarCentavos(valores.Dividendo + valores.JCP)}</td></tr>`;
+  }
+
+  function montar({ agenda, painel, contador, resumo, dataReferencia, quantidadeNaData, obterAnuncios }) {
+    const lidos = new Set();
+    agenda.innerHTML = `<section class="av-agenda av-anual">
+      <div class="av-cabecalho-anual"><h2>Proventos por ano</h2>
+        <label class="av-filtro">Ano do pagamento <select name="av-ano"></select></label>
+      </div>
+      <p class="av-contexto">Valores brutos calculados com a quantidade de ações na data-com.</p>
+      <div class="av-rolagem" tabindex="0" role="region" aria-label="Proventos mensais">
+        <table class="av-mensal"><thead><tr><th scope="col">Mês</th><th scope="col">Dividendos</th>
+          <th scope="col">JCP</th><th scope="col">Total bruto</th></tr></thead>
+          <tbody data-av-meses></tbody><tfoot data-av-totais></tfoot>
+        </table>
+      </div>
+      <details class="av-detalhes"><summary>Pagamentos do ano <span data-av-contagem></span></summary>
+        <div data-av-pagamentos></div>
+      </details>
+    </section><section class="av-agenda">
+      <h2>Próximos pagamentos</h2>
+      <p class="av-contexto">Pagamentos cadastrados a partir de ${dataBR(dataReferencia)}</p>
+      <label class="av-filtro">Tipo de provento
+        <select name="av-agenda-tipo"><option value="">Todos</option><option value="Dividendo">Dividendos</option><option value="JCP">JCP</option></select>
+      </label><div data-agenda-lista></div></section>`;
+    painel.innerHTML = `<div class="av-painel">
+      <fieldset class="av-preferencias"><legend>Receber avisos de pagamento</legend>
+        <div class="av-tipos">
+          <label><input type="checkbox" value="Dividendo" checked> Dividendos</label>
+          <label><input type="checkbox" value="JCP" checked> JCP</label>
+        </div>
+        <label class="av-filtro">Antecedência
+          <select name="av-prazo">
+            <option value="0">No dia do pagamento</option><option value="7" selected>Até 7 dias antes</option><option value="30">Até 30 dias antes</option>
+          </select>
+        </label>
+      </fieldset>
+      <p data-status class="av-contexto" role="status"></p><div data-avisos-lista></div></div>`;
+
+    const seletorAno = agenda.querySelector('[name="av-ano"]');
+    const filtroAgenda = agenda.querySelector('[name="av-agenda-tipo"]');
+    const listaAgenda = agenda.querySelector('[data-agenda-lista]');
+    const status = painel.querySelector('[data-status]');
+    const prazo = painel.querySelector('select');
+    const listaPainel = painel.querySelector('[data-avisos-lista]');
+    const checkboxes = [...painel.querySelectorAll('input[type="checkbox"]')];
+
+    function atualizarAnual(direitos) {
+      const anoAtual = dataReferencia.slice(0, 4);
+      const anos = [...new Set([anoAtual, ...direitos.map(evento => evento.pagamento.slice(0, 4))])].sort().reverse();
+      const selecionado = anos.includes(seletorAno.value) ? seletorAno.value : anoAtual;
+      if (seletorAno.dataset.anos !== anos.join(',')) {
+        seletorAno.replaceChildren(...anos.map(ano => new Option(ano, ano)));
+        seletorAno.dataset.anos = anos.join(',');
+      }
+      seletorAno.value = selecionado;
+      const relatorio = resumoAnual(direitos, selecionado);
+      agenda.querySelector('[data-av-meses]').innerHTML = relatorio.meses.map(m => linhaMensal(m.mes, m)).join('');
+      agenda.querySelector('[data-av-totais]').innerHTML = linhaMensal('Ano', relatorio.totais);
+      agenda.querySelector('[data-av-contagem]').textContent = '(' + relatorio.pagamentos.length + ')';
+      agenda.querySelector('[data-av-pagamentos]').innerHTML = lista(relatorio.pagamentos,
+        evento => linhaAgenda(evento, situacaoPagamento(evento.pagamento, dataReferencia)),
+        'Nenhum provento com direito registrado neste ano.');
+    }
+
+    function atualizar() {
+      const direitos = obterDireitos(obterAnuncios(), quantidadeNaData);
+      atualizarAnual(direitos);
+      const previstos = direitos.filter(evento => evento.pagamento >= dataReferencia);
+      const avisos = calcularAvisos(previstos, dataReferencia, {
+        dias: Number(prazo.value),
+        tipos: checkboxes.filter(campo => campo.checked).map(campo => campo.value),
+        lidos,
+      });
+      const naoLidos = avisos.filter(evento => !evento.lido).length;
+      const descricao = naoLidos === 1 ? '1 aviso não lido' : naoLidos + ' avisos não lidos';
+      contador.textContent = String(naoLidos);
+      contador.hidden = naoLidos === 0;
+      const sino = contador.closest('button');
+      if (sino) sino.setAttribute('aria-label', 'Notificações de proventos · ' + descricao);
+      status.textContent = descricao + ' · ' + dataBR(dataReferencia);
+      listaPainel.innerHTML = lista(avisos, linhaAviso, 'Nenhum aviso para os tipos e a antecedência selecionados.');
+      const filtrados = previstos.filter(evento => !filtroAgenda.value || evento.tipo === filtroAgenda.value);
+      listaAgenda.innerHTML = lista(filtrados, linhaAgenda, 'Nenhum pagamento previsto para este filtro.');
+      resumo.innerHTML = lista(previstos.slice(0, 3), resumoEvento, 'Nenhum pagamento previsto para esta carteira.');
+      if (previstos.length) resumo.insertAdjacentHTML('beforeend', '<small class="av-nota">Valores brutos previstos</small>');
+    }
+
+    painel.addEventListener('change', atualizar);
+    seletorAno.addEventListener('change', atualizar);
+    filtroAgenda.addEventListener('change', atualizar);
+    listaPainel.addEventListener('click', evento => {
+      const botao = evento.target.closest('button[data-leitura]');
+      if (!botao) return;
+      const id = botao.dataset.leitura;
+      if (lidos.has(id)) lidos.delete(id);
+      else lidos.add(id);
+      atualizar();
+      listaPainel.querySelector(`[data-leitura="${CSS.escape(id)}"]`)?.focus();
+    });
+    atualizar();
+    return { atualizar, limparLeituras() { lidos.clear(); } };
+  }
+
+  const api = { calcularAvisos, obterDireitos, totalBrutoCentavos, resumoAnual, montar };
+  globalThis.LicinAvisos = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})();
