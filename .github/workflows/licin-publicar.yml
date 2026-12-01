@@ -1,0 +1,91 @@
+name: Publicar L.I.C.I.N
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['.github/workflows/licin-publicar.yml']
+  schedule:
+    - cron: '19 10 * * *'
+  workflow_dispatch:
+    inputs:
+      atualizar_dados:
+        description: Atualizar as divulgações públicas da CVM
+        type: boolean
+        default: false
+      publicar:
+        description: Publicar no GitHub Pages
+        type: boolean
+        default: true
+
+concurrency:
+  group: licin-pages
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  preparar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    env:
+      TZ: America/Sao_Paulo
+    steps:
+      - name: Obter arquivos do L.I.C.I.N
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: ${{ github.event_name == 'schedule' || (inputs.atualizar_dados && inputs.publicar) }}
+
+      - name: Configurar Python
+        if: github.event_name == 'schedule' || inputs.atualizar_dados
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Atualizar fontes públicas
+        if: github.event_name == 'schedule' || inputs.atualizar_dados
+        run: |
+          python -m pip install pypdf==7.2.0
+          python scripts/atualizar-empresas.py
+          python scripts/atualizar-comunicados.py --limite-pdfs 120
+          node scripts/atualizar-alertas-mercado.cjs
+          git diff --check -- dados
+
+      - name: Preparar arquivos públicos do app
+        run: |
+          node --test tests/*.test.cjs
+          mkdir -p "$RUNNER_TEMP/licin"
+          cp -- .nojekyll index.html manifest.webmanifest *.js *.css "$RUNNER_TEMP/licin/"
+          cp -r -- icons dados "$RUNNER_TEMP/licin/"
+
+      - name: Guardar o pacote para publicação
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/licin
+
+      - name: Guardar as divulgações públicas para a próxima coleta
+        if: github.event_name == 'schedule' || (inputs.atualizar_dados && inputs.publicar)
+        run: |
+          git add -- dados/
+          if ! git diff --cached --quiet; then
+            git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Atualiza divulgações públicas da CVM"
+            git push origin HEAD:main
+          fi
+
+  publicar:
+    if: github.event_name != 'workflow_dispatch' || inputs.publicar
+    needs: preparar
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publicacao.outputs.page_url }}
+    steps:
+      - name: Publicar o pacote
+        id: publicacao
+        uses: actions/deploy-pages@v4
