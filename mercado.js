@@ -3,7 +3,7 @@
   const publicos = new Set(["PETR4", "VALE3", "MGLU3", "ITUB4"]);
   const simbolo = /^[A-Z][A-Z0-9]{3}[0-9]{1,2}$/;
   const cache = new Map();
-  const validade = 10 * 60_000;
+  const validade = 60_000;
 
   function normalizar(tickers) {
     if (!Array.isArray(tickers)) throw new TypeError("Informe uma lista de ativos.");

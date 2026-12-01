@@ -25,6 +25,7 @@
     const feedback = elemento.querySelector('[data-sessao-status]');
     let sessao = null;
     let emAndamento = false;
+    let revisao = 0;
 
     async function requisitar(path, { chave, accessToken }, corpo) {
       const headers = { apikey: chave };
@@ -39,6 +40,8 @@
       if (!resposta.ok) {
         if (resposta.status === 401 || resposta.status === 403) throw new Error('Acesso recusado pelo projeto do Licin. Confira a chave publicável e o usuário do app.');
         const erro = texto ? JSON.parse(texto) : {};
+        if (erro.code === 'PT409') throw new Error('O lançamento mudou em outra sessão. Feche e reabra a edição.');
+        if (erro.code === 'PT404') throw new Error('O lançamento não está disponível na sua carteira.');
         if (erro.message?.startsWith('Saldo insuficiente')) throw new Error(erro.message);
         if (erro.code === 'PGRST202') throw new Error('A estrutura do Licin ainda precisa ser instalada no Supabase.');
         if (path.startsWith('/auth')) throw new Error('Não foi possível entrar. Confira o e-mail e a senha do usuário do app.');
@@ -107,6 +110,7 @@
       if (emAndamento) return;
       const anterior = sessao;
       sessao = null;
+      revisao++;
       onEstado({ conectado: false });
       secao.hidden = true;
       form.hidden = false;
@@ -114,13 +118,15 @@
       if (anterior) requisitar('/auth/v1/logout?scope=local', anterior, {}).catch(() => {});
     });
 
-    async function inserir(dados, id) {
+    async function gravar(path, corpo) {
       const contexto = sessao;
       if (!contexto || emAndamento) throw new Error('Abra a carteira do Supabase antes de salvar.');
+      if (!navigator.onLine) throw new Error('Você está sem internet. Reconecte para salvar no Supabase.');
+      revisao++;
       emAndamento = true;
       sair.disabled = true;
       try {
-        await requisitar('/rest/v1/rpc/licin_registrar', contexto, { p_id: id, p_dados: dados });
+        await requisitar(path, contexto, corpo);
         onDados(await carregar(contexto));
       } finally {
         emAndamento = false;
@@ -128,8 +134,20 @@
       }
     }
 
+    async function recarregar() {
+      const contexto = sessao;
+      if (!contexto || emAndamento || !navigator.onLine) return false;
+      const leitura = ++revisao;
+      const dados = await carregar(contexto);
+      if (sessao !== contexto || leitura !== revisao || emAndamento) return false;
+      onDados(dados);
+      return true;
+    }
+
     return {
-      inserir,
+      inserir: (dados, id) => gravar('/rest/v1/rpc/licin_registrar', { p_id: id, p_dados: dados }),
+      editar: (dados, id, esperado) => gravar('/rest/v1/rpc/licin_editar', { p_id: id, p_dados: dados, p_esperado: esperado }),
+      recarregar,
       get conectado() { return Boolean(sessao); },
       credenciaisMercado() { return sessao ? { ...sessao } : {}; },
     };

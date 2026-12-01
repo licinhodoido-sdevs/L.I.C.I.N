@@ -1,0 +1,324 @@
+(() => {
+  'use strict';
+
+  const CVM = 'https://dados.cvm.gov.br';
+  const CVM_DOCUMENTOS = 'https://www.rad.cvm.gov.br/ENET/frmConsultaExternaCVM.aspx';
+  const BRAPI = 'https://brapi.dev/docs/acoes';
+  const PUBLICOS = ['PETR4', 'VALE3', 'MGLU3', 'ITUB4'];
+  const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+  const unitario = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 6 });
+  const compacto = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', notation: 'compact', maximumFractionDigits: 2 });
+  const percentual = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' });
+  const dataISO = /^\d{4}-\d{2}-\d{2}$/;
+  const codigo = /^[A-Z]{4}[0-9]{1,2}$/;
+  const fecha = n => Number.isFinite(n) ? moeda.format(n) : '—';
+  const dataBR = data => typeof data === 'string' && dataISO.test(data.slice(0, 10)) ? data.slice(0, 10).split('-').reverse().join('/') : '—';
+  const html = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function link(url, titulo, classe = 'text-link') {
+    try {
+      const alvo = new URL(url);
+      if (alvo.protocol === 'http:' && /(?:^|\.)cvm\.gov\.br$/i.test(alvo.hostname)) alvo.protocol = 'https:';
+      if (alvo.protocol !== 'https:' || alvo.username || alvo.password) return '';
+      return '<a class="' + classe + '" href="' + html(alvo.href) + '" target="_blank" rel="noopener noreferrer">' + html(titulo) + '</a>';
+    } catch { return ''; }
+  }
+
+  function detalhes(conteudo) {
+    return conteudo ? '<details><summary>Detalhes e fontes</summary>' + conteudo + '</details>' : '';
+  }
+
+  async function obterJSON(url, ausente = false) {
+    const resposta = await fetch(url, { signal: AbortSignal.timeout(12000), cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+    if (resposta.status === 404 && ausente) return null;
+    if (!resposta.ok) throw new Error('Fonte indisponível.');
+    return resposta.json();
+  }
+
+  function acompanharSetor(setor, nome) {
+    const texto = (setor + ' ' + nome).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    if (/banco|intermediacao financ|bancario/.test(texto)) return 'Confira carteira de crédito, inadimplência acima de 90 dias, provisões, ROE e índice de Basileia.';
+    if (/energia eletr|eletric|transmiss|geracao|distribuicao de energia/.test(texto)) return 'Confira geração ou energia distribuída, disponibilidade das instalações, receita regulatória, perda de energia e investimentos.';
+    if (/petroleo|mineracao|siderurgia|metalurgia/.test(texto)) return 'Confira volumes, preço realizado, custo por unidade, investimentos e dívida.';
+    if (/varejo|comercio/.test(texto)) return 'Confira vendas nas mesmas lojas, margens, estoques e geração de caixa.';
+    if (/seguro|previdencia/.test(texto)) return 'Confira prêmios, sinistralidade, índice combinado, provisões e solvência.';
+    if (/saneamento|agua e esgoto/.test(texto)) return 'Confira volume faturado, perdas, tarifas, investimentos e endividamento.';
+    if (/telecomunic/.test(texto)) return 'Confira base de clientes, receita por cliente, cancelamentos, investimentos e dívida.';
+    return 'Compare o desempenho operacional, a geração de caixa, o endividamento e os riscos citados no release.';
+  }
+
+  function celula(valor) {
+    return Number.isFinite(valor) ? '<span title="' + html(fecha(valor)) + '">' + html(compacto.format(valor)) + '</span>' : '—';
+  }
+
+  function linha(rotulo, atual, anterior) {
+    return '<tr><th scope="row">' + html(rotulo) + '</th><td>' + celula(atual) + '</td><td>' + celula(anterior) + '</td></tr>';
+  }
+
+  function resultado(periodos, indice) {
+    const p = periodos[indice];
+    if (!p) return '<section class="cartao analise-cartao"><h2>Balanço e resultado</h2><p>Sem demonstração vinculada a este ativo. Consulte os documentos oficiais da CVM.</p>' + link(CVM_DOCUMENTOS, 'Consultar na CVM') + '</section>';
+    const comparacao = LicinValuation.resultado(p.lucro, p.lucroAnterior);
+    const destaque = comparacao ? '<p class="analise-destaque ' +
+      (comparacao.diferenca > 0 ? 'positivo' : comparacao.diferenca < 0 ? 'negativo' : '') + '">' +
+      html(comparacao.rotulo) + (comparacao.variacao == null ? '' : ' · ' + html(percentual.format(comparacao.variacao))) +
+      ' <span>em relação ao mesmo período anterior</span></p>' : '<p>Sem lucro comparável no mesmo período anterior.</p>';
+    const dados = linha(p.rotuloReceita || 'Receita', p.receita, p.receitaAnterior) + linha(p.rotuloLucro || 'Lucro líquido', p.lucro, p.lucroAnterior);
+    const momento = dataBR(p.inicio) === '—' ? dataBR(p.fim) : dataBR(p.inicio) + ' a ' + dataBR(p.fim);
+    const opcoes = periodos.map((periodo, i) => '<option value="' + i + '"' + (i === indice ? ' selected' : '') + '>' +
+      html(periodo.tipo + ' · ' + dataBR(periodo.fim)) + '</option>').join('');
+    return '<section class="cartao analise-cartao"><div class="analise-topo"><h2>Balanço e resultado</h2><label>Período <select data-periodo-empresa>' + opcoes + '</select></label></div>' +
+      '<p>' + html(momento) + ' · ' + html(p.escopo || 'escopo não identificado') +
+      (p.entregueEm ? ' · Entregue em ' + dataBR(p.entregueEm) : '') + '</p>' + destaque +
+      '<div class="tabela-area" role="region" aria-label="Comparação de resultados" tabindex="0"><table><thead><tr><th scope="col">DRE</th><th scope="col">Período</th><th scope="col">Ano anterior</th></tr></thead><tbody>' +
+      dados + '</tbody></table></div><dl class="analise-valores"><div><dt>Ativo total</dt><dd>' + celula(p.ativo) +
+      '</dd></div><div><dt>Passivo exigível</dt><dd>' + celula(p.passivo) + '</dd></div><div><dt>Patrimônio líquido</dt><dd>' +
+      celula(p.patrimonio) + '</dd></div></dl>' + detalhes(link(p.documento, 'Abrir demonstração na CVM')) + '</section>';
+  }
+
+  function secaoSetor(empresa, periodo) {
+    const metricas = Array.isArray(periodo?.metricas) ? periodo.metricas.filter(item => Number.isFinite(item.valor)) : [];
+    const lista = metricas.map(item => '<div><dt>' + html(item.rotulo) + '</dt><dd>' + celula(item.valor) + '</dd>' +
+      (Number.isFinite(item.anterior) && item.referenciaAnterior ?
+        '<dd class="analise-valor-anterior">' + html(dataBR(item.referenciaAnterior)) + ' · ' + celula(item.anterior) + '</dd>' : '') + '</div>').join('');
+    return '<section class="cartao analise-cartao"><h2>Indicadores do setor</h2>' +
+      (lista ? '<dl class="analise-valores">' + lista + '</dl>' : '<p>Sem indicadores setoriais comparáveis na demonstração selecionada.</p>') +
+      '<p>' + html(acompanharSetor(empresa?.setor || '', empresa?.nome || '')) + '</p></section>';
+  }
+
+  function listarDocumentos(itens) {
+    return '<ul class="analise-documentos">' + itens.map(item => {
+      const titulo = item.titulo || item.tipo || 'Documento';
+      return '<li><span>' + html(dataBR(item.data)) + '</span>' + (link(item.url, titulo) || html(titulo)) +
+        '<small>' + html(item.tipo || 'CVM') + '</small></li>';
+    }).join('') + '</ul>';
+  }
+
+  function pontosRelease(release) {
+    const texto = release?.resumo;
+    const pontos = Array.isArray(texto) ? texto : Array.isArray(texto?.destaques) ? texto.destaques : [];
+    if (!pontos.length) return '<p>Sem resumo disponível para este release. Abra o original para consultar os destaques.</p>';
+    return '<ul class="analise-release">' + pontos.slice(0, 10).map(ponto => {
+      const item = typeof ponto === 'string' ? ponto : ponto.texto || ponto.resumo || ponto.trecho || '';
+      return item ? '<li>' + html(item) + '</li>' : '';
+    }).join('') + '</ul>';
+  }
+
+  function documentos(dados, estado, empresa, ticker, hoje) {
+    const releases = Array.isArray(dados?.releases) ? dados.releases : [];
+    const fatos = Array.isArray(dados?.fatos) ? dados.fatos : [];
+    const agenda = Array.isArray(dados?.agenda) ? dados.agenda : [];
+    const divulgacoes = (Array.isArray(dados?.divulgacoes) ? dados.divulgacoes : dados?.proximaDivulgacao ? [dados.proximaDivulgacao] : [])
+      .filter(item => dataISO.test(item?.data) && item.data >= hoje);
+    const proximo = divulgacoes[0];
+    const release = releases[0];
+    const releaseComResumo = releases.find(item => Array.isArray(item.resumo) && item.resumo.length);
+    const busca = 'https://news.google.com/search?' + new URLSearchParams({
+      q: empresa?.nome ? '"' + empresa.nome + '" OR ' + ticker : ticker, hl: 'pt-BR', gl: 'BR', ceid: 'BR:pt-419',
+    });
+    const recorte = dados?.dadosAte ? 'Arquivo disponível até ' + dataBR(dados.dadosAte) :
+      dados?.geradoEm ? 'Base consultada em ' + dataBR(dados.geradoEm) : '';
+    return '<section class="cartao analise-cartao"><h2>Divulgação de resultados</h2>' +
+      (proximo ? '<p>Próxima divulgação em <strong>' + dataBR(proximo.data) + '</strong></p>' + link(proximo.url, 'Ver calendário da empresa') :
+        '<p>Sem data futura confirmada no calendário disponível.</p>' + (agenda[0] ? link(agenda[0].url, 'Abrir calendário publicado') : '')) +
+      (divulgacoes.length > 1 ? '<details><summary>Outras datas confirmadas</summary>' + listarDocumentos(divulgacoes.slice(1)) + '</details>' : '') +
+      (release ? '<h3>Último release</h3><p>' + html(dataBR(release.data)) + ' · ' + html(release.titulo || 'Resultados') +
+        '</p>' + (releaseComResumo === release || !releaseComResumo ? pontosRelease(release) : '') + link(release.url, 'Ler o release oficial') +
+        (releaseComResumo && releaseComResumo !== release ? '<h3>Destaques de outro release</h3><p>' + html(dataBR(releaseComResumo.data)) + ' · ' +
+          html(releaseComResumo.titulo) + '</p>' + pontosRelease(releaseComResumo) + link(releaseComResumo.url, 'Abrir fonte dos destaques') : '') : '<p>' +
+        (estado === 'carregando' ? 'Buscando releases na CVM…' : 'Sem release vinculado no catálogo.') + '</p>') +
+      (releases.length > 1 ? '<details><summary>Releases anteriores</summary>' + listarDocumentos(releases.slice(1)) + '</details>' : '') + '</section>' +
+      '<section class="cartao analise-cartao analise-ampla"><div class="analise-topo"><h2>Fatos relevantes e comunicados</h2>' +
+      link(busca, 'Buscar notícias na imprensa') + '</div><p>' + html(recorte) + '</p>' +
+      (fatos.length ? listarDocumentos(fatos.slice(0, 6)) : '<p>' +
+        (estado === 'carregando' ? 'Buscando comunicados na CVM…' : estado === 'erro' ? 'A lista de comunicados está indisponível.' : 'Sem comunicados neste recorte.') + '</p>') +
+      (fatos.length > 6 ? '<details><summary>Mais comunicados</summary>' + listarDocumentos(fatos.slice(6)) + '</details>' : '') +
+      detalhes(link(CVM_DOCUMENTOS, 'Consultar todos os documentos na CVM')) + '</section>';
+  }
+
+  function dadosGraham(base, ticker, empresa) {
+    const classe = base?.classes?.[ticker];
+    const valoracao = empresa?.valoracao;
+    const composicao = base?.composicoes?.[ticker];
+    if (classe === 'ON' || classe === 'PN') return { lpa: valoracao?.lpa12m?.[classe], vpa: valoracao?.vpa, fim: valoracao?.fim };
+    if (classe !== 'UNIT' || !composicao) return {};
+    const partes = Object.entries(composicao).filter(([tipo, qtd]) => ['ON', 'PN'].includes(tipo) && Number.isInteger(qtd) && qtd > 0);
+    if (!partes.length || partes.length !== Object.keys(composicao).length ||
+        !partes.every(([tipo]) => Number.isFinite(valoracao?.lpa12m?.[tipo]))) return {};
+    const acoes = partes.reduce((soma, [, qtd]) => soma + qtd, 0);
+    return {
+      fim: valoracao?.fim, vpa: Number.isFinite(valoracao?.vpa) ? valoracao.vpa * acoes : null,
+      lpa: partes.reduce((soma, [tipo, qtd]) => soma + qtd * valoracao.lpa12m[tipo], 0),
+    };
+  }
+
+  function valorar(graham, bazin, config, cotacao, ticker) {
+    const numGraham = LicinValuation.graham(graham.lpa, graham.vpa);
+    const dadosAuto = bazin?.soma;
+    const valorInput = config?.proventos ?? (Number.isFinite(dadosAuto) ? String(Number(dadosAuto.toFixed(8))) : '');
+    const taxa = config?.taxa ?? '6';
+    const etiqueta = config?.proventos != null ? 'Proventos informados nesta sessão.' :
+      bazin ? bazin.pagamentos + ' pagamentos confirmados de ' + dataBR(bazin.limite) + ' a ' + dataBR(bazin.fim) + '.' :
+        PUBLICOS.includes(ticker) ? 'Sem série comparável confirmada. Você pode informar os valores do RI.' :
+          'Sem série automática para este ativo. Você pode informar os valores do RI.';
+    const valor = Number(taxa) >= 0.01 && Number(taxa) <= 100 ? LicinValuation.bazin(Number(valorInput), Number(taxa)) : null;
+    return '<section class="cartao analise-cartao analise-ampla"><div class="analise-topo"><h2>Graham e Bazin</h2>' +
+      (cotacao?.preco > 0 ? '<p>Cotação de ' + dataBR(cotacao.data) + ' · <strong>' + html(fecha(cotacao.preco)) + '</strong></p>' : '') +
+      '</div><div class="analise-formulas"><article><h3>Preço justo · Número de Graham</h3><strong class="analise-preco">' + html(fecha(numGraham)) +
+      '</strong><p>√(22,5 × lucro por ação em 12 meses × valor patrimonial por ação)</p>' +
+      (numGraham ? '<p>LPA ' + html(unitario.format(graham.lpa)) + ' · VPA médio aproximado ' + html(unitario.format(graham.vpa)) +
+        ' · balanço de ' + dataBR(graham.fim) + '</p>' : '<p>Exige LPA e VPA positivos, com dados compatíveis com o ativo.</p>') +
+      '</article><article><h3>Preço teto · Bazin</h3><strong data-preco-bazin class="analise-preco">' + html(fecha(valor)) +
+      '</strong><p>Proventos brutos por ação em 12 meses ÷ taxa alvo</p><div class="analise-bazin">' +
+      '<label>Dividendos + JCP (R$)<input data-bazin="proventos" type="number" min="0" step="any" inputmode="decimal" value="' + html(valorInput) +
+      '"></label><label>Taxa alvo (%)<input data-bazin="taxa" type="number" min="0.01" max="100" step="any" inputmode="decimal" value="' +
+      html(taxa) + '"></label></div><p data-bazin-fonte>' + html(etiqueta) + '</p>' +
+      (PUBLICOS.includes(ticker) ? detalhes(link(BRAPI, 'Fonte dos proventos')) : '') + '</article></div>' +
+      '<p class="analise-nota">Os modelos usam dados históricos. Compare a qualidade do lucro, a dívida e os riscos do negócio antes de usar o valor como referência.</p></section>';
+  }
+
+  function montar({ seletor, saida, hoje, abrirConta }) {
+    let base;
+    let erroBase = false;
+    let pedidoBase;
+    let iniciada = false;
+    let conectado = false;
+    let tickers = [];
+    let cotacoes = {};
+    let periodo = 0;
+    let escolhida = '';
+    let pedido = 0;
+    let comunicados = null;
+    let estado = '';
+    let dividendos;
+    let pedidoDividendos;
+    const configuracoes = new Map();
+    const documentosCarregados = new Map();
+
+    function render() {
+      if (!iniciada) return;
+      if (!conectado) {
+        saida.innerHTML = '<section class="cartao analise-cartao"><h2>Empresas da carteira</h2><p>Entre para selecionar as empresas em que você tem posição.</p><button type="button" class="btn principal" data-analise-conta>Entrar</button></section>';
+        return;
+      }
+      if (!tickers.length) {
+        saida.innerHTML = '<section class="cartao analise-cartao"><h2>Empresas da carteira</h2><p>As empresas aparecem aqui quando você lança uma compra.</p></section>';
+        return;
+      }
+      const empresa = base?.empresas?.[base?.tickers?.[escolhida]];
+      const periodos = Array.isArray(empresa?.periodos) ? empresa.periodos : [];
+      const focoBazin = saida.contains(document.activeElement) ? document.activeElement.dataset.bazin : null;
+      saida.innerHTML = '<div class="analise-empresa"><h2>' + html(empresa?.nome || escolhida) + '</h2>' +
+        (empresa?.setor ? '<p>' + html(empresa.setor) + ' · ' + html(escolhida) + '</p>' : '') +
+        detalhes(link(empresa?.ri, 'Site da empresa informado à CVM') + link(CVM, 'Dados públicos da CVM')) +
+        (base ? '<p>Balanços consultados em ' + dataBR(base.atualizadoEm) + '</p>' :
+          '<p role="status">' + (erroBase ? 'Dados de balanços indisponíveis agora.' : 'Carregando balanços da CVM…') + '</p>') +
+        '</div><div class="analise-grade">' + resultado(periodos, periodo) +
+        secaoSetor(empresa, periodos[periodo]) +
+        valorar(dadosGraham(base, escolhida, empresa), dividendos?.[escolhida], configuracoes.get(escolhida), cotacoes[escolhida], escolhida) +
+        documentos(comunicados, estado, empresa, escolhida, hoje) + '</div>';
+      if (focoBazin === 'taxa' || focoBazin === 'proventos') saida.querySelector('[data-bazin="' + focoBazin + '"]')?.focus({ preventScroll: true });
+    }
+
+    async function selecionar(ticker) {
+      escolhida = ticker;
+      periodo = 0;
+      comunicados = null;
+      estado = 'carregando';
+      const versao = ++pedido;
+      render();
+      if (!iniciada || !conectado || !ticker) return;
+      const empresa = base?.empresas?.[base?.tickers?.[ticker]];
+      const codigoCvm = String(Number(empresa?.codigoCvm));
+      if (/^\d{1,8}$/.test(codigoCvm) && Number(codigoCvm) > 0) {
+        try {
+          if (!documentosCarregados.has(codigoCvm)) documentosCarregados.set(codigoCvm, obterJSON('dados/comunicados/' + codigoCvm + '.json', true));
+          const resposta = await documentosCarregados.get(codigoCvm);
+          if (versao !== pedido) return;
+          comunicados = resposta;
+        } catch {
+          documentosCarregados.delete(codigoCvm);
+          if (versao !== pedido) return;
+          estado = 'erro';
+          render();
+          return;
+        }
+      }
+      estado = 'pronto';
+      render();
+    }
+
+    function carregarDividendos() {
+      if (pedidoDividendos || !conectado || !tickers.length || !navigator.onLine) return;
+      pedidoDividendos = obterJSON('https://brapi.dev/api/v2/stocks/dividends?symbols=' + PUBLICOS.join(','))
+        .then(dados => {
+          dividendos = Object.fromEntries((Array.isArray(dados.results) ? dados.results : [])
+            .filter(item => !item.changed && PUBLICOS.includes(item.symbol))
+            .map(item => [item.symbol, LicinValuation.pagamentos12m(item.data, hoje)]));
+          if (conectado && PUBLICOS.includes(escolhida)) render();
+        }).catch(() => { pedidoDividendos = null; });
+    }
+
+    function carregarBase() {
+      if (base || pedidoBase || !conectado || !tickers.length || !navigator.onLine) return;
+      pedidoBase = obterJSON('dados/empresas.json').then(dados => {
+        base = dados;
+        selecionar(escolhida);
+      }).catch(() => { erroBase = true; render(); }).finally(() => { pedidoBase = null; });
+    }
+
+    function atualizar({ estaConectado, ativos, precos }) {
+      conectado = estaConectado;
+      cotacoes = precos || {};
+      const novos = conectado ? [...new Set(ativos.filter(ticker => codigo.test(ticker)))].sort() : [];
+      const mudou = novos.join(',') !== tickers.join(',');
+      tickers = novos;
+      if (!conectado) configuracoes.clear();
+      if (mudou) {
+        seletor.replaceChildren(...tickers.map(ticker => new Option(ticker, ticker)));
+        seletor.closest('label').hidden = !tickers.length;
+        seletor.value = tickers.includes(escolhida) ? escolhida : tickers[0] || '';
+        selecionar(seletor.value);
+      } else if (!tickers.length) render();
+      else if (iniciada && !saida.contains(document.activeElement)) render();
+      if (iniciada) {
+        carregarBase();
+        carregarDividendos();
+      }
+    }
+
+    function abrir() {
+      if (iniciada) return;
+      iniciada = true;
+      render();
+      carregarBase();
+      carregarDividendos();
+    }
+
+    seletor.addEventListener('change', () => selecionar(seletor.value));
+    saida.addEventListener('click', evento => { if (evento.target.closest('[data-analise-conta]')) abrirConta(); });
+    saida.addEventListener('change', evento => {
+      if (!evento.target.matches('[data-periodo-empresa]')) return;
+      periodo = Number(evento.target.value);
+      render();
+      saida.querySelector('[data-periodo-empresa]')?.focus();
+    });
+    saida.addEventListener('input', evento => {
+      const campo = evento.target;
+      if (!campo.matches('[data-bazin]')) return;
+      const valores = configuracoes.get(escolhida) || {};
+      valores[campo.dataset.bazin] = campo.value;
+      configuracoes.set(escolhida, valores);
+      const proventos = saida.querySelector('[data-bazin="proventos"]');
+      const taxa = saida.querySelector('[data-bazin="taxa"]');
+      saida.querySelector('[data-preco-bazin]').textContent = fecha(
+        proventos.validity.valid && taxa.validity.valid ? LicinValuation.bazin(proventos.valueAsNumber, taxa.valueAsNumber) : null,
+      );
+      if (campo === proventos) saida.querySelector('[data-bazin-fonte]').textContent = 'Proventos informados nesta sessão.';
+    });
+
+    return { abrir, atualizar };
+  }
+
+  globalThis.LicinAcompanhamento = Object.freeze({ montar });
+})();

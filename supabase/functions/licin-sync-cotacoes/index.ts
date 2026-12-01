@@ -67,7 +67,7 @@ Deno.serve(async requisicao => {
     const cache = new URL(url + "/rest/v1/cotacoes_cache");
     cache.searchParams.set("ticker", "in.(" + lista.join(",") + ")");
     cache.searchParams.set("select", "ticker,preco,data_mercado");
-    cache.searchParams.set("consultado_em", "gte." + new Date(Date.now() - 600000).toISOString());
+    cache.searchParams.set("consultado_em", "gte." + new Date(Date.now() - 60_000).toISOString());
     const headers = { apikey: legado, Authorization: "Bearer " + legado };
     const resposta = await fetch(cache, { headers, signal: AbortSignal.timeout(8000) });
     if (!resposta.ok) return responder({ erro: "Cache indisponível." }, 503);

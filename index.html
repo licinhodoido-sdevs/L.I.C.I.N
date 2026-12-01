@@ -5,23 +5,36 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#180f13">
+  <meta name="apple-mobile-web-app-title" content="L.I.C.I.N">
   <title>Licin · Minha carteira</title>
-  <link rel="manifest" href="manifest.webmanifest?v=0.1.1" crossorigin="use-credentials">
+  <link rel="manifest" href="manifest.webmanifest?v=0.2.0" crossorigin="use-credentials">
   <link rel="icon" href="icons/licin-192.png?v=0.1.1" type="image/png">
   <link rel="apple-touch-icon" href="icons/licin-apple-180.png?v=0.1.1" sizes="180x180">
-  <link rel="stylesheet" href="estilos.css?v=0.1.2">
+  <link rel="stylesheet" href="estilos.css?v=0.2.0">
   <link rel="stylesheet" href="avisos.css">
   <link rel="stylesheet" href="taca.css">
+  <link rel="stylesheet" href="mercado-global.css?v=0.2.0">
+  <link rel="stylesheet" href="acompanhamento.css?v=0.2.0">
+  <link rel="stylesheet" href="fluxo-mensal.css?v=0.2.0">
+  <link rel="stylesheet" href="fiscal-acoes.css?v=0.2.0">
+  <link rel="stylesheet" href="alertas-mercado.css?v=0.2.0">
   <script src="carteira.js" defer></script>
-  <script src="avisos.js" defer></script>
+  <script src="proventos-publicos.js?v=0.2.0" defer></script>
+  <script src="avisos.js?v=0.2.0" defer></script>
   <script src="taca.js" defer></script>
   <script src="projeto.js" defer></script>
   <script src="renda-fixa.js" defer></script>
-  <script src="mercado.js" defer></script>
+  <script src="mercado.js?v=0.2.0" defer></script>
+  <script src="mercado-global.js?v=0.2.0" defer></script>
+  <script src="valuation.js?v=0.2.0" defer></script>
+  <script src="acompanhamento.js?v=0.2.0" defer></script>
+  <script src="fluxo-mensal.js?v=0.2.0" defer></script>
+  <script src="fiscal-acoes.js?v=0.2.0" defer></script>
+  <script src="alertas-mercado.js?v=0.2.0" defer></script>
   <script src="busca-ativos.js" defer></script>
   <script src="grafico.js" defer></script>
-  <script src="nuvem.js" defer></script>
-  <script src="app.js?v=0.1.0" defer></script>
+  <script src="nuvem.js?v=0.2.0" defer></script>
+  <script src="app.js?v=0.2.0" defer></script>
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -33,6 +46,7 @@
     <symbol id="i-tema" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2m10-10h-2M4 12H2m17-7-2 2M7 17l-2 2m0-14 2 2m10 10 2 2"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></symbol>
     <symbol id="i-baixar" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M5 17v4h14v-4"/></symbol>
+    <symbol id="i-analise" viewBox="0 0 24 24"><path d="M4 4v16h16M7 15l4-5 4 2 5-6"/></symbol>
     <symbol id="i-seta" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
     <symbol id="i-fechar" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
   </svg>
@@ -47,9 +61,11 @@
         <a href="#ativos"><svg><use href="#i-ativos"/></svg>Meus ativos</a>
         <a href="#lancamentos"><svg><use href="#i-historico"/></svg>Lançamentos</a>
         <a href="#proventos"><svg><use href="#i-proventos"/></svg>Proventos</a>
+        <a href="#acompanhamento"><svg><use href="#i-analise"/></svg>Análises</a>
       </nav>
     </aside>
     <div class="area">
+      <div data-licin-cambio></div>
       <header class="barra">
         <div class="contexto"><span class="ponto"></span><span id="estado-carteira">Aguardando login</span></div>
         <div class="acoes">
@@ -59,7 +75,7 @@
           <button type="button" class="icon-btn sino" id="sino" title="Notificações de proventos" aria-label="Notificações de proventos" aria-haspopup="dialog"><svg><use href="#i-bell"/></svg><span id="contador" hidden></span></button>
           <button type="button" class="btn principal" data-novo><svg><use href="#i-plus"/></svg>Novo lançamento</button>
         </div>
-        <span class="versao" aria-label="Versão 0.1.2">v0.1.2</span>
+        <span class="versao" aria-label="Versão 0.2.0">v0.2.0</span>
       </header>
       <main id="conteudo">
         <section id="resumo" data-pagina aria-labelledby="titulo-resumo">
@@ -123,13 +139,23 @@
         <section id="lancamentos" data-pagina hidden aria-labelledby="titulo-lancamentos">
           <header class="pagina-cabecalho"><h1 id="titulo-lancamentos" tabindex="-1">Lançamentos</h1><p>Compras, vendas, aplicações e avisos cadastrados.</p></header>
           <div class="cartao tabela-area" tabindex="0" role="region" aria-label="Histórico de operações">
-            <table><thead><tr><th>Data</th><th>Ativo</th><th>Operação</th><th>Quantidade</th><th>Preço unitário ou valor aplicado</th><th>Taxas</th></tr></thead><tbody id="historico"></tbody></table>
+            <table><thead><tr><th>Data</th><th>Ativo</th><th>Operação</th><th>Quantidade</th><th>Preço unitário ou valor aplicado</th><th>Taxas</th><th>Edição</th></tr></thead><tbody id="historico"></tbody></table>
           </div>
+          <div id="fluxo-mensal"></div>
+          <div id="fiscal-acoes"></div>
         </section>
 
         <section id="proventos" data-pagina hidden aria-labelledby="titulo-proventos">
           <header class="pagina-cabecalho"><h1 id="titulo-proventos" tabindex="-1">Agenda de proventos</h1><p>Dividendos e JCP informados por você com direito calculado na data-com.</p></header>
           <div id="agenda"></div>
+        </section>
+
+        <section id="acompanhamento" data-pagina hidden aria-labelledby="titulo-acompanhamento">
+          <header class="pagina-cabecalho"><h1 id="titulo-acompanhamento" tabindex="-1">Análises</h1><p>Mercado, resultados e comunicados das empresas da sua carteira.</p></header>
+          <div data-licin-mercado-global></div>
+          <section data-licin-alertas-mercado></section>
+          <label class="analise-seletor" hidden>Empresa da carteira<select id="analise-ticker"></select></label>
+          <div id="analise-empresa"></div>
         </section>
 
         <footer class="rodape" id="estado-dados">Entre na sua conta para carregar a carteira do Supabase.</footer>

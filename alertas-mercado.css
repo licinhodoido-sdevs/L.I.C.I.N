@@ -1,0 +1,15 @@
+.am-painel { margin-top: 14px; padding: clamp(12px, 2.25vw, 20px); }
+.am-painel h2 { margin: 0 0 6px; font-size: 1.05rem; }
+.am-status { margin: 0 0 8px; color: var(--muted); font-size: .84rem; }
+.am-lista { list-style: none; padding: 0; margin: 8px 0 0; }
+.am-lista > li { padding: 10px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.am-contexto { display: flex; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; margin: 0 0 4px; font-size: .77rem; }
+.am-contexto span { color: var(--gold); font-weight: 650; }
+.am-contexto time, .am-empresa { color: var(--muted); }
+.am-empresa { margin: 0 0 4px; font-size: .8rem; }
+.am-titulo { margin: 0 0 5px; line-height: 1.34; font-size: .91rem; }
+.am-painel summary { color: var(--gold); cursor: pointer; font-size: .8rem; width: fit-content; }
+.am-detalhes .text-link { margin: 5px 0 1px; }
+.am-mais { border-top: 1px solid var(--line); padding-top: 8px; }
+.am-atalho { color: var(--gold); font-weight: 650; font-size: .81rem; }
+.am-atalho:hover { text-decoration: underline; }

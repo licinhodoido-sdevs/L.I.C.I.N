@@ -15,12 +15,15 @@
   const vazia = () => ({ acoes: [], rendaFixa: [], proventos: [] });
   let dados = vazia();
   let cotacoes = {};
+  let detalhesCotacoes = {};
   let pedidoPrecos = 0;
   let periodo = 12;
   let historicoMensal = [];
   let ultimaLarguraGrafico = 0;
   let tempoMensagem;
   let pendente;
+  let edicao = null;
+  let consultaProventos = 0;
 
   const tickerValido = /^[A-Z]{4}[0-9]{1,2}$/;
   const diaValido = /^\d{4}-\d{2}-\d{2}$/;
@@ -52,6 +55,7 @@
       calcular(dadosRemotos.acoes, {}, { permitirSemCotacao: true });
       dadosRemotos.rendaFixa.forEach(LicinRendaFixa.calcular);
       if (!nuvem.conectado) avisos.limparLeituras();
+      if (JSON.stringify(dados) === JSON.stringify(dadosRemotos)) return;
       dados = dadosRemotos;
       sincronizarTela();
     },
@@ -59,16 +63,54 @@
       pendente = undefined;
       if (!conectado) {
         dados = vazia();
+        consultaProventos++;
+        avisos.definirProventosPublicos(null);
         avisos.limparLeituras();
         sincronizarTela();
       }
-      $('estado-carteira').textContent = conectado ? 'Supabase conectado' : 'Aguardando login';
+      atualizarEstadoConexao();
       $('estado-dados').textContent = conectado
         ? 'Seus lançamentos estão no projeto Supabase do Licin.'
         : 'Entre na sua conta para carregar a carteira do Supabase.';
+      atualizarAnalise(carteiraAtual().posicoes);
+      mostrarFiscal();
+      atualizarProventosPublicos();
       atualizarCotacoes();
     },
   });
+
+  const analise = LicinAcompanhamento.montar({
+    seletor: $('analise-ticker'), saida: $('analise-empresa'), hoje,
+    abrirConta: () => $('conta-dialog').showModal(),
+  });
+
+  function atualizarAnalise(posicoes) {
+    analise.atualizar({ estaConectado: nuvem.conectado, ativos: posicoes.filter(p => p.quantidade > 0).map(p => p.ticker), precos: detalhesCotacoes });
+  }
+
+  async function atualizarProventosPublicos() {
+    const ativos = carteiraAtual().posicoes.filter(p => p.quantidade > 0).map(p => p.ticker).sort();
+    const consulta = ++consultaProventos;
+    if (!nuvem.conectado || !ativos.length) {
+      avisos.definirProventosPublicos(null);
+      return;
+    }
+    if (!navigator.onLine || document.hidden) return;
+    try {
+      const resposta = await LicinProventosPublicos.consultar(ativos);
+      if (consulta === consultaProventos && nuvem.conectado) avisos.definirProventosPublicos(resposta);
+    } catch { /* A última lista lida permanece disponível em memória. */ }
+  }
+
+  function mostrarFiscal() {
+    LicinFiscalAcoes.mostrar($('fiscal-acoes'), { operacoes: dados.acoes, hoje, conectado: nuvem.conectado });
+  }
+
+  function atualizarEstadoConexao(falha = false) {
+    $('estado-carteira').textContent = !navigator.onLine || falha
+      ? (nuvem.conectado ? 'Exibindo a última leitura' : 'Conexão indisponível')
+      : nuvem.conectado ? 'Carteira conectada' : 'Aguardando login';
+  }
 
   function atualizarGrafico() {
     ultimaLarguraGrafico = $('grafico').clientWidth;
@@ -116,6 +158,7 @@
 
   function mostrarCarteira(carteira) {
     const posicoes = carteira.posicoes.filter(p => p.quantidade > 0).sort((a, b) => b.custo - a.custo);
+    atualizarAnalise(posicoes);
     const cdbs = dados.rendaFixa.map(operacao => ({ operacao, calculo: LicinRendaFixa.calcular(operacao) }));
     const custoTotal = carteira.custo + cdbs.reduce((total, p) => total + p.calculo.principal, 0);
     const saldoCdb = cdbs.reduce((total, p) => total + p.calculo.bruto, 0);
@@ -161,7 +204,9 @@
       <td><time datetime="${escapeHTML(op.data)}">${escapeHTML(dataBR(op.data))}</time></td>
       <td><strong>${escapeHTML(op.nome)}</strong></td><td>${escapeHTML(op.tipo)}</td>
       <td>${op.quantidade ? inteiro.format(op.quantidade) : '—'}</td><td>${op.preco}</td><td>${valor(op.taxas)}</td>
-    </tr>`).join('') || '<tr><td colspan="6">Nenhum lançamento registrado.</td></tr>';
+      <td>${op.classe === 'acao' && op.id ? '<button type="button" class="btn" data-editar="' + escapeHTML(op.id) + '" aria-label="Editar ' + escapeHTML(op.tipo) + ' de ' + escapeHTML(op.ticker) + '">Editar</button>' : '—'}</td>
+    </tr>`).join('') || '<tr><td colspan="7">Nenhum lançamento registrado.</td></tr>';
+    LicinFluxoMensal.mostrar($('fluxo-mensal'), dados.acoes, hoje);
   }
 
   const moedaUnitario = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 8 });
@@ -171,6 +216,7 @@
     mostrarCarteira(carteiraAtual());
     atualizarGrafico();
     avisos.atualizar();
+    mostrarFiscal();
   }
 
   async function atualizarCotacoes() {
@@ -179,10 +225,15 @@
     const status = $('estado-cotacoes');
     if (!ativos.length) {
       cotacoes = {};
+      detalhesCotacoes = {};
       status.textContent = 'As cotações aparecem depois de lançar uma compra.';
       return;
     }
-    status.textContent = 'Consultando a brapi…';
+    if (!navigator.onLine) {
+      status.textContent = 'Sem internet. Exibindo a última leitura disponível.';
+      return;
+    }
+    if (!Object.keys(detalhesCotacoes).length) status.textContent = 'Consultando cotações…';
     let precos;
     try {
       precos = await LicinMercado.consultar(ativos, nuvem.credenciaisMercado());
@@ -191,11 +242,17 @@
       catch { precos = {}; }
     }
     if (pedido !== pedidoPrecos) return;
-    cotacoes = Object.fromEntries(Object.entries(precos).map(([ticker, item]) => [ticker, Math.round(item.preco * 100) / 100]));
-    const datas = Object.values(precos).map(item => diaLocal.format(new Date(item.data))).sort();
+    detalhesCotacoes = Object.fromEntries(ativos.flatMap(ticker => {
+      const item = precos[ticker] || detalhesCotacoes[ticker];
+      return item ? [[ticker, item]] : [];
+    }));
+    cotacoes = Object.fromEntries(Object.entries(detalhesCotacoes).map(([ticker, item]) => [ticker, Math.round(item.preco * 100) / 100]));
+    const datas = Object.values(detalhesCotacoes).map(item => diaLocal.format(new Date(item.data))).sort();
     const ausentes = ativos.filter(ticker => !Object.hasOwn(cotacoes, ticker));
-    const de = datas.length ? 'Fonte brapi. Pregão mais antigo na posição em ' + dataBR(datas[0]) + '.' : '';
-    status.textContent = ausentes.length ? `${de} Sem cotação para ${ausentes.join(', ')}.`.trim() : de;
+    const de = datas.length ? 'Pregão mais antigo das cotações em ' + dataBR(datas[0]) + '.' : '';
+    const pendentes = ativos.filter(ticker => !precos[ticker] && detalhesCotacoes[ticker]);
+    status.textContent = [de, pendentes.length ? 'Última leitura exibida para ' + pendentes.join(', ') + '.' : '',
+      ausentes.length ? 'Sem cotação para ' + ausentes.join(', ') + '.' : ''].filter(Boolean).join(' ');
     mostrarCarteira(carteiraAtual());
   }
 
@@ -212,8 +269,25 @@
       window.scrollTo(0, 0);
     }
     if (destino.id === 'resumo') atualizarGrafico();
+    if (destino.id === 'acompanhamento') analise.abrir();
   }
 
+  let atualizando = false;
+  async function atualizarConectado() {
+    if (atualizando || !nuvem.conectado || document.hidden || !navigator.onLine) return;
+    atualizando = true;
+    try {
+      const [livro] = await Promise.allSettled([nuvem.recarregar(), atualizarCotacoes()]);
+      atualizarEstadoConexao(livro.status === 'rejected');
+      atualizarProventosPublicos();
+    } finally {
+      atualizando = false;
+    }
+  }
+  setInterval(atualizarConectado, 60_000);
+  window.addEventListener('offline', () => { atualizarEstadoConexao(); atualizarCotacoes(); });
+  window.addEventListener('online', () => { atualizarEstadoConexao(); atualizarConectado(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) atualizarConectado(); });
   window.addEventListener('hashchange', () => navegar(true));
   const controlesPeriodo = document.querySelectorAll('[data-periodo]');
   for (const botao of controlesPeriodo) {
@@ -300,26 +374,41 @@
   }
   campos.classe.addEventListener('change', selecionarClasse);
   formulario.addEventListener('input', previaCdb);
-  document.querySelector('[data-novo]').addEventListener('click', () => {
+  function abrirOperacao(original = null) {
     if (!nuvem.conectado) {
       $('conta-dialog').showModal();
       return;
     }
+    edicao = original;
     formulario.reset();
+    campos.classe.disabled = Boolean(edicao);
+    $('titulo-operacao').textContent = edicao ? 'Editar lançamento' : 'Novo lançamento';
+    registrar.textContent = edicao ? 'Salvar edição' : 'Registrar';
     for (const nome of ['data', 'aplicacaoData', 'dataValor']) {
       campos[nome].value = hoje;
       campos[nome].max = hoje;
     }
+    if (edicao) {
+      campos.classe.value = 'acao';
+      for (const nome of ['ticker','tipo','data','quantidade','preco','taxas']) campos[nome].value = edicao[nome];
+    }
     selecionarClasse();
     $('operacao').showModal();
-    campos.classe.focus();
+    (edicao ? campos.ticker : campos.classe).focus();
+  }
+  document.querySelector('[data-novo]').addEventListener('click', () => abrirOperacao());
+  $('historico').addEventListener('click', evento => {
+    const botao = evento.target.closest('[data-editar]');
+    if (!botao) return;
+    const original = dados.acoes.find(op => op.id === botao.dataset.editar);
+    if (original) abrirOperacao({ ...original });
   });
   $('operacao').addEventListener('cancel', evento => {
     if (registrar.disabled) evento.preventDefault();
   });
 
   function criarOperacao(dadosForm) {
-    const classe = dadosForm.get('classe');
+    const classe = edicao ? 'acao' : dadosForm.get('classe');
     if (classe === 'renda_fixa') {
       const cdb = criarCdb(dadosForm);
       LicinRendaFixa.calcular(cdb);
@@ -336,7 +425,8 @@
       classe, ticker: String(dadosForm.get('ticker')).toUpperCase(), tipo: dadosForm.get('tipo'), data: dadosForm.get('data'),
       quantidade: Number(dadosForm.get('quantidade')), preco: Number(dadosForm.get('preco')), taxas: Number(dadosForm.get('taxas')),
     };
-    calcular([...dados.acoes, acao], {}, { permitirSemCotacao: true });
+    const historico = edicao ? dados.acoes.map(op => op.id === edicao.id ? acao : op) : [...dados.acoes, acao];
+    calcular(historico, {}, { permitirSemCotacao: true });
     return acao;
   }
 
@@ -346,16 +436,23 @@
     registrar.disabled = true;
     try {
       const op = criarOperacao(new FormData(formulario));
-      const conteudo = JSON.stringify(op);
-      if (pendente?.conteudo !== conteudo) pendente = { conteudo, id: crypto.randomUUID() };
-      await nuvem.inserir(op, pendente.id);
+      if (edicao) {
+        const { id, ...esperado } = edicao;
+        await nuvem.editar(op, id, esperado);
+      } else {
+        const conteudo = JSON.stringify(op);
+        if (pendente?.conteudo !== conteudo) pendente = { conteudo, id: crypto.randomUUID() };
+        await nuvem.inserir(op, pendente.id);
+      }
       pendente = undefined;
       $('operacao').close();
       $('confirmacao').hidden = false;
-      $('confirmacao').textContent = 'Lançamento salvo no Supabase.';
+      $('confirmacao').textContent = edicao ? 'Edição salva no Supabase.' : 'Lançamento salvo no Supabase.';
+      edicao = null;
       clearTimeout(tempoMensagem);
       tempoMensagem = setTimeout(() => { $('confirmacao').hidden = true; }, 4500);
       atualizarCotacoes();
+      atualizarProventosPublicos();
     } catch (erro) {
       $('erro-operacao').textContent = erro.message;
       $('erro-operacao').hidden = false;
@@ -365,5 +462,6 @@
   });
 
   sincronizarTela();
+  atualizarEstadoConexao();
   navegar(false);
 })();

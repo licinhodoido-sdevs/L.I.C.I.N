@@ -1,0 +1,40 @@
+.lg-faixa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 9px;
+  color: var(--muted);
+  font-size: .8rem;
+}
+.area > .lg-faixa {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  padding: 7px clamp(12px, 3.4vw, 54px);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+.lg-faixa-titulo { color: var(--ink); font-weight: 600; }
+.lg-faixa-valor { color: var(--gold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lg-faixa-status { font-size: .74rem; }
+.lg-painel { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 14px; }
+.lg-cartao { padding: 18px; }
+.lg-topo, .lg-cotacao { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
+.lg-topo h3 { margin: 0; font-size: 1rem; }
+.lg-par, .lg-fonte, .lg-referencia, .lg-data { color: var(--muted); font-size: .8rem; }
+.lg-cotacao { margin-top: 9px; }
+.lg-valor { font-size: clamp(1.2rem, 3vw, 1.75rem); font-variant-numeric: tabular-nums; }
+.lg-variacao { font-size: .81rem; font-weight: 600; }
+.lg-referencia { margin: 4px 0 0; }
+.lg-data { display: block; margin-top: 4px; }
+.lg-detalhes { display: flex; flex-wrap: wrap; gap: 8px 15px; margin: 13px 0; }
+.lg-detalhes:empty { display: none; }
+.lg-detalhes dt { color: var(--muted); font-size: .75rem; }
+.lg-detalhes dd { margin: 3px 0 0; font-size: .84rem; font-variant-numeric: tabular-nums; }
+.lg-fonte { margin-top: 10px; }
+.lg-fonte summary { cursor: pointer; width: fit-content; }
+.lg-fonte[open] summary { margin-bottom: 5px; }
+.lg-fonte a { color: var(--gold); text-decoration: underline; text-underline-offset: 2px; }
+@media (max-width: 580px) {
+  .lg-painel { grid-template-columns: minmax(0, 1fr); }
+}

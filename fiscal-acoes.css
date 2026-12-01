@@ -1,0 +1,23 @@
+.fiscal-acoes { display: grid; gap: 12px; margin: 16px 0; padding: clamp(14px, 3vw, 22px); }
+.fiscal-acoes :is(h2, h3, p, ul) { margin: 0; }
+.fiscal-acoes h2 { font-size: 1.16rem; }
+.fiscal-acoes h3 { font-size: .97rem; }
+.fiscal-acoes :is(p, label) { color: var(--muted); line-height: 1.45; font-size: .86rem; }
+.fiscal-topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.fiscal-acoes .tabela-area { border: 1px solid var(--line); border-radius: 8px; }
+.fiscal-acoes th[scope="row"] { text-align: left; }
+.fiscal-acoes :is(select, input[type="number"]) { min-width: 0; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--ink); font: inherit; }
+.fiscal-acoes details { border-top: 1px solid var(--line); padding-top: 11px; }
+.fiscal-acoes summary { color: var(--gold); cursor: pointer; }
+.fiscal-acoes details > p { margin-top: 9px; }
+.fiscal-acoes details a { color: var(--gold); text-underline-offset: 3px; }
+.fiscal-acoes details a:hover { text-decoration: underline; }
+.fiscal-acoes form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin: 10px 0 0; }
+.fiscal-acoes form > label { display: grid; align-content: start; gap: 5px; }
+.fiscal-acoes form .fiscal-checagem { grid-column: 1 / -1; display: flex; align-items: flex-start; gap: 7px; }
+.fiscal-checagem input { margin-top: 3px; accent-color: var(--gold); }
+.fiscal-calculo { grid-column: 1 / -1; font-weight: 600; }
+@media (max-width: 425px) {
+  .fiscal-acoes form { grid-template-columns: minmax(0, 1fr); }
+  .fiscal-acoes input[type="number"] { font-size: 16px; }
+}

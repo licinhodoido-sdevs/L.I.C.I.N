@@ -1,14 +1,15 @@
-# Licin 0.1.2
+# Licin 0.2.0
 
 O Licin acompanha ações da B3 e aplicações em CDB. A carteira começa vazia.
 
-- **Lançamentos** registra compras e vendas de ações, aplicações em CDB e previsões de dividendos e JCP. Digite o código ou o nome para buscar ações e units no [catálogo da brapi](https://brapi.dev/docs/openapi), ou informe o código direto. Uma venda total encerra o custo da posição e preserva o resultado realizado.
+- **Lançamentos** permite registrar e editar compras e vendas, e mostra o histórico de vendas, o gráfico mensal de compras e vendas e o demonstrativo anual. A edição recalcula o histórico e preserva a versão anterior numa auditoria privada.
 - **Meus ativos** mostra o preço médio e, quando disponível, a [cotação da brapi](https://brapi.dev/docs/acoes). Sem a cotação de algum ativo, o painel deixa o patrimônio total em aberto. O gráfico usa o custo das posições ao longo do tempo.
 - **Renda fixa** usa o saldo bruto informado no extrato. A [estimativa do CDB](docs/renda-fixa.md) mostra IR e IOF no resgate integral em 2026. A carteira usa o último saldo bruto informado para cada aplicação.
-- **Proventos** mostra os totais brutos por mês e por ano, com dividendos e JCP separados. Os valores usam a quantidade elegível na data-com. O sino mostra avisos dentro do app. Confira no extrato se o pagamento entrou na conta.
+- **Proventos** combina avisos registrados com pagamentos confirmados disponíveis para PETR4, VALE3, MGLU3 e ITUB4. Usa a quantidade elegível na data-com e mostra o bruto e, para casos de JCP de 2026 com dados suficientes, uma estimativa da retenção. A confirmação do crédito e do imposto é feita no informe.
+- **Análises** mostra dólar, Bitcoin, o último fechamento do Ibovespa, balanços das posições abertas, releases e fatos relevantes. O dólar acompanha a rolagem. As fontes ficam nos detalhes.
 - **Taça** se enche conforme o patrimônio e transborda a partir de R$ 1 milhão. O ícone de instalação mostra uma taça Vintage Wine com fundo transparente.
 
-Abra **Conta** e entre no Supabase do Licin para ver e registrar lançamentos. Os dados da carteira são gravados somente no Supabase. O navegador mantém a sessão apenas enquanto o app está aberto.
+Abra **Conta** e entre no Supabase do Licin para ver e registrar lançamentos. Os dados da carteira são gravados somente no Supabase. Com o app aberto e conectado, o dólar, Bitcoin e os dados da carteira são consultados a cada minuto. Se a conexão cair, a última leitura continua em memória até fechar ou recarregar o app. Os horários e a frequência de atualização na origem variam por fonte.
 
 ## Instalação no celular
 
@@ -23,16 +24,29 @@ O projeto no navegador está definido em [projeto.js](projeto.js). A instalaçã
 
 A função de cotação [licin-sync-cotacoes](supabase/functions/licin-sync-cotacoes/index.ts) pode receber `BRAPI_TOKEN` nos secrets do Supabase. O token fica no servidor. O acesso sem token cobre os símbolos liberados pela brapi.
 
+## Fontes e cálculos em Análises
+
+- Os balanços vêm de [ITR](https://dados.cvm.gov.br/dataset/cia_aberta-doc-itr) e [DFP](https://dados.cvm.gov.br/dataset/cia_aberta-doc-dfp). O cadastro e os códigos de negociação usam os formulários da CVM. Quando disponível, a DRE é comparada com o mesmo período do exercício anterior pelo próprio formulário. O passivo exigível exclui o patrimônio líquido. Cada demonstração mostra a data de entrega e a fonte.
+- [Comunicados e releases](https://dados.cvm.gov.br/dataset/cia_aberta-doc-ipe) usam data de entrega dos documentos. Datas futuras aparecem quando identificadas no calendário publicado pelo emissor. A extração de indicadores de releases usa PDFs temporários, guarda apenas os fatos selecionados e aponta para o original. A busca na imprensa abre resultados externos e complementa o catálogo de comunicados oficiais.
+- O número de **Graham** é `√(22,5 × LPA em 12 meses × VPA)`. O VPA é uma média aproximada do emissor. Para units, o cálculo requer uma composição verificada e LPA de cada classe. Dados incompatíveis ou não positivos deixam o valor em aberto.
+- O preço teto de **Bazin** divide dividendos e JCP brutos por ação, pagos em 12 meses, pela taxa desejada. A taxa inicial é 6% e pode ser alterada. A base pública da brapi cobre PETR4, VALE3, MGLU3 e ITUB4. Pagamentos sem confirmação e alterações na quantidade de ações podem impedir o cálculo automático. Para os demais casos, informe o total por ação conferido no RI. Esse valor fica na sessão.
+
+Para atualizar a base pública, execute `python scripts/atualizar-empresas.py` e `python scripts/atualizar-comunicados.py` na raiz do projeto. A extração de PDFs requer `pypdf==7.2.0`.
+
+Em **Lançamentos**, a estimativa do DARF 6015 cobre somente operações comuns de ações e meses encerrados de 2026, com histórico completo, modalidade e saldos declarados. O demonstrativo anual resume o que está registrado. Use as notas, os informes e o [ReVar](https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/pagamento/renda-variavel) na conferência.
+
+Para outra pessoa usar o app, crie um usuário próprio em **Authentication → Users** no Supabase. Cada usuário tem sua carteira. Para reconstruir o histórico antigo, obtenha o relatório de negociações em Excel na [Área do Investidor da B3](https://b3.com.br/pt_br/produtos-e-servicos/central-depositaria/canal-com-investidores/area-do-investidor/) e confira quantidade, preço, custos e eventos societários nas notas. Se preferir começar agora, cadastre as compras que formam as posições de abertura com o custo real e as datas corretas.
+
 Para rodar os testes locais, execute `node --test`.
 
 ## Revisão do briefing
 
 | Área | Entregue nesta versão | Pendente |
 | --- | --- | --- |
-| Cadastro e posição | Compra, venda, preço médio, venda total e recompra, CDB e registro de provento | Importador CSV, edição e auditoria, eventos societários, outros títulos e resgates de renda fixa |
-| Evolução e fontes | Custo mensal e cotações reais para os símbolos disponíveis | Curva histórica a mercado, publicação do cache e sincronização de proventos |
-| Fiscal | Estimativa de IR e IOF do CDB em 2026 e função de compensação ilustrativa | Apuração de DARF, IRRF, simulador de venda e relatório anual com exportação |
-| Análise e risco | Alocação por ativo, agenda de pagamentos e proventos mensais e anuais | Projeção de proventos, múltiplas corretoras, fundamentos, triagem, alertas externos, notícias e risco |
-| Infraestrutura | App web instalável, configuração de Auth e SQL com acesso por proprietário | Instalação no Supabase, publicação no GitHub, Next.js, rotinas agendadas e definição do monitor de disponibilidade |
+| Cadastro e posição | Compra, venda, edição e auditoria, preço médio, CDB e registro de provento | Importação de arquivo, eventos societários, outros títulos e resgates de renda fixa |
+| Evolução e fontes | Custo mensal, gráfico de compras e vendas e consulta automática de preços e proventos cobertos | Curva histórica a mercado, mais ativos no feed automático |
+| Fiscal | Demonstrativo anual, estimativa de DARF com escopo limitado, estimativas de IR e IOF de CDB em 2026 | Apuração de outras modalidades, importação de IRRF e entrega da declaração |
+| Análise e risco | Alocação, agenda de proventos, cotações globais, balanços e comunicados da CVM, indicadores setoriais, Graham e Bazin | Projeção de proventos, múltiplas corretoras, triagem, alertas externos, cobertura ampla de notícias editoriais e risco |
+| Infraestrutura | App web instalável no GitHub Pages, Supabase Auth e acesso por proprietário | Next.js e garantia de disponibilidade do plano Supabase |
 
 O [briefing original](docs/briefing-original.md) contém as fases completas.

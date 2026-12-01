@@ -16,6 +16,14 @@
   const formatarCentavos = centavos => moeda.format(`${centavos / 100n}.${String(centavos % 100n).padStart(2, '0')}`);
   const valorBruto = evento => formatarCentavos(centavosExatos(evento));
 
+  function irrfJcpEstimado(evento) {
+    // Sem datas de aprovação e pagamento no mesmo recorte fiscal, não presumimos
+    // que o primeiro pagamento ou crédito ao beneficiário ocorreu em 2026.
+    if (evento.tipo !== 'JCP' || evento.oficial !== true ||
+        !evento.aprovadoEm?.startsWith('2026-') || !evento.pagamento.startsWith('2026-')) return null;
+    return (centavosExatos(evento) * 175n + 500n) / 1000n;
+  }
+
   function resumoAnual(direitos, ano) {
     const meses = mesesAno.map(mes => ({ mes, Dividendo: 0n, JCP: 0n }));
     const totais = { Dividendo: 0n, JCP: 0n };
@@ -67,12 +75,19 @@
     </li>`;
   }
 
-  function linhaAgenda(evento, situacao = '') {
+  function linhaAgenda(evento, situacao = '', referencia = '') {
+    const retencao = irrfJcpEstimado(evento);
+    const imposto = retencao != null
+      ? '<small>IRRF estimado: ' + formatarCentavos(retencao) + ' (17,5%, fato gerador em 2026)</small>' +
+        '<small>Líquido estimado: ' + formatarCentavos(centavosExatos(evento) - retencao) + '</small>'
+      : '<small>IRRF a confirmar no informe do emissor</small>';
     return `<li class="av-linha av-linha-agenda">
       ${calendario(evento.pagamento)}
       <div class="av-ident"><strong>${evento.ticker}</strong>
         <small>${evento.tipo} · Data-com ${dataBR(evento.dataCom)}</small>
         <small>${evento.quantidadeElegivel} ações × ${moedaUnitario.format(evento.valorPorAcao)} por ação</small>
+        ${evento.dataCom > referencia && referencia ? '<small>Projeção se mantiver a posição até a data-com</small>' : ''}
+        ${imposto}
         ${situacao ? `<small>${situacao}</small>` : ''}
       </div><div class="av-total"><small>Valor bruto</small><strong>${valorBruto(evento)}</strong></div>
     </li>`;
@@ -106,6 +121,7 @@
 
   function montar({ agenda, painel, contador, resumo, dataReferencia, quantidadeNaData, obterAnuncios }) {
     const lidos = new Set();
+    let oficiais = null;
     agenda.innerHTML = `<section class="av-agenda av-anual">
       <div class="av-cabecalho-anual"><h2>Proventos por ano</h2>
         <label class="av-filtro">Ano do pagamento <select name="av-ano"></select></label>
@@ -122,10 +138,15 @@
       </details>
     </section><section class="av-agenda">
       <h2>Próximos pagamentos</h2>
-      <p class="av-contexto">Pagamentos cadastrados a partir de ${dataBR(dataReferencia)}</p>
+      <p class="av-contexto">Pagamentos previstos a partir de ${dataBR(dataReferencia)}</p>
       <label class="av-filtro">Tipo de provento
         <select name="av-agenda-tipo"><option value="">Todos</option><option value="Dividendo">Dividendos</option><option value="JCP">JCP</option></select>
-      </label><div data-agenda-lista></div></section>`;
+      </label><div data-agenda-lista></div>
+      <details class="av-detalhes"><summary>Detalhes dos dados</summary>
+        <p data-av-auto class="av-contexto"></p>
+        <p class="av-contexto">Os valores do ano são brutos. Confirme a data de pagamento ou crédito, o IRRF e os valores pagos no informe do emissor. <a href="https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp224.htm" target="_blank" rel="noopener">Regra do JCP</a> · <a href="https://www.planalto.gov.br/ccivil_03/leis/l9250compilado.htm" target="_blank" rel="noopener">Regra dos dividendos</a> · <a href="https://brapi.dev/docs/acoes/dividendos" target="_blank" rel="noopener">Fonte dos anúncios automáticos</a></p>
+      </details>
+    </section>`;
     painel.innerHTML = `<div class="av-painel">
       <fieldset class="av-preferencias"><legend>Receber avisos de pagamento</legend>
         <div class="av-tipos">
@@ -162,12 +183,14 @@
       agenda.querySelector('[data-av-totais]').innerHTML = linhaMensal('Ano', relatorio.totais);
       agenda.querySelector('[data-av-contagem]').textContent = '(' + relatorio.pagamentos.length + ')';
       agenda.querySelector('[data-av-pagamentos]').innerHTML = lista(relatorio.pagamentos,
-        evento => linhaAgenda(evento, situacaoPagamento(evento.pagamento, dataReferencia)),
+        evento => linhaAgenda(evento, situacaoPagamento(evento.pagamento, dataReferencia), dataReferencia),
         'Nenhum provento com direito registrado neste ano.');
     }
 
     function atualizar() {
-      const direitos = obterDireitos(obterAnuncios(), quantidadeNaData);
+      const manuais = obterAnuncios();
+      const anuncios = oficiais ? LicinProventosPublicos.combinar(manuais, oficiais.eventos) : manuais;
+      const direitos = obterDireitos(anuncios, quantidadeNaData);
       atualizarAnual(direitos);
       const previstos = direitos.filter(evento => evento.pagamento >= dataReferencia);
       const avisos = calcularAvisos(previstos, dataReferencia, {
@@ -184,9 +207,13 @@
       status.textContent = descricao + ' · ' + dataBR(dataReferencia);
       listaPainel.innerHTML = lista(avisos, linhaAviso, 'Nenhum aviso para os tipos e a antecedência selecionados.');
       const filtrados = previstos.filter(evento => !filtroAgenda.value || evento.tipo === filtroAgenda.value);
-      listaAgenda.innerHTML = lista(filtrados, linhaAgenda, 'Nenhum pagamento previsto para este filtro.');
+      listaAgenda.innerHTML = lista(filtrados, evento => linhaAgenda(evento, '', dataReferencia), 'Nenhum pagamento previsto para este filtro.');
       resumo.innerHTML = lista(previstos.slice(0, 3), resumoEvento, 'Nenhum pagamento previsto para esta carteira.');
       if (previstos.length) resumo.insertAdjacentHTML('beforeend', '<small class="av-nota">Valores brutos previstos</small>');
+      const cobertura = oficiais?.cobertos?.length ? 'Consulta automática disponível para ' + oficiais.cobertos.join(', ') + '.' :
+        'Sem consulta automática confirmada para suas posições. Você pode cadastrar os anúncios pelos informes do RI.';
+      agenda.querySelector('[data-av-auto]').textContent = oficiais?.desatualizado
+        ? cobertura + ' Exibindo a última leitura desta sessão.' : cobertura;
     }
 
     painel.addEventListener('change', atualizar);
@@ -202,10 +229,17 @@
       listaPainel.querySelector(`[data-leitura="${CSS.escape(id)}"]`)?.focus();
     });
     atualizar();
-    return { atualizar, limparLeituras() { lidos.clear(); } };
+    return {
+      atualizar,
+      limparLeituras() { lidos.clear(); },
+      definirProventosPublicos(estado) {
+        oficiais = estado;
+        atualizar();
+      },
+    };
   }
 
-  const api = { calcularAvisos, obterDireitos, totalBrutoCentavos, resumoAnual, montar };
+  const api = { calcularAvisos, obterDireitos, totalBrutoCentavos, resumoAnual, montar, irrfJcpEstimado };
   globalThis.LicinAvisos = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

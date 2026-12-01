@@ -1,0 +1,28 @@
+.fluxo-mensal { padding: clamp(12px, 2.2vw, 20px); margin-bottom: 14px; }
+.fluxo-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.fluxo-topo :is(h2,h3) { margin: 0 0 4px; font-size: 1rem; }
+.fluxo-topo p { margin: 0; }
+.fluxo-topo label { color: var(--muted); font-size: .8rem; }
+.fluxo-topo select { color: var(--ink); border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 6px; min-height: 38px; }
+.fluxo-total { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0 9px; font-size: .85rem; color: var(--muted); }
+.fluxo-total span { display: flex; align-items: center; flex-wrap: wrap; column-gap: 5px; }
+.fluxo-total span::before { content: ''; width: 8px; height: 8px; border-radius: 3px; background: var(--barra-fluxo); }
+.fluxo-total strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.fluxo-compra { --barra-fluxo: var(--gold); }
+.fluxo-venda { --barra-fluxo: var(--rose); }
+.fluxo-barras { display: grid; grid-template-columns: repeat(12, minmax(0,1fr)); gap: 2px; }
+.fluxo-coluna { display: grid; grid-template-rows: 106px auto; gap: 5px; min-width: 0; padding: 4px 0; background: transparent; border: 1px solid transparent; border-radius: 5px; color: var(--muted); }
+.fluxo-coluna:hover, .fluxo-coluna[aria-pressed="true"] { background: var(--subtle); border-color: var(--line); color: var(--ink); }
+.fluxo-coluna:focus-visible { position: relative; z-index: 1; outline-offset: 0; }
+.fluxo-par { display: flex; gap: 2px; justify-content: center; align-items: end; border-bottom: 1px solid var(--line); }
+.fluxo-barra { width: min(28%, 20px); min-height: 2px; border-radius: 3px 3px 0 0; background: var(--barra-fluxo); }
+.fluxo-barra-zero { min-height: 0; }
+.fluxo-legenda-mes { text-align: center; font-size: .72rem; }
+.fluxo-mes { min-height: 1.2em; margin: 8px 0 0; }
+.fluxo-topo-vendas { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
+.fluxo-mensal :is(td,th) { padding: 8px; }
+@media (max-width: 420px) {
+  .fluxo-barras { gap: 0; }
+  .fluxo-legenda-mes { font-size: .64rem; }
+  .fluxo-mensal :is(td,th) { padding-inline: 5px; }
+}
