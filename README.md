@@ -1,4 +1,4 @@
-# Licin 0.1.0
+# Licin 0.1.1
 
 O Licin acompanha ações da B3 e aplicações em CDB. A carteira começa vazia.
 
@@ -6,7 +6,7 @@ O Licin acompanha ações da B3 e aplicações em CDB. A carteira começa vazia.
 - **Meus ativos** mostra o preço médio e, quando disponível, a [cotação da brapi](https://brapi.dev/docs/acoes). Sem a cotação de algum ativo, o painel deixa o patrimônio total em aberto. O gráfico usa o custo das posições ao longo do tempo.
 - **Renda fixa** usa o saldo bruto informado no extrato. A [estimativa do CDB](docs/renda-fixa.md) mostra IR e IOF no resgate integral em 2026. A carteira usa o último saldo bruto informado para cada aplicação.
 - **Proventos** mostra os totais brutos por mês e por ano, com dividendos e JCP separados. Os valores usam a quantidade elegível na data-com. O sino mostra avisos dentro do app. Confira no extrato se o pagamento entrou na conta.
-- **Taça** se enche conforme o patrimônio e transborda a partir de R$ 1 milhão. O ícone de instalação mostra a taça transbordando com fundo transparente.
+- **Taça** se enche conforme o patrimônio e transborda a partir de R$ 1 milhão. O ícone de instalação mostra uma taça Vintage Wine com fundo transparente.
 
 Abra **Conta** e entre no Supabase do Licin para ver e registrar lançamentos. Os dados da carteira são gravados somente no Supabase. O navegador mantém a sessão apenas enquanto o app está aberto.
 
