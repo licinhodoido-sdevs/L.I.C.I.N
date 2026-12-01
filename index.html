@@ -6,10 +6,10 @@
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#180f13">
   <title>Licin · Minha carteira</title>
-  <link rel="manifest" href="manifest.webmanifest?v=0.0.1" crossorigin="use-credentials">
-  <link rel="icon" href="icons/licin-192.png" type="image/png">
-  <link rel="apple-touch-icon" href="icons/licin-apple-180.png" sizes="180x180">
-  <link rel="stylesheet" href="estilos.css">
+  <link rel="manifest" href="manifest.webmanifest?v=0.1.0" crossorigin="use-credentials">
+  <link rel="icon" href="icons/licin-192.png?v=0.1.0" type="image/png">
+  <link rel="apple-touch-icon" href="icons/licin-apple-180.png?v=0.1.0" sizes="180x180">
+  <link rel="stylesheet" href="estilos.css?v=0.1.0">
   <link rel="stylesheet" href="avisos.css">
   <link rel="stylesheet" href="taca.css">
   <script src="carteira.js" defer></script>
@@ -18,9 +18,10 @@
   <script src="projeto.js" defer></script>
   <script src="renda-fixa.js" defer></script>
   <script src="mercado.js" defer></script>
+  <script src="busca-ativos.js" defer></script>
   <script src="grafico.js" defer></script>
   <script src="nuvem.js" defer></script>
-  <script src="app.js" defer></script>
+  <script src="app.js?v=0.1.0" defer></script>
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -33,7 +34,6 @@
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></symbol>
     <symbol id="i-seta" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
     <symbol id="i-fechar" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
-    <symbol id="i-vinho" viewBox="0 0 24 24"><path d="M7 3h10l1 6a6 6 0 0 1-12 0zM12 15v6m-4 0h8M6 9h12"/></symbol>
   </svg>
   <div class="estrutura">
     <aside class="lateral">
@@ -47,21 +47,18 @@
         <a href="#lancamentos"><svg><use href="#i-historico"/></svg>Lançamentos</a>
         <a href="#proventos"><svg><use href="#i-proventos"/></svg>Proventos</a>
       </nav>
-      <div class="lateral-rodape">
-        <a href="teste-icone/index.html?origem=carteira" target="_blank" rel="noopener" aria-label="Simular a taça em outra aba"><svg><use href="#i-vinho"/></svg>Simular a taça</a>
-      </div>
     </aside>
     <div class="area">
       <header class="barra">
         <div class="contexto"><span class="ponto"></span><span id="estado-carteira">Aguardando login</span></div>
         <div class="acoes">
-          <button type="button" class="btn" id="instalar" hidden>Instalar</button>
+          <button type="button" class="btn" id="instalar" aria-haspopup="dialog" hidden>Instalar</button>
           <button type="button" class="btn" id="conta" aria-haspopup="dialog">Conta</button>
           <button type="button" class="icon-btn" id="tema" title="Ativar tema claro" aria-label="Ativar tema claro"><svg><use href="#i-tema"/></svg></button>
           <button type="button" class="icon-btn sino" id="sino" title="Notificações de proventos" aria-label="Notificações de proventos" aria-haspopup="dialog"><svg><use href="#i-bell"/></svg><span id="contador" hidden></span></button>
           <button type="button" class="btn principal" data-novo><svg><use href="#i-plus"/></svg>Novo lançamento</button>
         </div>
-        <span class="versao" aria-label="Versão 0.0.1">v0.0.1</span>
+        <span class="versao" aria-label="Versão 0.1.0">v0.1.0</span>
       </header>
       <main id="conteudo">
         <section id="resumo" data-pagina aria-labelledby="titulo-resumo">
@@ -76,9 +73,6 @@
                 <h2>Patrimônio bruto</h2>
                 <strong id="pat-valor" class="numero-principal">—</strong>
                 <p id="pat-ativos"></p>
-              </div>
-              <div class="meta">
-                <a href="teste-icone/index.html?origem=carteira" target="_blank" rel="noopener" aria-label="Simular a meta de R$ 1 milhão em outra aba">Meta de R$ 1 milhão <span aria-hidden="true">↗</span></a>
               </div>
             </article>
             <div class="indicadores">
@@ -149,6 +143,16 @@
     <div class="dialog-topo"><h2 id="titulo-conta">Conta do Licin</h2><button type="button" class="icon-btn" data-fechar title="Fechar" aria-label="Fechar"><svg><use href="#i-fechar"/></svg></button></div>
     <div id="conta-conteudo"></div>
   </dialog>
+  <dialog id="instalacao" aria-labelledby="titulo-instalacao">
+    <div class="dialog-topo"><h2 id="titulo-instalacao">Instalar o Licin</h2><button type="button" class="icon-btn" data-fechar title="Fechar" aria-label="Fechar"><svg><use href="#i-fechar"/></svg></button></div>
+    <div class="guia-instalacao">
+      <img src="icons/licin-192.png?v=0.1.0" width="56" height="56" alt="">
+      <div>
+        <p><strong>Android:</strong> no Chrome, abra o menu ⋮ e toque em <strong>Instalar app</strong> ou <strong>Adicionar à tela inicial</strong>.</p>
+        <p><strong>iPhone:</strong> no Safari, toque em <strong>Compartilhar → Adicionar à Tela de Início</strong>.</p>
+      </div>
+    </div>
+  </dialog>
   <dialog id="operacao" aria-labelledby="titulo-operacao">
     <div class="dialog-topo"><h2 id="titulo-operacao">Novo lançamento</h2><button type="button" class="icon-btn" data-fechar title="Fechar" aria-label="Fechar"><svg><use href="#i-fechar"/></svg></button></div>
     <form id="form-operacao">
@@ -156,7 +160,12 @@
         <option value="acao">Ação da B3</option><option value="renda_fixa">Renda fixa · CDB</option><option value="provento">Aviso de provento</option>
       </select></label>
       <fieldset class="form-grade" data-classe="acao">
-        <label>Código na B3<input name="ticker" pattern="[A-Za-z]{4}[0-9]{1,2}" maxlength="6" required placeholder="PETR4" autocapitalize="characters"></label>
+        <div class="campo-ativo" data-busca-ativo>
+          <label for="ticker-acao">Ativo da B3</label>
+          <input id="ticker-acao" name="ticker" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lista-ativos-acao" pattern="[A-Za-z]{4}[0-9]{1,2}" maxlength="80" required placeholder="Busque por código ou nome" autocomplete="off" spellcheck="false">
+          <ul id="lista-ativos-acao" role="listbox" aria-label="Ações e units da B3" hidden></ul>
+          <p role="status" hidden></p>
+        </div>
         <label>Operação<select name="tipo"><option value="compra">Compra</option><option value="venda">Venda</option></select></label>
         <label>Data<input name="data" type="date" required></label>
         <label>Quantidade<input name="quantidade" type="number" min="1" max="10000000" step="1" required></label>
@@ -173,7 +182,12 @@
         <p class="subtexto" id="previa-cdb">Informe o saldo bruto que consta no extrato. IR e IOF são estimados para resgate integral na data de referência, em 2026.</p>
       </fieldset>
       <fieldset class="form-grade" data-classe="provento" hidden disabled>
-        <label>Código na B3<input name="tickerProvento" pattern="[A-Za-z]{4}[0-9]{1,2}" maxlength="6" required></label>
+        <div class="campo-ativo" data-busca-ativo>
+          <label for="ticker-provento">Ativo da B3</label>
+          <input id="ticker-provento" name="tickerProvento" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lista-ativos-provento" pattern="[A-Za-z]{4}[0-9]{1,2}" maxlength="80" required placeholder="Busque por código ou nome" autocomplete="off" spellcheck="false">
+          <ul id="lista-ativos-provento" role="listbox" aria-label="Ações e units da B3" hidden></ul>
+          <p role="status" hidden></p>
+        </div>
         <label>Tipo<select name="tipoProvento"><option>Dividendo</option><option>JCP</option></select></label>
         <label>Data-com<input name="dataCom" type="date" required></label>
         <label>Data do pagamento<input name="pagamento" type="date" required></label>

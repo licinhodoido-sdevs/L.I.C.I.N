@@ -240,20 +240,25 @@
   });
   $('conta').addEventListener('click', () => $('conta-dialog').showModal());
   let pedidoInstalacao;
+  const botaoInstalar = $('instalar');
+  botaoInstalar.hidden = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   window.addEventListener('beforeinstallprompt', evento => {
     evento.preventDefault();
     pedidoInstalacao = evento;
-    $('instalar').hidden = false;
   });
-  $('instalar').addEventListener('click', async () => {
+  botaoInstalar.addEventListener('click', async () => {
     const pedido = pedidoInstalacao;
     pedidoInstalacao = undefined;
-    $('instalar').hidden = true;
-    if (pedido) await pedido.prompt();
+    if (pedido) {
+      try { await pedido.prompt(); return; }
+      catch { /* Alguns navegadores cancelam a solicitação quando a aba perde o foco. */ }
+    }
+    $('instalacao').showModal();
   });
   window.addEventListener('appinstalled', () => {
     pedidoInstalacao = undefined;
-    $('instalar').hidden = true;
+    botaoInstalar.hidden = true;
+    $('instalacao').close();
   });
   for (const botao of document.querySelectorAll('[data-fechar]')) {
     botao.addEventListener('click', () => {
