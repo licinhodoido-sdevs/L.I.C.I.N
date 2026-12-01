@@ -1,4 +1,4 @@
-# Licin 0.1.1
+# Licin 0.1.2
 
 O Licin acompanha ações da B3 e aplicações em CDB. A carteira começa vazia.
 
@@ -12,7 +12,7 @@ Abra **Conta** e entre no Supabase do Licin para ver e registrar lançamentos. O
 
 ## Instalação no celular
 
-Abra a versão hospedada por HTTPS. No Chrome para Android, toque em **Instalar** pelo app ou procure **Instalar app** no menu do navegador. No Safari para iPhone, abra **Compartilhar** e toque em **Adicionar à Tela de Início**. O ícone usa a taça do Licin. [Instalação de apps web](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable)
+Abra a versão hospedada por HTTPS e toque em **Baixar app** no topo. No Chrome para Android, confirme a instalação quando o navegador mostrar a opção. No Safari para iPhone, abra **Compartilhar** e toque em **Adicionar à Tela de Início**. O ícone usa a taça do Licin. [Instalação de apps web](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable)
 
 ## Projetos do Licin
 

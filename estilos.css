@@ -91,6 +91,9 @@ svg:has(> use) { width: 19px; height: 19px; fill: none; stroke: currentColor; st
 .icon-btn { width: 40px; color: var(--muted); }
 .btn { padding: 8px 13px; font-weight: 600; font-size: .86rem; }
 .icon-btn:hover, .btn:hover { border-color: var(--gold); }
+.btn-baixar { color: var(--gold); border-color: var(--gold); white-space: nowrap; }
+.btn-baixar:hover { background: var(--subtle); }
+.btn-baixar svg { width: 16px; height: 16px; }
 .btn.principal { background: #ead198; color: #311c19; border-color: #ead198; }
 .btn.principal:hover { background: #f4dfad; }
 .sino { position: relative; }
@@ -187,6 +190,11 @@ dialog::backdrop { background: #120810b0; }
   .lateral { padding-inline: 10px; }
   .detalhes { grid-template-columns: 1fr; }
 }
+@media (max-width: 850px) {
+  .barra { grid-template-columns: 1fr auto; row-gap: 8px; }
+  .barra .acoes { grid-area: 2 / 1 / 3 / 3; flex-wrap: wrap; }
+  .versao { grid-area: 1 / 2; }
+}
 @media (max-width: 690px) {
   .estrutura { display: block; }
   .lateral { position: static; height: auto; padding: 13px 14px 4px; border-right: 0; }
@@ -196,9 +204,8 @@ dialog::backdrop { background: #120810b0; }
   .lateral nav { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px; }
   .lateral nav a { gap: 4px; padding: 9px 6px; font-size: .77rem; }
   .lateral nav svg { width: 14px; height: 14px; }
-  .barra { min-height: 56px; padding: 8px 12px; grid-template-columns: 1fr auto; row-gap: 8px; }
-  .barra .acoes { grid-area: 2 / 1 / 3 / 3; flex-wrap: wrap; }
-  .versao { grid-area: 1 / 2; }
+  .barra { min-height: 56px; padding: 8px 12px; }
+  .btn-baixar { flex: 1 0 100%; min-height: 44px; }
   main { padding-top: 22px; }
   .indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .indicador { padding: 11px; }

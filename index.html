@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.webmanifest?v=0.1.1" crossorigin="use-credentials">
   <link rel="icon" href="icons/licin-192.png?v=0.1.1" type="image/png">
   <link rel="apple-touch-icon" href="icons/licin-apple-180.png?v=0.1.1" sizes="180x180">
-  <link rel="stylesheet" href="estilos.css?v=0.1.0">
+  <link rel="stylesheet" href="estilos.css?v=0.1.2">
   <link rel="stylesheet" href="avisos.css">
   <link rel="stylesheet" href="taca.css">
   <script src="carteira.js" defer></script>
@@ -32,6 +32,7 @@
     <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></symbol>
     <symbol id="i-tema" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2m10-10h-2M4 12H2m17-7-2 2M7 17l-2 2m0-14 2 2m10 10 2 2"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></symbol>
+    <symbol id="i-baixar" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M5 17v4h14v-4"/></symbol>
     <symbol id="i-seta" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
     <symbol id="i-fechar" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
   </svg>
@@ -52,13 +53,13 @@
       <header class="barra">
         <div class="contexto"><span class="ponto"></span><span id="estado-carteira">Aguardando login</span></div>
         <div class="acoes">
-          <button type="button" class="btn" id="instalar" aria-haspopup="dialog" hidden>Instalar</button>
+          <button type="button" class="btn btn-baixar" id="instalar" aria-haspopup="dialog" hidden><svg aria-hidden="true"><use href="#i-baixar"/></svg>Baixar app</button>
           <button type="button" class="btn" id="conta" aria-haspopup="dialog">Conta</button>
           <button type="button" class="icon-btn" id="tema" title="Ativar tema claro" aria-label="Ativar tema claro"><svg><use href="#i-tema"/></svg></button>
           <button type="button" class="icon-btn sino" id="sino" title="Notificações de proventos" aria-label="Notificações de proventos" aria-haspopup="dialog"><svg><use href="#i-bell"/></svg><span id="contador" hidden></span></button>
           <button type="button" class="btn principal" data-novo><svg><use href="#i-plus"/></svg>Novo lançamento</button>
         </div>
-        <span class="versao" aria-label="Versão 0.1.1">v0.1.1</span>
+        <span class="versao" aria-label="Versão 0.1.2">v0.1.2</span>
       </header>
       <main id="conteudo">
         <section id="resumo" data-pagina aria-labelledby="titulo-resumo">
