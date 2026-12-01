@@ -1,0 +1,46 @@
+name: Monitorar Supabase do L.I.C.I.N
+
+on:
+  schedule:
+    - cron: '17 1,9,17 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  disponibilidade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verificar a conexão com o banco do L.I.C.I.N
+        id: banco
+        env:
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.LICIN_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [[ -z "$SUPABASE_PUBLISHABLE_KEY" ]]; then
+            echo '::error::A chave publicável do monitor não está configurada.'
+            exit 1
+          fi
+
+          if ! status=$(curl --fail --silent --show-error \
+            --connect-timeout 10 --max-time 20 --retry 2 --retry-max-time 65 \
+            --header "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            'https://ypvixkrrtivrgeilzjff.supabase.co/rest/v1/rpc/licin_verificar_disponibilidade'); then
+            echo '::error::A API do Supabase do L.I.C.I.N não respondeu com sucesso.'
+            exit 1
+          fi
+
+          if [[ "$status" != true ]]; then
+            echo '::error::A estrutura esperada do banco do L.I.C.I.N não foi confirmada.'
+            exit 1
+          fi
+
+          echo 'API e estrutura do banco do L.I.C.I.N disponíveis.'
+
+      - name: Registrar o resultado da verificação
+        if: ${{ !cancelled() }}
+        env:
+          RESULTADO: ${{ steps.banco.outcome }}
+        run: |
+          printf '### Supabase do L.I.C.I.N\n\n- Horário UTC: %s\n- Resultado: %s\n' \
+            "$(date -u '+%Y-%m-%d %H:%M:%S')" "$RESULTADO" >> "$GITHUB_STEP_SUMMARY"
