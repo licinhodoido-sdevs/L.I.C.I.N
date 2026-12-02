@@ -49,9 +49,10 @@ svg:has(> use) { width: 19px; height: 19px; fill: none; stroke: currentColor; st
   border-right: 1px solid var(--line);
   background: var(--sidebar);
 }
-.marca { display: flex; align-items: center; gap: 11px; margin: 1px 0 45px 9px; width: fit-content; }
+.marca { display: flex; align-items: center; gap: 11px; margin: 1px 0 45px 9px; width: fit-content; max-width: calc(100% - 9px); }
+.marca-texto { display: grid; min-width: 0; gap: 5px; }
 .marca strong { font: 600 34px/1 Georgia, serif; letter-spacing: -.045em; }
-.marca strong span { color: var(--gold); }
+.marca-carteira { color: var(--gold); font-size: .8rem; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
 .marca-icone { display: block; flex: none; width: 42px; height: 51px; }
 .marca-icone .licin-taca { transform: scale(1.1); }
 .lateral nav { display: grid; gap: 6px; }
@@ -188,6 +189,7 @@ dialog::backdrop { background: #120810b0; }
 @media (max-width: 1020px) {
   .estrutura { grid-template-columns: 172px minmax(0, 1fr); }
   .lateral { padding-inline: 10px; }
+  .marca strong { font-size: 26px; }
   .detalhes { grid-template-columns: 1fr; }
 }
 @media (max-width: 850px) {
@@ -198,8 +200,7 @@ dialog::backdrop { background: #120810b0; }
 @media (max-width: 690px) {
   .estrutura { display: block; }
   .lateral { position: static; height: auto; padding: 13px 14px 4px; border-right: 0; }
-  .marca { margin: 0 0 12px 2px; }
-  .marca strong { font-size: 26px; }
+  .marca { margin: 0 0 12px 2px; max-width: calc(100% - 2px); }
   .marca-icone { width: 32px; height: 39px; }
   .lateral nav { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px; }
   .lateral nav a { gap: 4px; padding: 9px 6px; font-size: .77rem; }

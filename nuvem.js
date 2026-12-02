@@ -29,6 +29,16 @@
     return null;
   }
 
+  function nomeDaCarteira(email, perfil = {}) {
+    const limpar = texto => typeof texto === 'string' ? texto.trim().replace(/\s+/g, ' ').slice(0, 72) : '';
+    const nomePersonalizado = limpar(perfil?.nome_carteira);
+    if (nomePersonalizado) return nomePersonalizado;
+    const nome = limpar(perfil?.full_name) || limpar(perfil?.name) || limpar(perfil?.nome);
+    const apelido = typeof email === 'string' ? email.match(/^([^@+]+)(?:\+[^@]*)?@/)?.[1] : '';
+    const titular = nome || limpar(apelido?.replace(/[._-]+/g, ' '));
+    return titular ? 'Carteira de ' + titular : 'Minha carteira';
+  }
+
   function sessaoDaResposta(resposta) {
     const duracao = Number(resposta?.expires_in);
     const expiraEm = Number(resposta?.expires_at) * 1000 || Date.now() + duracao * 1000;
@@ -38,6 +48,7 @@
     return {
       accessToken: resposta.access_token, refreshToken: resposta.refresh_token, expiraEm,
       usuario: resposta.user.id, email: resposta.user.email || 'Sessão autenticada',
+      nomeCarteira: nomeDaCarteira(resposta.user.email, resposta.user.user_metadata),
     };
   }
 
@@ -192,7 +203,7 @@
       }
       if (primeiraLeitura) {
         mostrarConta('Carteira carregada.');
-        onEstado({ conectado: true, email: sessao.email });
+        onEstado({ conectado: true, nomeCarteira: sessao.nomeCarteira || nomeDaCarteira(sessao.email) });
       }
     }
 

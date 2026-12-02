@@ -63,7 +63,10 @@
       dados = dadosRemotos;
       sincronizarTela();
     },
-    onEstado({ conectado }) {
+    onEstado({ conectado, nomeCarteira }) {
+      const marcaCarteira = $('marca-carteira');
+      marcaCarteira.textContent = conectado ? nomeCarteira : '';
+      marcaCarteira.hidden = !conectado;
       pendente = undefined;
       if (!conectado) {
         dados = vazia();

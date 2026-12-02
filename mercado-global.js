@@ -4,9 +4,8 @@
   const intervalo = 60_000;
   const intervaloIbov = 15 * intervalo;
   const zona = 'America/Sao_Paulo';
-  const real = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-  const cambio = new Intl.NumberFormat('pt-BR', {
-    style: 'currency', currency: 'BRL', minimumFractionDigits: 4, maximumFractionDigits: 4,
+  const real = new Intl.NumberFormat('pt-BR', {
+    style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2,
   });
   const percentual = new Intl.NumberFormat('pt-BR', {
     style: 'percent', maximumFractionDigits: 2, signDisplay: 'exceptZero',
@@ -135,7 +134,7 @@
     raiz.setAttribute('role', 'status');
     raiz.replaceChildren(titulo, preco, status);
     return (dado, estado) => {
-      preco.textContent = dado ? cambio.format(dado.preco) : '—';
+      preco.textContent = dado ? real.format(dado.preco) : '—';
       if (!dado) {
         status.textContent = estado === 'offline' ? 'Sem conexão' :
           estado === 'erro' ? 'Cotação indisponível' : 'Buscando USD/BRL…';
@@ -224,7 +223,7 @@
     if (painel) {
       painel.classList.add('lg-painel');
       painel.replaceChildren();
-      series[0].mostrar.push(montarCartao(painel, { titulo: 'Dólar', par: 'USD/BRL', formato: cambio }));
+      series[0].mostrar.push(montarCartao(painel, { titulo: 'Dólar', par: 'USD/BRL', formato: real }));
       series.push(
         {
           intervalo, consultar: consultarBitcoin,

@@ -36,12 +36,16 @@ function criarApp({ storage = new Map(), fetch, agora = () => Date.now() }) {
   vm.runInNewContext(codigo, contexto);
   const carteiras = [];
   const estados = [];
+  const nomes = [];
   const app = contexto.LicinNuvem.montar({
     elemento: { querySelector: seletor => elementos[seletor] },
     onDados: dados => carteiras.push(dados.acoes.map(op => op.ticker).join(',')),
-    onEstado: estado => estados.push(estado.conectado),
+    onEstado: estado => {
+      estados.push(estado.conectado);
+      nomes.push(estado.nomeCarteira);
+    },
   });
-  return { app, carteiras, estados, entrar: () => form.submit({ preventDefault() {} }), sair: () => sair.click() };
+  return { app, carteiras, estados, nomes, entrar: () => form.submit({ preventDefault() {} }), sair: () => sair.click() };
 }
 
 test('restaura a carteira na mesma aba com a sessão salva, sem enviar a senha de novo', async () => {
@@ -50,7 +54,9 @@ test('restaura a carteira na mesma aba com a sessão salva, sem enviar a senha d
   const fetch = async (url, { headers }) => {
     if (url.includes('grant_type=password')) {
       logins++;
-      return resposta(sessao('a', 1));
+      const autenticada = sessao('a', 1);
+      autenticada.user.user_metadata = { nome_carteira: '  Carteira de dividendos  ', full_name: 'Ana' };
+      return resposta(autenticada);
     }
     assert.equal(headers.Authorization, 'Bearer a-jwt-1');
     return carteira('PETR4');
@@ -66,6 +72,7 @@ test('restaura a carteira na mesma aba com a sessão salva, sem enviar a senha d
   await recarregada.app.recarregar();
   assert.equal(recarregada.app.conectado, true);
   assert.deepEqual(recarregada.carteiras, ['PETR4']);
+  assert.deepEqual(recarregada.nomes, ['Carteira de dividendos']);
   assert.equal(logins, 1);
 });
 
@@ -151,4 +158,5 @@ test('uma consulta antiga concluída após sair não substitui a carteira da pr�
   assert.equal(await anterior, false);
   assert.deepEqual(teste.carteiras, ['PETR4', 'ITUB4']);
   assert.deepEqual(teste.estados, [true, false, true]);
+  assert.deepEqual(teste.nomes, ['Carteira de a', undefined, 'Carteira de b']);
 });
