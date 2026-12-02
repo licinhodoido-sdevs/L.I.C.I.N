@@ -8,6 +8,8 @@
   const moedaSinal = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', signDisplay: 'exceptZero' });
   const inteiro = new Intl.NumberFormat('pt-BR');
   const percentual = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
+  const horaLocal = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const momentoCotacao = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
   const classeSinal = n => n > 0 ? 'positivo' : n < 0 ? 'negativo' : '';
   const valor = (n, formato = moeda) => n == null ? '—' : formato.format(n);
   const dataBR = iso => iso.split('-').reverse().join('/');
@@ -17,6 +19,8 @@
   let cotacoes = {};
   let detalhesCotacoes = {};
   let pedidoPrecos = 0;
+  let consultaPrecos;
+  let aguardaOperacao = false;
   let periodo = 12;
   let historicoMensal = [];
   let ultimaLarguraGrafico = 0;
@@ -63,6 +67,16 @@
       pendente = undefined;
       if (!conectado) {
         dados = vazia();
+        cotacoes = {};
+        detalhesCotacoes = {};
+        consultaPrecos = undefined;
+        pedidoPrecos++;
+        aguardaOperacao = false;
+        edicao = null;
+        $('operacao').close();
+        $('form-operacao').reset();
+        $('notificacoes').close();
+        $('confirmacao').hidden = true;
         consultaProventos++;
         avisos.definirProventosPublicos(null);
         avisos.limparLeituras();
@@ -76,6 +90,14 @@
       mostrarFiscal();
       atualizarProventosPublicos();
       atualizarCotacoes();
+      navegar(false);
+      if (conectado && aguardaOperacao) {
+        aguardaOperacao = false;
+        if ($('conta-dialog').open) {
+          $('conta-dialog').close();
+          abrirOperacao();
+        }
+      }
     },
   });
 
@@ -107,9 +129,13 @@
   }
 
   function atualizarEstadoConexao(falha = false) {
-    $('estado-carteira').textContent = !navigator.onLine || falha
+    $('estado-carteira').textContent = nuvem.restaurando ? 'Restaurando sua conta' : !navigator.onLine || falha
       ? (nuvem.conectado ? 'Exibindo a última leitura' : 'Conexão indisponível')
       : nuvem.conectado ? 'Carteira conectada' : 'Aguardando login';
+    $('estado-entrada').textContent = nuvem.restaurando
+      ? (!navigator.onLine || falha ? 'A carteira será carregada quando a conexão voltar.' : 'Carregando sua carteira do Supabase…')
+      : 'Entre para acessar sua carteira.';
+    $('entrar-carteira').textContent = nuvem.restaurando ? 'Ver conta' : 'Entrar';
   }
 
   function atualizarGrafico() {
@@ -156,10 +182,7 @@
     $('alocacao').append(barra, legenda);
   }
 
-  function mostrarCarteira(carteira) {
-    const posicoes = carteira.posicoes.filter(p => p.quantidade > 0).sort((a, b) => b.custo - a.custo);
-    atualizarAnalise(posicoes);
-    const cdbs = dados.rendaFixa.map(operacao => ({ operacao, calculo: LicinRendaFixa.calcular(operacao) }));
+  function mostrarValores(carteira, posicoes, cdbs) {
     const custoTotal = carteira.custo + cdbs.reduce((total, p) => total + p.calculo.principal, 0);
     const saldoCdb = cdbs.reduce((total, p) => total + p.calculo.bruto, 0);
     const rendimentoCdb = cdbs.reduce((total, p) => total + p.calculo.rendimento, 0);
@@ -171,14 +194,51 @@
     preencherResultado('res-aberto', carteira.naoRealizado == null ? null : carteira.naoRealizado + rendimentoCdb);
     preencherResultado('res-vendas', carteira.realizado);
     LicinTaca.render($('taca-marca'), patrimonio ?? 0);
-    apresentarAlocacao(posicoes, cdbs, custoTotal);
+    return custoTotal;
+  }
 
-    const abertas = posicoes.map(p => `<tr>
+  function atualizarValoresDeMercado() {
+    const carteira = carteiraAtual();
+    const posicoes = carteira.posicoes.filter(p => p.quantidade > 0);
+    const cdbs = dados.rendaFixa.map(operacao => ({ operacao, calculo: LicinRendaFixa.calcular(operacao) }));
+    mostrarValores(carteira, posicoes, cdbs);
+    const porTicker = new Map(posicoes.map(p => [p.ticker, p]));
+    for (const linha of $('posicoes').querySelectorAll('[data-ticker-posicao]')) {
+      const p = porTicker.get(linha.dataset.tickerPosicao);
+      if (!p) continue;
+      const cotacao = detalhesCotacoes[p.ticker];
+      const celula = linha.querySelector('[data-preco-posicao]');
+      celula.textContent = valor(cotacoes[p.ticker]);
+      if (cotacao) {
+        const hora = document.createElement('small');
+        hora.textContent = momentoCotacao.format(new Date(cotacao.data));
+        celula.append(hora);
+      }
+      linha.querySelector('[data-valor-posicao]').textContent = valor(p.valor);
+      const resultado = linha.querySelector('[data-resultado-posicao]');
+      resultado.className = classeSinal(p.naoRealizado);
+      resultado.textContent = valor(p.naoRealizado, moedaSinal);
+      if (p.naoRealizado != null && p.custo > 0) {
+        const margem = document.createElement('small');
+        margem.textContent = percentual.format(p.naoRealizado / p.custo);
+        resultado.append(margem);
+      }
+    }
+    analise.atualizarPrecos(detalhesCotacoes);
+  }
+
+  function mostrarCarteira(carteira) {
+    const posicoes = carteira.posicoes.filter(p => p.quantidade > 0).sort((a, b) => b.custo - a.custo);
+    atualizarAnalise(posicoes);
+    const cdbs = dados.rendaFixa.map(operacao => ({ operacao, calculo: LicinRendaFixa.calcular(operacao) }));
+    apresentarAlocacao(posicoes, cdbs, mostrarValores(carteira, posicoes, cdbs));
+
+    const abertas = posicoes.map(p => `<tr data-ticker-posicao="${escapeHTML(p.ticker)}">
       <td><strong>${escapeHTML(p.ticker)}</strong></td>
       <td>${inteiro.format(p.quantidade)}</td>
-      <td>${valor(p.precoMedio)}</td><td>${valor(cotacoes[p.ticker])}</td>
-      <td>${valor(p.valor)}</td>
-      <td class="${classeSinal(p.naoRealizado)}">${valor(p.naoRealizado, moedaSinal)}${p.naoRealizado != null && p.custo > 0 ? ` <small>${percentual.format(p.naoRealizado / p.custo)}</small>` : ''}</td>
+      <td>${valor(p.precoMedio)}</td><td data-preco-posicao>${valor(cotacoes[p.ticker])}${detalhesCotacoes[p.ticker] ? `<small>${momentoCotacao.format(new Date(detalhesCotacoes[p.ticker].data))}</small>` : ''}</td>
+      <td data-valor-posicao>${valor(p.valor)}</td>
+      <td data-resultado-posicao class="${classeSinal(p.naoRealizado)}">${valor(p.naoRealizado, moedaSinal)}${p.naoRealizado != null && p.custo > 0 ? ` <small>${percentual.format(p.naoRealizado / p.custo)}</small>` : ''}</td>
       <td class="${classeSinal(p.realizado)}">${valor(p.realizado, moedaSinal)}</td>
     </tr>`);
     const encerradas = carteira.posicoes.filter(p => p.quantidade === 0).map(p => `<tr>
@@ -220,74 +280,96 @@
   }
 
   async function atualizarCotacoes() {
-    const pedido = ++pedidoPrecos;
-    const ativos = carteiraAtual().posicoes.filter(p => p.quantidade > 0).map(p => p.ticker);
+    const ativos = nuvem.conectado ? carteiraAtual().posicoes.filter(p => p.quantidade > 0).map(p => p.ticker).sort() : [];
     const status = $('estado-cotacoes');
     if (!ativos.length) {
+      pedidoPrecos++;
+      consultaPrecos = undefined;
       cotacoes = {};
       detalhesCotacoes = {};
       status.textContent = 'As cotações aparecem depois de lançar uma compra.';
       return;
     }
     if (!navigator.onLine) {
-      status.textContent = 'Sem internet. Exibindo a última leitura disponível.';
+      pedidoPrecos++;
+      consultaPrecos = undefined;
+      status.textContent = 'Sem internet. As últimas cotações disponíveis continuam na tela.';
       return;
     }
+    if (document.hidden) return;
+    const assinatura = ativos.join(',');
+    if (consultaPrecos === assinatura) return;
+    const pedido = ++pedidoPrecos;
+    consultaPrecos = assinatura;
     if (!Object.keys(detalhesCotacoes).length) status.textContent = 'Consultando cotações…';
     let precos;
     try {
-      precos = await LicinMercado.consultar(ativos, nuvem.credenciaisMercado());
+      precos = await nuvem.comSessao(credenciais => LicinMercado.consultar(ativos, credenciais));
     } catch {
-      try { precos = await LicinMercado.consultar(ativos); }
-      catch { precos = {}; }
+      if (pedido === pedidoPrecos) {
+        try { precos = await LicinMercado.consultar(ativos); }
+        catch { precos = {}; }
+      }
+    } finally {
+      if (pedido === pedidoPrecos) consultaPrecos = undefined;
     }
-    if (pedido !== pedidoPrecos) return;
+    if (pedido !== pedidoPrecos || !nuvem.conectado) return;
+    const posicoesAtuais = carteiraAtual().posicoes.filter(p => p.quantidade > 0).map(p => p.ticker).sort();
+    if (posicoesAtuais.join(',') !== assinatura) return;
+    const atualizadas = new Set();
     detalhesCotacoes = Object.fromEntries(ativos.flatMap(ticker => {
-      const item = precos[ticker] || detalhesCotacoes[ticker];
+      const anterior = detalhesCotacoes[ticker];
+      const novo = precos?.[ticker];
+      if (novo && (!anterior || Date.parse(novo.data) >= Date.parse(anterior.data))) atualizadas.add(ticker);
+      const item = atualizadas.has(ticker) ? novo : anterior;
       return item ? [[ticker, item]] : [];
     }));
     cotacoes = Object.fromEntries(Object.entries(detalhesCotacoes).map(([ticker, item]) => [ticker, Math.round(item.preco * 100) / 100]));
-    const datas = Object.values(detalhesCotacoes).map(item => diaLocal.format(new Date(item.data))).sort();
     const ausentes = ativos.filter(ticker => !Object.hasOwn(cotacoes, ticker));
-    const de = datas.length ? 'Pregão mais antigo das cotações em ' + dataBR(datas[0]) + '.' : '';
-    const pendentes = ativos.filter(ticker => !precos[ticker] && detalhesCotacoes[ticker]);
-    status.textContent = [de, pendentes.length ? 'Última leitura exibida para ' + pendentes.join(', ') + '.' : '',
+    const pendentes = ativos.filter(ticker => !atualizadas.has(ticker) && detalhesCotacoes[ticker]);
+    status.textContent = ['Consultado às ' + horaLocal.format(new Date()) + ' (Brasília).',
+      pendentes.length ? 'Última leitura exibida para ' + pendentes.join(', ') + '.' : '',
       ausentes.length ? 'Sem cotação para ' + ausentes.join(', ') + '.' : ''].filter(Boolean).join(' ');
-    mostrarCarteira(carteiraAtual());
+    atualizarValoresDeMercado();
   }
 
   function navegar(focar) {
     const paginas = [...document.querySelectorAll('[data-pagina]')];
     const destino = paginas.find(p => '#' + p.id === location.hash) || paginas[0];
-    for (const pagina of paginas) pagina.hidden = pagina !== destino;
+    const pedirConta = !nuvem.conectado && destino.id !== 'acompanhamento';
+    $('carteira-entrada').hidden = !pedirConta;
+    for (const pagina of paginas) pagina.hidden = pedirConta || pagina !== destino;
     for (const link of document.querySelectorAll('.lateral nav a')) {
       if (link.hash === '#' + destino.id) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
     if (focar) {
-      destino.querySelector('h1').focus({ preventScroll: true });
+      (pedirConta ? $('carteira-entrada') : destino).querySelector('h1').focus({ preventScroll: true });
       window.scrollTo(0, 0);
     }
     if (destino.id === 'resumo') atualizarGrafico();
     if (destino.id === 'acompanhamento') analise.abrir();
   }
 
-  let atualizando = false;
   async function atualizarConectado() {
-    if (atualizando || !nuvem.conectado || document.hidden || !navigator.onLine) return;
-    atualizando = true;
+    if ((!nuvem.conectado && !nuvem.restaurando) || document.hidden || !navigator.onLine) return;
     try {
-      const [livro] = await Promise.allSettled([nuvem.recarregar(), atualizarCotacoes()]);
-      atualizarEstadoConexao(livro.status === 'rejected');
-      atualizarProventosPublicos();
-    } finally {
-      atualizando = false;
+      await nuvem.recarregar();
+      atualizarEstadoConexao();
+    } catch {
+      atualizarEstadoConexao(true);
     }
   }
-  setInterval(atualizarConectado, 60_000);
+  function atualizarEmSegundoPlano() {
+    if (document.hidden || !navigator.onLine) return;
+    void atualizarConectado();
+    void atualizarCotacoes();
+    void atualizarProventosPublicos();
+  }
+  setInterval(atualizarEmSegundoPlano, 60_000);
   window.addEventListener('offline', () => { atualizarEstadoConexao(); atualizarCotacoes(); });
-  window.addEventListener('online', () => { atualizarEstadoConexao(); atualizarConectado(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) atualizarConectado(); });
+  window.addEventListener('online', () => { atualizarEstadoConexao(); atualizarEmSegundoPlano(); });
+  document.addEventListener('visibilitychange', atualizarEmSegundoPlano);
   window.addEventListener('hashchange', () => navegar(true));
   const controlesPeriodo = document.querySelectorAll('[data-periodo]');
   for (const botao of controlesPeriodo) {
@@ -313,6 +395,7 @@
     $(nuvem.conectado ? 'notificacoes' : 'conta-dialog').showModal();
   });
   $('conta').addEventListener('click', () => $('conta-dialog').showModal());
+  $('entrar-carteira').addEventListener('click', () => $('conta-dialog').showModal());
   let pedidoInstalacao;
   const botaoInstalar = $('instalar');
   botaoInstalar.hidden = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -376,6 +459,7 @@
   formulario.addEventListener('input', previaCdb);
   function abrirOperacao(original = null) {
     if (!nuvem.conectado) {
+      aguardaOperacao = !original;
       $('conta-dialog').showModal();
       return;
     }
@@ -384,9 +468,10 @@
     campos.classe.disabled = Boolean(edicao);
     $('titulo-operacao').textContent = edicao ? 'Editar lançamento' : 'Novo lançamento';
     registrar.textContent = edicao ? 'Salvar edição' : 'Registrar';
+    const dataOperacao = diaLocal.format(new Date());
     for (const nome of ['data', 'aplicacaoData', 'dataValor']) {
-      campos[nome].value = hoje;
-      campos[nome].max = hoje;
+      campos[nome].value = dataOperacao;
+      campos[nome].max = dataOperacao;
     }
     if (edicao) {
       campos.classe.value = 'acao';
@@ -464,4 +549,5 @@
   sincronizarTela();
   atualizarEstadoConexao();
   navegar(false);
+  void atualizarConectado();
 })();

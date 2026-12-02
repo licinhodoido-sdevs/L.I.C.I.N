@@ -1,4 +1,4 @@
-# Licin 0.0.2
+# Licin 0.0.3
 
 O Licin acompanha ações da B3 e aplicações em CDB. A carteira começa vazia.
 
@@ -9,7 +9,7 @@ O Licin acompanha ações da B3 e aplicações em CDB. A carteira começa vazia.
 - **Análises** mostra dólar, Bitcoin, o último fechamento do Ibovespa, balanços das posições abertas, releases e fatos relevantes. O dólar acompanha a rolagem. As fontes ficam nos detalhes.
 - **Taça** se enche conforme o patrimônio e transborda a partir de R$ 1 milhão. O ícone de instalação mostra uma taça Vintage Wine com fundo transparente.
 
-Abra **Conta** e entre no Supabase do Licin para ver e registrar lançamentos. Os dados da carteira são gravados somente no Supabase. Com o app aberto e conectado, o dólar, Bitcoin e os dados da carteira são consultados a cada minuto. Se a conexão cair, a última leitura continua em memória até fechar ou recarregar o app. Os horários e a frequência de atualização na origem variam por fonte.
+Abra **Conta** e entre com o e-mail e a senha do usuário do app. A sessão é renovada enquanto a aba estiver aberta e sobrevive à recarga. Os dados da carteira são gravados somente no Supabase. Com o app em primeiro plano e conectado, o dólar, Bitcoin e as cotações disponíveis da carteira são consultados a cada minuto. Em **Meus ativos**, o horário da consulta aparece ao lado dos horários informados pela fonte. Se a conexão cair, a última leitura continua em memória até fechar ou recarregar o app.
 
 ## Instalação no celular
 
@@ -20,7 +20,7 @@ Abra a versão hospedada por HTTPS e toque em **Baixar app** no topo. No Chrome 
 - [Repositório GitHub do Licin](https://github.com/licinhodoido-sdevs/L.I.C.I.N)
 - [Projeto Supabase do Licin](https://supabase.com/dashboard/project/ypvixkrrtivrgeilzjff)
 
-O projeto no navegador está definido em [projeto.js](projeto.js). A instalação depende de permissão na conta do Licin. Verifique as tabelas do projeto antes de instalar [carteira.sql](supabase/carteira.sql) e [cotacoes.sql](supabase/cotacoes.sql). O primeiro cria a carteira vazia e aplica políticas por proprietário. O segundo mantém um cache de cotações públicas acessado pela função de servidor. Crie o usuário do app em **Authentication** e use a chave publicável do Licin em **Conta**.
+O projeto e a chave publicável do navegador estão definidos em [projeto.js](projeto.js). A instalação depende de permissão na conta do Licin. Verifique as tabelas do projeto antes de instalar [carteira.sql](supabase/carteira.sql) e [cotacoes.sql](supabase/cotacoes.sql). O primeiro cria a carteira vazia e aplica políticas por proprietário. O segundo mantém um cache de cotações públicas acessado pela função de servidor. Crie o usuário do app em **Authentication**.
 
 A função de cotação [licin-sync-cotacoes](supabase/functions/licin-sync-cotacoes/index.ts) pode receber `BRAPI_TOKEN` nos secrets do Supabase. O token fica no servidor. O acesso sem token cobre os símbolos liberados pela brapi.
 

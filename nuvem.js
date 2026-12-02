@@ -1,14 +1,97 @@
 (() => {
   'use strict';
 
-  const url = LicinProjeto.supabase;
+  const { supabase: url, supabasePublicavel: chave } = LicinProjeto;
+  const chaveSessao = 'licin:sessao:' + new URL(url).hostname;
   const limitePagina = 200;
+  const renovarAntes = 45_000;
+  const sessaoInvalida = new Set([
+    'refresh_token_not_found', 'refresh_token_already_used', 'session_not_found',
+    'session_expired', 'user_not_found', 'user_banned', 'invalid_grant',
+  ]);
+
+  function atualizarArmazenamento(sessao) {
+    try {
+      if (sessao) sessionStorage.setItem(chaveSessao, JSON.stringify(sessao));
+      else sessionStorage.removeItem(chaveSessao);
+    } catch { /* O app também funciona quando o navegador bloqueia o armazenamento da aba. */ }
+  }
+
+  function lerSessao() {
+    try {
+      const salva = JSON.parse(sessionStorage.getItem(chaveSessao));
+      if (salva && typeof salva.accessToken === 'string' && salva.accessToken &&
+          typeof salva.refreshToken === 'string' && salva.refreshToken &&
+          typeof salva.usuario === 'string' && salva.usuario && Number.isFinite(salva.expiraEm)) {
+        return salva;
+      }
+    } catch { /* Uma sessão inválida pode ser substituída pelo próximo login. */ }
+    return null;
+  }
+
+  function sessaoDaResposta(resposta) {
+    const duracao = Number(resposta?.expires_in);
+    const expiraEm = Number(resposta?.expires_at) * 1000 || Date.now() + duracao * 1000;
+    if (!resposta?.access_token || !resposta.refresh_token || !resposta.user?.id || !Number.isFinite(expiraEm)) {
+      throw new Error('O projeto não retornou uma sessão válida.');
+    }
+    return {
+      accessToken: resposta.access_token, refreshToken: resposta.refresh_token, expiraEm,
+      usuario: resposta.user.id, email: resposta.user.email || 'Sessão autenticada',
+    };
+  }
+
+  async function requisitar(path, accessToken, corpo) {
+    const headers = { apikey: chave };
+    if (accessToken) headers.Authorization = 'Bearer ' + accessToken;
+    if (corpo) headers['Content-Type'] = 'application/json';
+    const resposta = await fetch(url + path, {
+      method: corpo ? 'POST' : 'GET', headers,
+      body: corpo ? JSON.stringify(corpo) : undefined,
+      credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000),
+    });
+    const texto = await resposta.text();
+    let dados = null;
+    try { dados = texto ? JSON.parse(texto) : null; }
+    catch { if (resposta.ok) throw new Error('O Supabase retornou uma resposta inválida.'); }
+    if (resposta.ok) return dados;
+
+    const codigo = dados?.error_code || dados?.code || dados?.error;
+    let mensagem = 'Não foi possível confirmar o lançamento ou carregar a carteira do Licin.';
+    if (path.endsWith('grant_type=password')) mensagem = 'Não foi possível entrar. Confira o e-mail e a senha do usuário do app.';
+    else if (path.endsWith('grant_type=refresh_token')) mensagem = 'Não foi possível renovar a sessão agora.';
+    else if (codigo === 'PT409') mensagem = 'O lançamento mudou em outra sessão. Feche e reabra a edição.';
+    else if (codigo === 'PT404') mensagem = 'O lançamento não está disponível na sua carteira.';
+    else if (dados?.message?.startsWith('Saldo insuficiente')) mensagem = dados.message;
+    else if (codigo === 'PGRST202') mensagem = 'A estrutura do Licin ainda precisa ser instalada no Supabase.';
+    else if (resposta.status === 401 || resposta.status === 403) mensagem = 'Acesso recusado pelo Supabase do Licin.';
+    throw Object.assign(new Error(mensagem), { status: resposta.status, codigo });
+  }
+
+  async function carregar(comSessao) {
+    const dados = { acoes: [], rendaFixa: [], proventos: [] };
+    const classes = { acao: dados.acoes, renda_fixa: dados.rendaFixa, provento: dados.proventos };
+    let cursor = '0';
+    let pagina;
+    do {
+      pagina = await comSessao(({ accessToken }) => requisitar('/rest/v1/rpc/licin_listar', accessToken, { p_depois: cursor }));
+      if (!Array.isArray(pagina)) throw new Error('O projeto não retornou uma lista de lançamentos.');
+      for (const linha of pagina) {
+        if (!Object.hasOwn(classes, linha.dados.classe)) continue;
+        classes[linha.dados.classe].push({ ...linha.dados, id: linha.id });
+      }
+      if (pagina.length) {
+        const proximo = pagina.at(-1).ordem;
+        if (BigInt(proximo) <= BigInt(cursor)) throw new Error('O projeto retornou uma ordem inválida.');
+        cursor = proximo;
+      }
+    } while (pagina.length >= limitePagina);
+    return dados;
+  }
 
   function montar({ elemento, onDados, onEstado }) {
     elemento.innerHTML = `
-      <p class="subtexto">Projeto ${new URL(url).hostname}. Use o usuário do app cadastrado em Authentication no Supabase.</p>
       <form data-login class="form-grade">
-        <label>Chave publicável do projeto<input name="chave" type="text" required placeholder="sb_publishable_…" autocomplete="off" spellcheck="false"></label>
         <label>E-mail<input name="email" type="email" autocomplete="username" required></label>
         <label>Senha do app<input name="senha" type="password" autocomplete="current-password" required></label>
         <div class="form-rodape"><button type="submit" class="btn principal">Entrar</button></div>
@@ -23,82 +106,116 @@
     const secao = elemento.querySelector('[data-conectado]');
     const sair = elemento.querySelector('[data-sair]');
     const feedback = elemento.querySelector('[data-sessao-status]');
-    let sessao = null;
+    let sessao = lerSessao();
+    let pronta = false;
     let emAndamento = false;
     let revisao = 0;
+    let renovacao;
+    let leitura;
 
-    async function requisitar(path, { chave, accessToken }, corpo) {
-      const headers = { apikey: chave };
-      if (accessToken) headers.Authorization = 'Bearer ' + accessToken;
-      if (corpo) headers['Content-Type'] = 'application/json';
-      const resposta = await fetch(url + path, {
-        method: corpo ? 'POST' : 'GET', headers,
-        body: corpo ? JSON.stringify(corpo) : undefined,
-        credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000),
-      });
-      const texto = await resposta.text();
-      if (!resposta.ok) {
-        if (resposta.status === 401 || resposta.status === 403) throw new Error('Acesso recusado pelo projeto do Licin. Confira a chave publicável e o usuário do app.');
-        const erro = texto ? JSON.parse(texto) : {};
-        if (erro.code === 'PT409') throw new Error('O lançamento mudou em outra sessão. Feche e reabra a edição.');
-        if (erro.code === 'PT404') throw new Error('O lançamento não está disponível na sua carteira.');
-        if (erro.message?.startsWith('Saldo insuficiente')) throw new Error(erro.message);
-        if (erro.code === 'PGRST202') throw new Error('A estrutura do Licin ainda precisa ser instalada no Supabase.');
-        if (path.startsWith('/auth')) throw new Error('Não foi possível entrar. Confira o e-mail e a senha do usuário do app.');
-        throw new Error('Não foi possível confirmar o lançamento ou carregar a carteira do Licin.');
-      }
-      return texto ? JSON.parse(texto) : null;
+    function mostrarConta(mensagem) {
+      secao.hidden = !sessao;
+      form.hidden = Boolean(sessao);
+      elemento.querySelector('[data-email]').textContent = sessao?.email || '';
+      feedback.textContent = mensagem;
     }
 
-    async function carregar(contexto) {
-      const dados = { acoes: [], rendaFixa: [], proventos: [] };
-      const classes = { acao: dados.acoes, renda_fixa: dados.rendaFixa, provento: dados.proventos };
-      let cursor = '0';
-      let pagina;
-      do {
-        pagina = await requisitar('/rest/v1/rpc/licin_listar', contexto, { p_depois: cursor });
-        if (!Array.isArray(pagina)) throw new Error('O projeto não retornou uma lista de lançamentos.');
-        for (const linha of pagina) {
-          if (!Object.hasOwn(classes, linha.dados.classe)) continue;
-          classes[linha.dados.classe].push({ ...linha.dados, id: linha.id });
+    function encerrar(mensagem) {
+      sessao = null;
+      pronta = false;
+      revisao++;
+      atualizarArmazenamento(null);
+      mostrarConta(mensagem);
+      onEstado({ conectado: false });
+    }
+
+    function verificarConta(contexto) {
+      if (sessao !== contexto) throw new Error('A sessão do Licin foi encerrada.');
+    }
+
+    async function renovar(contexto) {
+      verificarConta(contexto);
+      if (renovacao?.contexto === contexto) return renovacao.promessa;
+      const pedido = { contexto, promessa: undefined };
+      renovacao = pedido;
+      pedido.promessa = (async () => {
+        try {
+          const resposta = await requisitar('/auth/v1/token?grant_type=refresh_token', null, { refresh_token: contexto.refreshToken });
+          verificarConta(contexto);
+          const nova = sessaoDaResposta(resposta);
+          if (nova.usuario !== contexto.usuario) {
+            encerrar('Entre novamente para confirmar sua conta.');
+            throw new Error('A sessão pertence a outra conta.');
+          }
+          Object.assign(contexto, nova);
+          atualizarArmazenamento(contexto);
+        } catch (erro) {
+          if (sessao === contexto && sessaoInvalida.has(erro.codigo)) encerrar('Sua sessão terminou. Entre novamente.');
+          throw erro;
+        } finally {
+          if (renovacao === pedido) renovacao = undefined;
         }
-        if (pagina.length) {
-          const proximo = pagina.at(-1).ordem;
-          if (BigInt(proximo) <= BigInt(cursor)) throw new Error('O projeto retornou uma ordem inválida.');
-          cursor = proximo;
-        }
-      } while (pagina.length >= limitePagina);
-      return dados;
+      })();
+      return pedido.promessa;
+    }
+
+    async function comSessao(executar, contexto = sessao) {
+      if (!contexto) throw new Error('Entre na sua conta para continuar.');
+      verificarConta(contexto);
+      if (contexto.expiraEm - Date.now() < renovarAntes) await renovar(contexto);
+      verificarConta(contexto);
+      const credenciais = () => ({ url, chave, accessToken: contexto.accessToken });
+      const tokenUsado = contexto.accessToken;
+      try {
+        return await executar(credenciais());
+      } catch (erro) {
+        if (erro.status !== 401) throw erro;
+        verificarConta(contexto);
+        if (contexto.accessToken === tokenUsado) await renovar(contexto);
+        verificarConta(contexto);
+        return executar(credenciais());
+      }
+    }
+
+    async function lerCarteira(contexto) {
+      return carregar(executar => comSessao(executar, contexto));
+    }
+
+    function confirmarCarteira(dados) {
+      const primeiraLeitura = !pronta;
+      pronta = true;
+      try {
+        onDados(dados);
+      } catch (erro) {
+        if (primeiraLeitura) pronta = false;
+        throw erro;
+      }
+      if (primeiraLeitura) {
+        mostrarConta('Carteira carregada.');
+        onEstado({ conectado: true, email: sessao.email });
+      }
     }
 
     form.addEventListener('submit', async evento => {
       evento.preventDefault();
       if (emAndamento || sessao) return;
       const campos = new FormData(form);
-      const chave = String(campos.get('chave')).trim();
-      if (!/^sb_publishable_[A-Za-z0-9_-]+$/.test(chave)) {
-        feedback.textContent = 'Use a chave sb_publishable_ do projeto do Licin.';
-        return;
-      }
       emAndamento = true;
       form.querySelector('button').disabled = true;
-      feedback.textContent = 'Abrindo a carteira do Licin…';
+      mostrarConta('Abrindo a carteira do Licin…');
+      let contexto;
       try {
-        const resposta = await requisitar('/auth/v1/token?grant_type=password', { chave }, {
-          email: campos.get('email'), password: campos.get('senha'),
+        const resposta = await requisitar('/auth/v1/token?grant_type=password', null, {
+          email: String(campos.get('email')).trim(), password: campos.get('senha'),
         });
-        const contexto = { url, chave, accessToken: resposta.access_token };
-        if (!contexto.accessToken || !resposta.user?.id) throw new Error('O projeto não retornou uma sessão válida.');
-        const dados = await carregar(contexto);
-        onDados(dados);
+        contexto = sessaoDaResposta(resposta);
         sessao = contexto;
-        onEstado({ conectado: true });
-        elemento.querySelector('[data-email]').textContent = resposta.user.email || 'Sessão autenticada';
-        secao.hidden = false;
-        form.hidden = true;
-        feedback.textContent = 'Carteira carregada.';
+        atualizarArmazenamento(contexto);
+        const dados = await lerCarteira(contexto);
+        verificarConta(contexto);
+        confirmarCarteira(dados);
       } catch (erro) {
-        feedback.textContent = erro.message;
+        if (!contexto || sessao === contexto) mostrarConta(erro.message);
       } finally {
         form.elements.senha.value = '';
         emAndamento = false;
@@ -107,27 +224,27 @@
     });
 
     sair.addEventListener('click', () => {
-      if (emAndamento) return;
+      if (emAndamento || !sessao) return;
       const anterior = sessao;
-      sessao = null;
-      revisao++;
-      onEstado({ conectado: false });
-      secao.hidden = true;
-      form.hidden = false;
-      feedback.textContent = 'Sessão encerrada.';
-      if (anterior) requisitar('/auth/v1/logout?scope=local', anterior, {}).catch(() => {});
+      encerrar('Sessão encerrada.');
+      requisitar('/auth/v1/logout?scope=local', anterior.accessToken, {}).catch(() => {});
     });
 
     async function gravar(path, corpo) {
       const contexto = sessao;
-      if (!contexto || emAndamento) throw new Error('Abra a carteira do Supabase antes de salvar.');
+      if (!contexto || !pronta || emAndamento) throw new Error('Abra a carteira do Supabase antes de salvar.');
       if (!navigator.onLine) throw new Error('Você está sem internet. Reconecte para salvar no Supabase.');
       revisao++;
       emAndamento = true;
       sair.disabled = true;
       try {
-        await requisitar(path, contexto, corpo);
-        onDados(await carregar(contexto));
+        await comSessao(({ accessToken }) => requisitar(path, accessToken, corpo), contexto);
+        try {
+          const dados = await lerCarteira(contexto);
+          if (sessao === contexto) confirmarCarteira(dados);
+        } catch {
+          if (sessao === contexto) feedback.textContent = 'Lançamento salvo. A carteira será recarregada quando a conexão voltar.';
+        }
       } finally {
         emAndamento = false;
         sair.disabled = false;
@@ -137,19 +254,33 @@
     async function recarregar() {
       const contexto = sessao;
       if (!contexto || emAndamento || !navigator.onLine) return false;
-      const leitura = ++revisao;
-      const dados = await carregar(contexto);
-      if (sessao !== contexto || leitura !== revisao || emAndamento) return false;
-      onDados(dados);
-      return true;
+      if (leitura?.contexto === contexto) return leitura.promessa;
+      const versao = revisao;
+      const pedido = { contexto, promessa: undefined };
+      leitura = pedido;
+      pedido.promessa = (async () => {
+        try {
+          const dados = await lerCarteira(contexto);
+          if (sessao !== contexto || versao !== revisao || emAndamento) return false;
+          confirmarCarteira(dados);
+          return true;
+        } catch (erro) {
+          if (sessao === contexto && !pronta) mostrarConta('Não foi possível carregar a carteira agora. A sessão foi mantida.');
+          throw erro;
+        } finally {
+          if (leitura === pedido) leitura = undefined;
+        }
+      })();
+      return pedido.promessa;
     }
 
+    mostrarConta(sessao ? 'Restaurando sua carteira…' : '');
     return {
       inserir: (dados, id) => gravar('/rest/v1/rpc/licin_registrar', { p_id: id, p_dados: dados }),
       editar: (dados, id, esperado) => gravar('/rest/v1/rpc/licin_editar', { p_id: id, p_dados: dados, p_esperado: esperado }),
-      recarregar,
-      get conectado() { return Boolean(sessao); },
-      credenciaisMercado() { return sessao ? { ...sessao } : {}; },
+      recarregar, comSessao,
+      get conectado() { return pronta && Boolean(sessao); },
+      get restaurando() { return !pronta && Boolean(sessao); },
     };
   }
 

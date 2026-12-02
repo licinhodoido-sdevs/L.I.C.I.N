@@ -163,7 +163,7 @@
           'Sem série automática para este ativo. Você pode informar os valores do RI.';
     const valor = Number(taxa) >= 0.01 && Number(taxa) <= 100 ? LicinValuation.bazin(Number(valorInput), Number(taxa)) : null;
     return '<section class="cartao analise-cartao analise-ampla"><div class="analise-topo"><h2>Graham e Bazin</h2>' +
-      (cotacao?.preco > 0 ? '<p>Cotação de ' + dataBR(cotacao.data) + ' · <strong>' + html(fecha(cotacao.preco)) + '</strong></p>' : '') +
+      '<p data-analise-cotacao' + (cotacao?.preco > 0 ? '' : ' hidden') + '>' + mostrarCotacao(cotacao) + '</p>' +
       '</div><div class="analise-formulas"><article><h3>Preço justo · Número de Graham</h3><strong class="analise-preco">' + html(fecha(numGraham)) +
       '</strong><p>√(22,5 × lucro por ação em 12 meses × valor patrimonial por ação)</p>' +
       (numGraham ? '<p>LPA ' + html(unitario.format(graham.lpa)) + ' · VPA médio aproximado ' + html(unitario.format(graham.vpa)) +
@@ -175,6 +175,10 @@
       html(taxa) + '"></label></div><p data-bazin-fonte>' + html(etiqueta) + '</p>' +
       (PUBLICOS.includes(ticker) ? detalhes(link(BRAPI, 'Fonte dos proventos')) : '') + '</article></div>' +
       '<p class="analise-nota">Os modelos usam dados históricos. Compare a qualidade do lucro, a dívida e os riscos do negócio antes de usar o valor como referência.</p></section>';
+  }
+
+  function mostrarCotacao(cotacao) {
+    return cotacao?.preco > 0 ? 'Cotação de ' + dataBR(cotacao.data) + ' · <strong>' + html(fecha(cotacao.preco)) + '</strong>' : '';
   }
 
   function montar({ seletor, saida, hoje, abrirConta }) {
@@ -317,7 +321,16 @@
       if (campo === proventos) saida.querySelector('[data-bazin-fonte]').textContent = 'Proventos informados nesta sessão.';
     });
 
-    return { abrir, atualizar };
+    function atualizarPrecos(precos) {
+      cotacoes = precos;
+      const linha = saida.querySelector('[data-analise-cotacao]');
+      if (!linha) return;
+      const conteudo = mostrarCotacao(cotacoes[escolhida]);
+      if (linha.innerHTML !== conteudo) linha.innerHTML = conteudo;
+      linha.hidden = !conteudo;
+    }
+
+    return { abrir, atualizar, atualizarPrecos };
   }
 
   globalThis.LicinAcompanhamento = Object.freeze({ montar });

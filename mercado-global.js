@@ -244,7 +244,8 @@
     async function atualizarSerie(serie, reconectou) {
       const agora = Date.now();
       // Um fechamento só muda uma vez por pregão e tem cota pública de consultas.
-      const aguardar = reconectou && (serie.intervalo === intervalo || !serie.dado) ? 0 : serie.intervalo;
+      const aguardar = reconectou && (serie.intervalo === intervalo || !serie.dado) ? 0 :
+        serie.intervalo === intervalo ? 50_000 : serie.intervalo;
       if (serie.carregando || agora - (serie.consultaEm ?? -Infinity) < aguardar) return;
       serie.consultaEm = agora;
       serie.carregando = true;

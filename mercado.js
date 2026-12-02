@@ -3,7 +3,7 @@
   const publicos = new Set(["PETR4", "VALE3", "MGLU3", "ITUB4"]);
   const simbolo = /^[A-Z][A-Z0-9]{3}[0-9]{1,2}$/;
   const cache = new Map();
-  const validade = 60_000;
+  const validade = 50_000;
 
   function normalizar(tickers) {
     if (!Array.isArray(tickers)) throw new TypeError("Informe uma lista de ativos.");
@@ -18,17 +18,18 @@
   }
 
   async function cotacaoPublica(ticker) {
+    const consultado = Date.now();
     const salvo = cache.get(ticker);
-    if (salvo && Date.now() - salvo.consultado < validade) return salvo.valor;
+    if (salvo && consultado - salvo.consultado < validade) return salvo.valor;
     const resposta = await fetch("https://brapi.dev/api/quote/" + ticker, {
-      credentials: "omit", redirect: "error", signal: AbortSignal.timeout(10_000),
+      credentials: "omit", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
     });
     if (!resposta.ok) throw new Error("Cotação indisponível.");
     const { results } = await resposta.json();
     const item = Array.isArray(results) ? results.find(r => r?.symbol === ticker && r.currency === "BRL") : null;
     if (!item || !valido(item.regularMarketPrice, item.regularMarketTime)) throw new Error("Cotação indisponível.");
     const valor = { preco: item.regularMarketPrice, data: new Date(item.regularMarketTime).toISOString(), fonte: "brapi" };
-    cache.set(ticker, { consultado: Date.now(), valor });
+    cache.set(ticker, { consultado, valor });
     return valor;
   }
 
@@ -36,34 +37,35 @@
     const lista = normalizar(tickers);
     if (!lista.length) return {};
     const saida = {};
-    if (!url && !chave && !accessToken) {
-      const disponiveis = lista.filter(t => publicos.has(t));
-      const resultados = await Promise.allSettled(disponiveis.map(cotacaoPublica));
-      resultados.forEach((item, i) => {
-        if (item.status === "fulfilled") saida[disponiveis[i]] = { ...item.value };
-      });
-      if (disponiveis.length && !Object.keys(saida).length) throw new Error("A brapi não retornou cotações públicas agora.");
-      return saida;
+    if (url || chave || accessToken) {
+      if (!url || !chave || !accessToken) throw new Error("Entre na conta para consultar os ativos pelo Supabase.");
+      const projeto = new URL(url);
+      const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(projeto.hostname);
+      if (projeto.protocol !== "https:" && !(projeto.protocol === "http:" && loopback)) throw new Error("URL de projeto inválida.");
+      const endpoint = new URL("/functions/v1/licin-sync-cotacoes", projeto.origin);
+      const grupos = [];
+      for (let i = 0; i < lista.length; i += 20) grupos.push(lista.slice(i, i + 20));
+      const resultados = await Promise.allSettled(grupos.map(async grupo => {
+        const res = await fetch(endpoint, {
+          method: "POST", credentials: "omit", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(25_000),
+          headers: { apikey: chave, Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
+          body: JSON.stringify({ tickers: grupo }),
+        });
+        if (!res.ok) throw Object.assign(new Error("Não foi possível consultar as cotações."), { status: res.status });
+        const { cotacoes } = await res.json();
+        for (const ticker of grupo) {
+          const q = cotacoes?.[ticker];
+          if (q?.fonte === "brapi" && valido(q.preco, q.data)) saida[ticker] = { preco: q.preco, data: q.data, fonte: q.fonte };
+        }
+      }));
+      const negado = resultados.find(item => item.status === "rejected" && item.reason?.status === 401);
+      if (negado) throw negado.reason;
     }
-    if (!url || !chave || !accessToken) throw new Error("Entre na conta para consultar os ativos pelo Supabase.");
-    const projeto = new URL(url);
-    const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(projeto.hostname);
-    if (projeto.protocol !== "https:" && !(projeto.protocol === "http:" && loopback)) throw new Error("URL de projeto inválida.");
-    const endpoint = new URL("/functions/v1/licin-sync-cotacoes", projeto.origin);
-    for (let i = 0; i < lista.length; i += 20) {
-      const grupo = lista.slice(i, i + 20);
-      const res = await fetch(endpoint, {
-        method: "POST", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(60_000),
-        headers: { apikey: chave, Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
-        body: JSON.stringify({ tickers: grupo }),
-      });
-      if (!res.ok) throw new Error(res.status === 401 ? "Sessão expirada. Entre novamente." : "Não foi possível consultar as cotações.");
-      const { cotacoes } = await res.json();
-      for (const ticker of grupo) {
-        const q = cotacoes?.[ticker];
-        if (q?.fonte === "brapi" && valido(q.preco, q.data)) saida[ticker] = { preco: q.preco, data: q.data, fonte: q.fonte };
-      }
-    }
+    const disponiveis = lista.filter(ticker => publicos.has(ticker) && !Object.hasOwn(saida, ticker));
+    const resultados = await Promise.allSettled(disponiveis.map(cotacaoPublica));
+    resultados.forEach((item, i) => {
+      if (item.status === "fulfilled") saida[disponiveis[i]] = { ...item.value };
+    });
     return saida;
   }
   globalThis.LicinMercado = Object.freeze({ consultar });
