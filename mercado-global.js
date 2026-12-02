@@ -283,6 +283,7 @@
         },
       });
       const selic = comGrafico({ titulo: 'Selic', par: 'Meta do Copom', formato: taxaFormato }, {
+        periodoInicial: '1a',
         degraus: true,
         async consultar(periodo) {
           const dados = await carregarSelic();

@@ -96,7 +96,7 @@
   }
 
   function montar(cartao, opcoes) {
-    const { nome, consultar, widgetNoDia } = opcoes;
+    const { nome, consultar, widgetNoDia, periodoInicial = 'hoje' } = opcoes;
     const area = criar('section', 'lg-grafico');
     const controles = criar('div', 'lg-periodos');
     controles.setAttribute('role', 'group');
@@ -112,7 +112,7 @@
     area.append(controles, saida, nota, fonte);
     cartao.append(area);
     const cache = new Map();
-    let periodo = '7d';
+    let periodo = periodoInicial;
     let requisicao;
     let exibido;
 
