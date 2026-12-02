@@ -7,34 +7,35 @@
   <meta name="theme-color" content="#180f13">
   <meta name="apple-mobile-web-app-title" content="L.I.C.I.N">
   <title>Licin · Minha carteira</title>
-  <link rel="manifest" href="manifest.webmanifest?v=0.0.4" crossorigin="use-credentials">
+  <link rel="manifest" href="manifest.webmanifest?v=0.0.5" crossorigin="use-credentials">
   <link rel="icon" href="icons/licin-192.png?v=0.1.1" type="image/png">
   <link rel="apple-touch-icon" href="icons/licin-apple-180.png?v=0.1.1" sizes="180x180">
-  <link rel="stylesheet" href="estilos.css?v=0.0.4">
+  <link rel="stylesheet" href="estilos.css?v=0.0.5">
   <link rel="stylesheet" href="avisos.css">
   <link rel="stylesheet" href="taca.css">
-  <link rel="stylesheet" href="mercado-global.css?v=0.0.4">
-  <link rel="stylesheet" href="acompanhamento.css?v=0.0.4">
-  <link rel="stylesheet" href="fluxo-mensal.css?v=0.0.4">
-  <link rel="stylesheet" href="fiscal-acoes.css?v=0.0.4">
-  <link rel="stylesheet" href="alertas-mercado.css?v=0.0.4">
+  <link rel="stylesheet" href="mercado-global.css?v=0.0.5">
+  <link rel="stylesheet" href="acompanhamento.css?v=0.0.5">
+  <link rel="stylesheet" href="fluxo-mensal.css?v=0.0.5">
+  <link rel="stylesheet" href="fiscal-acoes.css?v=0.0.5">
+  <link rel="stylesheet" href="alertas-mercado.css?v=0.0.5">
   <script src="carteira.js" defer></script>
-  <script src="proventos-publicos.js?v=0.0.4" defer></script>
-  <script src="avisos.js?v=0.0.4" defer></script>
+  <script src="proventos-publicos.js?v=0.0.5" defer></script>
+  <script src="avisos.js?v=0.0.5" defer></script>
   <script src="taca.js" defer></script>
-  <script src="projeto.js?v=0.0.4" defer></script>
+  <script src="projeto.js?v=0.0.5" defer></script>
   <script src="renda-fixa.js" defer></script>
-  <script src="mercado.js?v=0.0.4" defer></script>
-  <script src="mercado-global.js?v=0.0.4" defer></script>
-  <script src="valuation.js?v=0.0.4" defer></script>
-  <script src="acompanhamento.js?v=0.0.4" defer></script>
-  <script src="fluxo-mensal.js?v=0.0.4" defer></script>
-  <script src="fiscal-acoes.js?v=0.0.4" defer></script>
-  <script src="alertas-mercado.js?v=0.0.4" defer></script>
+  <script src="mercado.js?v=0.0.5" defer></script>
+  <script src="mercado-global.js?v=0.0.5" defer></script>
+  <script src="valuation.js?v=0.0.5" defer></script>
+  <script src="acompanhamento.js?v=0.0.5" defer></script>
+  <script src="fluxo-mensal.js?v=0.0.5" defer></script>
+  <script src="balanceamento.js?v=0.0.5" defer></script>
+  <script src="fiscal-acoes.js?v=0.0.5" defer></script>
+  <script src="alertas-mercado.js?v=0.0.5" defer></script>
   <script src="busca-ativos.js" defer></script>
   <script src="grafico.js" defer></script>
-  <script src="nuvem.js?v=0.0.4" defer></script>
-  <script src="app.js?v=0.0.4" defer></script>
+  <script src="nuvem.js?v=0.0.5" defer></script>
+  <script src="app.js?v=0.0.5" defer></script>
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -49,6 +50,7 @@
     <symbol id="i-analise" viewBox="0 0 24 24"><path d="M4 4v16h16M7 15l4-5 4 2 5-6"/></symbol>
     <symbol id="i-seta" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
     <symbol id="i-fechar" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-balanceamento" viewBox="0 0 24 24"><path d="M12 3v17m-6 0h12M4 7h16M6 7l-3 7h6L6 7Zm12 0-3 7h6l-3-7Z"/></symbol>
   </svg>
   <div class="estrutura">
     <aside class="lateral">
@@ -62,6 +64,7 @@
       <nav aria-label="Carteira">
         <a href="#resumo"><svg><use href="#i-painel"/></svg>Visão geral</a>
         <a href="#ativos"><svg><use href="#i-ativos"/></svg>Meus ativos</a>
+        <a href="#balanceamento"><svg><use href="#i-balanceamento"/></svg>Balanceamento</a>
         <a href="#lancamentos"><svg><use href="#i-historico"/></svg>Lançamentos</a>
         <a href="#proventos"><svg><use href="#i-proventos"/></svg>Proventos</a>
         <a href="#acompanhamento"><svg><use href="#i-analise"/></svg>Análises</a>
@@ -78,7 +81,7 @@
           <button type="button" class="icon-btn sino" id="sino" title="Notificações de proventos" aria-label="Notificações de proventos" aria-haspopup="dialog"><svg><use href="#i-bell"/></svg><span id="contador" hidden></span></button>
           <button type="button" class="btn principal" data-novo><svg><use href="#i-plus"/></svg>Novo lançamento</button>
         </div>
-        <span class="versao" aria-label="Versão 0.0.4">v0.0.4</span>
+        <span class="versao" aria-label="Versão 0.0.5">v0.0.5</span>
       </header>
       <main id="conteudo">
         <section id="carteira-entrada" aria-labelledby="titulo-entrada">
@@ -144,6 +147,46 @@
           <div class="cartao tabela-area" tabindex="0" role="region" aria-label="Aplicações de renda fixa">
             <table><thead><tr><th>Aplicação</th><th>Vencimento</th><th>Principal</th><th>Saldo bruto informado</th><th>IOF estimado</th><th>IR estimado</th><th>Líquido estimado</th></tr></thead><tbody id="renda-fixa"></tbody></table>
           </div>
+          <article class="cartao balanceamento-cartao">
+            <header class="cartao-topo">
+              <div><h2>Balanceamento por classe</h2><p id="ativos-balanceamento-info"></p></div>
+              <a class="text-link" href="#balanceamento">Editar metas <svg><use href="#i-seta"/></svg></a>
+            </header>
+            <div class="tabela-area" tabindex="0" role="region" aria-label="Ajustes por classe de ativo">
+              <table><thead><tr><th scope="col">Classe</th><th scope="col">Saldo atual</th><th scope="col">Atual</th><th scope="col">Meta</th><th scope="col">Valor na meta</th><th scope="col">Para equilibrar</th></tr></thead><tbody id="ativos-balanceamento"></tbody></table>
+            </div>
+          </article>
+        </section>
+
+        <section id="balanceamento" data-pagina hidden aria-labelledby="titulo-balanceamento">
+          <header class="pagina-cabecalho"><h1 id="titulo-balanceamento" tabindex="-1">Balanceamento</h1></header>
+          <article class="cartao balanceamento-cartao">
+            <header class="cartao-topo"><div><h2>Metas e saldos</h2><p>As quatro metas precisam somar 100%.</p></div></header>
+            <form id="form-balanceamento">
+              <fieldset class="form-grade">
+                <legend>Metas por classe</legend>
+                <label>Ações (%)<input name="acoes" type="number" inputmode="decimal" min="0" max="100" step=".01" required></label>
+                <label>Renda fixa (%)<input name="renda_fixa" type="number" inputmode="decimal" min="0" max="100" step=".01" required></label>
+                <label>Bitcoin (%)<input name="btc" type="number" inputmode="decimal" min="0" max="100" step=".01" required></label>
+                <label>Caixa tático (%)<input name="caixa" type="number" inputmode="decimal" min="0" max="100" step=".01" required></label>
+              </fieldset>
+              <fieldset class="form-grade">
+                <legend>Saldos informados por você</legend>
+                <p class="subtexto">Informe o valor atual em reais do BTC e o dinheiro disponível para investir. Digite 0 se uma classe estiver sem saldo. O saldo de ações informado só é usado quando faltar cotação.</p>
+                <label>Saldo em BTC (R$)<input name="saldo_btc" type="number" inputmode="decimal" min="0" max="999999999999.99" step=".01"></label>
+                <label>Saldo do caixa tático (R$)<input name="saldo_caixa" type="number" inputmode="decimal" min="0" max="999999999999.99" step=".01"></label>
+                <label>Saldo de ações sem cotação (R$, opcional)<input name="saldo_acoes" type="number" inputmode="decimal" min="0" max="999999999999.99" step=".01"></label>
+              </fieldset>
+              <p class="subtexto" id="status-balanceamento" role="status"></p>
+              <div class="form-rodape"><button type="submit" class="btn principal" disabled>Salvar balanceamento</button></div>
+            </form>
+          </article>
+          <article class="cartao balanceamento-cartao">
+            <header class="cartao-topo"><div><h2>Distribuição atual e metas</h2><p id="balanceamento-resumo-info"></p></div></header>
+            <div class="tabela-area" tabindex="0" role="region" aria-label="Distribuição atual e metas">
+              <table><thead><tr><th scope="col">Classe</th><th scope="col">Saldo atual</th><th scope="col">Atual</th><th scope="col">Meta</th><th scope="col">Valor na meta</th><th scope="col">Para equilibrar</th></tr></thead><tbody id="balanceamento-resumo"></tbody></table>
+            </div>
+          </article>
         </section>
 
         <section id="lancamentos" data-pagina hidden aria-labelledby="titulo-lancamentos">

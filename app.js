@@ -85,6 +85,7 @@
         avisos.limparLeituras();
         sincronizarTela();
       }
+      balanceamento.conectar(conectado);
       atualizarEstadoConexao();
       $('estado-dados').textContent = conectado
         ? 'Seus lançamentos estão no projeto Supabase do Licin.'
@@ -107,6 +108,14 @@
   const analise = LicinAcompanhamento.montar({
     seletor: $('analise-ticker'), saida: $('analise-empresa'), hoje,
     abrirConta: () => $('conta-dialog').showModal(),
+  });
+  const balanceamento = LicinBalanceamento.montar({
+    form: $('form-balanceamento'), feedback: $('status-balanceamento'),
+    paineis: [
+      { tabela: $('ativos-balanceamento'), informe: $('ativos-balanceamento-info') },
+      { tabela: $('balanceamento-resumo'), informe: $('balanceamento-resumo-info') },
+    ],
+    ler: nuvem.lerBalanceamento, salvar: nuvem.salvarBalanceamento,
   });
 
   function atualizarAnalise(posicoes) {
@@ -188,6 +197,7 @@
   function mostrarValores(carteira, posicoes, cdbs) {
     const custoTotal = carteira.custo + cdbs.reduce((total, p) => total + p.calculo.principal, 0);
     const saldoCdb = cdbs.reduce((total, p) => total + p.calculo.bruto, 0);
+    balanceamento.atualizar({ acoes: carteira.valor, renda_fixa: saldoCdb });
     const rendimentoCdb = cdbs.reduce((total, p) => total + p.calculo.rendimento, 0);
     const patrimonio = carteira.valor == null ? null : carteira.valor + saldoCdb;
     $('pat-valor').textContent = valor(patrimonio);
@@ -368,6 +378,7 @@
     void atualizarConectado();
     void atualizarCotacoes();
     void atualizarProventosPublicos();
+    void balanceamento.recarregar();
   }
   setInterval(atualizarEmSegundoPlano, 60_000);
   window.addEventListener('offline', () => { atualizarEstadoConexao(); atualizarCotacoes(); });

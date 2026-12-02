@@ -1,4 +1,4 @@
-# Licin 0.0.4
+# Licin 0.0.5
 
 O Licin acompanha ações da B3 e aplicações em CDB. A carteira começa vazia.
 
@@ -10,6 +10,8 @@ O Licin acompanha ações da B3 e aplicações em CDB. A carteira começa vazia.
 - **Taça** se enche conforme o patrimônio e transborda a partir de R$ 1 milhão. O ícone de instalação mostra uma taça Vintage Wine com fundo transparente.
 
 Abra **Conta** e entre com o e-mail e a senha do usuário do app. A sessão é renovada enquanto a aba estiver aberta e sobrevive à recarga. Os dados da carteira são gravados somente no Supabase. Com o app em primeiro plano e conectado, o dólar, Bitcoin e as cotações disponíveis da carteira são consultados a cada minuto. Em **Meus ativos**, o horário da consulta aparece ao lado dos horários informados pela fonte. Se a conexão cair, a última leitura continua em memória até fechar ou recarregar o app.
+
+Em **Balanceamento**, ajuste as metas de ações, renda fixa, BTC e caixa tático para somarem 100%. Informe os valores atuais de BTC e caixa em reais. O ajuste em **Meus ativos** usa o patrimônio considerado pelo painel e mostra o valor que falta ou excede a meta de cada classe.
 
 ## Instalação no celular
 
@@ -23,6 +25,8 @@ Abra a versão hospedada por HTTPS e toque em **Baixar app** no topo. No Chrome 
 O projeto e a chave publicável do navegador estão definidos em [projeto.js](projeto.js). A instalação depende de permissão na conta do Licin. Verifique as tabelas do projeto antes de instalar [carteira.sql](supabase/carteira.sql) e [cotacoes.sql](supabase/cotacoes.sql). O primeiro cria a carteira vazia e aplica políticas por proprietário. O segundo mantém um cache de cotações públicas acessado pela função de servidor. Crie o usuário do app em **Authentication**.
 
 A função de cotação [licin-sync-cotacoes](supabase/functions/licin-sync-cotacoes/index.ts) pode receber `BRAPI_TOKEN` nos secrets do Supabase. O token fica no servidor. O acesso sem token cobre os símbolos liberados pela brapi.
+
+[balanceamento.sql](supabase/balanceamento.sql) guarda metas e saldos informados por proprietário no Supabase. Execute após a instalação da carteira.
 
 ## Fontes e cálculos em Análises
 

@@ -146,6 +146,11 @@ main { max-width: 1520px; margin: 0 auto; padding: 31px clamp(18px, 3.4vw, 54px)
 .text-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 .proximos-cartao .text-link { margin-top: 13px; }
 .alocacao-cartao { margin-top: 14px; }
+.balanceamento-cartao { margin-top: 14px; padding: 18px clamp(12px, 2vw, 21px); }
+.balanceamento-cartao .cartao-topo { flex-wrap: wrap; }
+.balanceamento-cartao .tabela-area { margin-top: 12px; }
+.balanceamento-cartao th[scope="row"] { color: var(--ink); }
+.balanceamento-cartao legend { color: var(--ink); font-size: .93rem; font-weight: 600; margin-bottom: 8px; padding: 0; }
 .alocacao-barra { display: flex; gap: 3px; overflow: hidden; border-radius: 6px; height: 10px; margin: 16px 0; }
 .alocacao-legenda { display: flex; gap: 10px 22px; flex-wrap: wrap; color: var(--muted); font-size: .8rem; }
 .alocacao-legenda span { display: inline-flex; align-items: center; gap: 7px; }

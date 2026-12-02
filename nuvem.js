@@ -285,10 +285,25 @@
       return pedido.promessa;
     }
 
+    async function balanceamento(pedido = null) {
+      const contexto = sessao;
+      if (!pronta || !contexto) throw new Error('Entre na sua conta para acessar o balanceamento.');
+      if (!navigator.onLine) throw new Error('Reconecte para acessar o balanceamento da sua carteira.');
+      const path = pedido ? '/rest/v1/rpc/licin_salvar_balanceamento' : '/rest/v1/rpc/licin_ler_balanceamento';
+      const corpo = pedido ? Object.fromEntries(Object.entries(pedido).map(([chave, valor]) => ['p_' + chave, valor])) : {};
+      const resposta = await comSessao(({ accessToken }) => requisitar(path, accessToken, corpo), contexto);
+      verificarConta(contexto);
+      if (pedido) return;
+      if (!Array.isArray(resposta) || resposta.length > 1) throw new Error('O Supabase retornou metas inválidas.');
+      return resposta[0] ?? null;
+    }
+
     mostrarConta(sessao ? 'Restaurando sua carteira…' : '');
     return {
       inserir: (dados, id) => gravar('/rest/v1/rpc/licin_registrar', { p_id: id, p_dados: dados }),
       editar: (dados, id, esperado) => gravar('/rest/v1/rpc/licin_editar', { p_id: id, p_dados: dados, p_esperado: esperado }),
+      lerBalanceamento: () => balanceamento(),
+      salvarBalanceamento: metas => balanceamento(metas),
       recarregar, comSessao,
       get conectado() { return pronta && Boolean(sessao); },
       get restaurando() { return !pronta && Boolean(sessao); },
