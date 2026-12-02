@@ -1,0 +1,206 @@
+(() => {
+  'use strict';
+
+  const periodos = [['hoje', 'Hoje'], ['7d', '7 dias'], ['30d', '30 dias'], ['1a', '1 ano']];
+  const zona = 'America/Sao_Paulo';
+  const rotuloDia = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', timeZone: zona });
+  const rotuloAno = new Intl.DateTimeFormat('pt-BR', { month: '2-digit', year: '2-digit', timeZone: zona });
+  const dataLonga = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: zona });
+  const hora = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: zona });
+  const dataHora = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: zona });
+  const linkIbov = 'https://br.tradingview.com/symbols/BMFBOVESPA-IBOV/';
+
+  function desenhar(alvo, resultado, { nome, formato, degraus }, periodo) {
+    const pontos = resultado.pontos;
+    const primeira = pontos[0].tempo;
+    const ultima = pontos.at(-1).tempo;
+    const min = Math.min(...pontos.map(p => p.preco));
+    const max = Math.max(...pontos.map(p => p.preco));
+    const folga = (max - min) * .15 || Math.max(max * .002, .02);
+    const largura = 420;
+    const esquerda = 92;
+    const direita = largura - 23;
+    const topo = 14;
+    const base = 121;
+    const intradiario = resultado.granularidade === 'intradiario';
+    const rotulo = intradiario ? hora : periodo === '1a' ? rotuloAno : rotuloDia;
+    const completo = intradiario ? dataHora : dataLonga;
+    const x = tempo => primeira === ultima ? (esquerda + direita) / 2 :
+      esquerda + (tempo - primeira) / (ultima - primeira) * (direita - esquerda);
+    const y = preco => base - (preco - min + folga) / (max - min + 2 * folga) * (base - topo);
+    const linha = pontos.map((ponto, i) => {
+      if (i === 0) return 'M' + x(ponto.tempo) + ' ' + y(ponto.preco);
+      return degraus ? 'H' + x(ponto.tempo) + 'V' + y(ponto.preco) : 'L' + x(ponto.tempo) + ' ' + y(ponto.preco);
+    }).join('');
+    const grade = [max, (max + min) / 2, min].filter((valor, i, valores) => valores.indexOf(valor) === i).map(valor => {
+      return '<path class="lg-grade" d="M' + esquerda + ' ' + y(valor) + 'H' + direita + '"/>' +
+        '<text x="' + (esquerda - 7) + '" y="' + (y(valor) + 4) + '" text-anchor="end">' + formato.format(valor) + '</text>';
+    }).join('');
+    const datas = primeira === ultima ? [primeira] : [primeira, ultima];
+    alvo.innerHTML = '<svg viewBox="0 0 420 146" role="img" tabindex="0">' + grade +
+      '<path class="lg-linha" d="' + linha + '"/>' +
+      datas.map(tempo => '<text x="' + x(tempo) + '" y="143" text-anchor="middle">' + rotulo.format(tempo) + '</text>').join('') +
+      '<circle r="4" class="lg-marcador"/></svg><p class="lg-leitura"></p>';
+
+    const svg = alvo.querySelector('svg');
+    const marcador = svg.querySelector('circle');
+    const leitura = alvo.querySelector('.lg-leitura');
+    let indice = pontos.length - 1;
+    function selecionar(novo) {
+      indice = Math.min(pontos.length - 1, Math.max(0, novo));
+      const ponto = pontos[indice];
+      marcador.setAttribute('cx', x(ponto.tempo));
+      marcador.setAttribute('cy', y(ponto.preco));
+      leitura.textContent = completo.format(ponto.tempo) + ' · ' + formato.format(ponto.preco);
+      svg.setAttribute('aria-label', nome + ' · ' + leitura.textContent + ' · Use as setas para percorrer os dados.');
+    }
+    svg.addEventListener('pointermove', evento => {
+      const limites = svg.getBoundingClientRect();
+      if (!limites.width) return;
+      const px = (evento.clientX - limites.left) / limites.width * largura;
+      const tempo = primeira + (px - esquerda) / (direita - esquerda) * (ultima - primeira);
+      const proximo = pontos.reduce((melhor, ponto, i) =>
+        Math.abs(ponto.tempo - tempo) < Math.abs(pontos[melhor].tempo - tempo) ? i : melhor, 0);
+      selecionar(proximo);
+    });
+    svg.addEventListener('pointerleave', () => { if (document.activeElement !== svg) selecionar(pontos.length - 1); });
+    svg.addEventListener('keydown', evento => {
+      if (evento.key !== 'ArrowLeft' && evento.key !== 'ArrowRight') return;
+      evento.preventDefault();
+      selecionar(indice + (evento.key === 'ArrowLeft' ? -1 : 1));
+    });
+    selecionar(indice);
+  }
+
+  function criar(tag, classe, texto) {
+    const el = document.createElement(tag);
+    el.className = classe;
+    if (texto) el.textContent = texto;
+    return el;
+  }
+
+  function widgetIbov() {
+    const iframe = criar('iframe', 'lg-widget');
+    iframe.title = 'Gráfico do Ibovespa no dia via TradingView';
+    iframe.referrerPolicy = 'no-referrer';
+    iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
+    const config = {
+      symbol: 'BMFBOVESPA:IBOV', dateRange: '1D', locale: 'br', autosize: true, width: '100%', height: '100%',
+      chartOnly: true, noTimeScale: false, colorTheme: document.documentElement.dataset.tema === 'claro' ? 'light' : 'dark',
+      isTransparent: false, trendLineColor: '#e0bb61', underLineColor: '#e0bb6133',
+    };
+    const url = new URL('https://www.tradingview-widget.com/embed-widget/mini-symbol-overview/?locale=br');
+    url.hash = encodeURIComponent(JSON.stringify(config));
+    iframe.src = url.href;
+    return iframe;
+  }
+
+  function montar(cartao, opcoes) {
+    const { nome, consultar, widgetNoDia } = opcoes;
+    const area = criar('section', 'lg-grafico');
+    const controles = criar('div', 'lg-periodos');
+    controles.setAttribute('role', 'group');
+    controles.setAttribute('aria-label', 'Período do gráfico de ' + nome);
+    const saida = criar('div', 'lg-grafico-saida');
+    const nota = criar('p', 'lg-grafico-nota');
+    const fonte = criar('details', 'lg-fonte');
+    const link = criar('a', '');
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    fonte.append(criar('summary', '', 'Fonte do gráfico'), link);
+    fonte.hidden = true;
+    area.append(controles, saida, nota, fonte);
+    cartao.append(area);
+    const cache = new Map();
+    let periodo = '7d';
+    let requisicao;
+    let exibido;
+
+    function mostrarFonte(origem) {
+      fonte.hidden = !origem;
+      if (!origem) return;
+      link.href = origem.url;
+      link.textContent = origem.nome;
+    }
+
+    function mostrar(dado) {
+      if (exibido === dado) return;
+      exibido = dado;
+      mostrarFonte(dado.fonte);
+      nota.textContent = dado.mensagem || '';
+      if (dado.pontos.length) desenhar(saida, dado, opcoes, periodo);
+      else saida.textContent = dado.vazio || 'Sem dados publicados para esse período.';
+    }
+
+    async function atualizar() {
+      const pagina = cartao.closest('[data-pagina]');
+      if (document.hidden || pagina?.hidden) return;
+      if (periodo === 'hoje' && widgetNoDia) {
+        if (navigator.onLine === false) {
+          if (!saida.querySelector('iframe')) saida.textContent = 'Sem conexão para abrir o gráfico do dia.';
+          return;
+        }
+        if (!saida.querySelector('iframe')) {
+          const credito = criar('a', 'lg-agenda-link', 'Ibovespa no TradingView');
+          credito.href = linkIbov;
+          credito.target = '_blank';
+          credito.rel = 'noopener noreferrer';
+          saida.replaceChildren(widgetIbov(), credito);
+        }
+        nota.textContent = 'Dados da B3 com atraso de 15 minutos. Horários do gráfico em UTC.';
+        mostrarFonte({ nome: 'TradingView · Ibovespa', url: linkIbov });
+        return;
+      }
+      const anterior = cache.get(periodo);
+      if (anterior) mostrar(anterior.dado);
+      if (navigator.onLine === false) {
+        if (!anterior) saida.textContent = 'Sem conexão para carregar o gráfico.';
+        else nota.textContent = 'Último histórico carregado · sem conexão.';
+        return;
+      }
+      if (anterior && Date.now() - anterior.consultado < (periodo === 'hoje' ? 55_000 : 900_000)) {
+        nota.textContent = anterior.dado.mensagem || '';
+        return;
+      }
+      if (requisicao) return;
+      const pedido = { periodo, controlador: new AbortController() };
+      requisicao = pedido;
+      if (!anterior) saida.textContent = 'Carregando gráfico…';
+      try {
+        const dado = await consultar(periodo, { sinal: pedido.controlador.signal });
+        if (requisicao !== pedido) return;
+        cache.set(periodo, { dado, consultado: Date.now() });
+        if (!saida.contains(document.activeElement) || !anterior) mostrar(dado);
+      } catch {
+        if (requisicao !== pedido) return;
+        if (anterior) nota.textContent = 'O histórico novo não carregou. Exibindo a última leitura.';
+        else saida.textContent = 'Histórico indisponível agora.';
+      } finally {
+        if (requisicao === pedido) requisicao = undefined;
+      }
+    }
+
+    const botoes = periodos.map(([chave, rotulo]) => {
+      const botao = criar('button', '', rotulo);
+      botao.type = 'button';
+      botao.setAttribute('aria-pressed', String(chave === periodo));
+      botao.addEventListener('click', () => {
+        if (chave === periodo) return;
+        requisicao?.controlador.abort();
+        requisicao = undefined;
+        exibido = undefined;
+        periodo = chave;
+        for (const controle of botoes) controle.setAttribute('aria-pressed', String(controle === botao));
+        saida.replaceChildren();
+        nota.textContent = '';
+        mostrarFonte(null);
+        void atualizar();
+      });
+      controles.append(botao);
+      return botao;
+    });
+    return { atualizar };
+  }
+
+  globalThis.LicinGraficosMercado = Object.freeze({ montar });
+})();

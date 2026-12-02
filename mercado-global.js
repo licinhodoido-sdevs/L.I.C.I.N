@@ -11,9 +11,14 @@
     style: 'percent', maximumFractionDigits: 2, signDisplay: 'exceptZero',
   });
   const pontos = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+  const taxa = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const pontosFormato = { format: n => pontos.format(n) + ' pts' };
+  const taxaFormato = { format: n => taxa.format(n) + '% a.a.' };
   const diaHora = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: zona });
   const dia = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: zona });
   const hora = new Intl.DateTimeFormat('pt-BR', { timeStyle: 'short', timeZone: zona });
+  const reuniao = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: zona });
+  const dataIso = new Intl.DateTimeFormat('sv-SE', { timeZone: zona, year: 'numeric', month: '2-digit', day: '2-digit' });
   const fontes = {
     awesome: { nome: 'AwesomeAPI', url: 'https://docs.awesomeapi.com.br/api-de-moedas' },
     bcb: { nome: 'Banco Central', url: 'https://dadosabertos.bcb.gov.br/dataset/1-taxa-de-cambio---livre---dolar-americano-venda---diario' },
@@ -169,7 +174,7 @@
     data.hidden = true;
     card.append(topo, linha, referencia, data, detalhes, rodape);
     raiz.append(card);
-    return (dado, estado) => {
+    function mostrar(dado, estado) {
       if (!dado) {
         referencia.textContent = estado === 'offline' ? 'Sem conexão.' :
           estado === 'erro' ? 'Cotação indisponível agora.' : 'Buscando cotação…';
@@ -197,6 +202,28 @@
       data.textContent = dado.diaria ? dia.format(dado.data) : `${diaHora.format(dado.data)} BRT`;
       data.hidden = false;
       rodape.hidden = false;
+    }
+    return { card, mostrar };
+  }
+
+  function montarAgenda(card) {
+    const agenda = elemento('section', 'lg-agenda');
+    const lista = elemento('ul', 'lg-reunioes');
+    const aviso = elemento('p', 'lg-grafico-nota');
+    const oficial = elemento('a', 'lg-agenda-link', 'Calendário do Banco Central');
+    oficial.target = '_blank';
+    oficial.rel = 'noopener noreferrer';
+    oficial.href = 'https://www.bcb.gov.br/controleinflacao/copom';
+    agenda.append(elemento('h4', '', 'Próximas reuniões do Copom'), lista, aviso, oficial);
+    card.append(agenda);
+    return dados => {
+      const hoje = dataIso.format(new Date());
+      const proximas = dados?.reunioes.filter(item => item.fim >= hoje).slice(0, 3) ?? [];
+      if (dados?.agendaUrl) oficial.href = dados.agendaUrl;
+      const linhas = proximas.map(({ inicio, fim }) => elemento('li', '',
+        reuniao.formatRange(new Date(inicio + 'T12:00:00-03:00'), new Date(fim + 'T12:00:00-03:00'))));
+      lista.replaceChildren(...linhas);
+      aviso.textContent = !dados ? 'Carregando calendário…' : proximas.length ? '' : 'Calendário de próximas reuniões indisponível.';
     };
   }
 
@@ -207,6 +234,28 @@
     const painel = document.querySelector('[data-licin-mercado-global]');
     if (!faixa && !painel) return;
     iniciou = true;
+    const graficos = [];
+    let leituraSelic;
+    let promessaSelic;
+    async function carregarSelic() {
+      if (leituraSelic && Date.now() - leituraSelic.consultado < 900_000) return leituraSelic.dados;
+      if (!promessaSelic) {
+        promessaSelic = LicinSelic.consultar().then(dados => {
+          if (!dados.reunioes.length && leituraSelic) {
+            dados = { ...dados, reunioes: leituraSelic.dados.reunioes };
+          }
+          leituraSelic = { dados, consultado: Date.now() };
+          return dados;
+        }).finally(() => { promessaSelic = undefined; });
+      }
+      return promessaSelic;
+    }
+    function comGrafico(opcoes, historico) {
+      const cartao = montarCartao(painel, opcoes);
+      const grafico = LicinGraficosMercado.montar(cartao.card, { nome: opcoes.titulo, formato: opcoes.formato, ...historico });
+      graficos.push(grafico);
+      return cartao;
+    }
     const series = [{
       intervalo, mostrar: faixa ? [montarFaixa(faixa)] : [],
       async consultar(anterior) {
@@ -223,15 +272,49 @@
     if (painel) {
       painel.classList.add('lg-painel');
       painel.replaceChildren();
-      series[0].mostrar.push(montarCartao(painel, { titulo: 'Dólar', par: 'USD/BRL', formato: real }));
+      series[0].mostrar.push(comGrafico({ titulo: 'Dólar', par: 'USD/BRL', formato: real },
+        { consultar: LicinHistoricoMercado.consultarDolar }).mostrar);
+      const btc = comGrafico({ titulo: 'Bitcoin', par: 'BTC/BRL', formato: real }, { consultar: LicinHistoricoMercado.consultarBitcoin });
+      const ibov = comGrafico({ titulo: 'Ibovespa', par: 'IBOV', formato: pontosFormato }, {
+        widgetNoDia: true,
+        async consultar(periodo, contexto) {
+          const dados = await LicinHistoricoIbov.consultar(periodo, contexto);
+          return { ...dados, mensagem: 'Fechamentos diários do Ibovespa.' };
+        },
+      });
+      const selic = comGrafico({ titulo: 'Selic', par: 'Meta do Copom', formato: taxaFormato }, {
+        degraus: true,
+        async consultar(periodo) {
+          const dados = await carregarSelic();
+          return { fonte: dados.fonte, granularidade: 'diario', pontos: LicinHistoricoMercado.recortar(dados.pontos, periodo),
+            mensagem: periodo === 'hoje' ? 'Meta vigente no dia.' : 'Meta anual definida pelo Copom.' };
+        },
+      });
+      const mostrarAgenda = montarAgenda(selic.card);
+      mostrarAgenda();
       series.push(
         {
-          intervalo, consultar: consultarBitcoin,
-          mostrar: [montarCartao(painel, { titulo: 'Bitcoin', par: 'BTC/BRL', formato: real })],
+          intervalo, consultar: consultarBitcoin, mostrar: [btc.mostrar],
         },
         {
-          intervalo: intervaloIbov, consultar: consultarIbovespa,
-          mostrar: [montarCartao(painel, { titulo: 'Ibovespa', par: 'IBOV', formato: { format: n => `${pontos.format(n)} pts` } })],
+          intervalo: intervaloIbov, consultar: consultarIbovespa, mostrar: [ibov.mostrar],
+        },
+        {
+          intervalo: intervaloIbov,
+          somenteVisivel: true,
+          async consultar() {
+            try {
+              const dados = await carregarSelic();
+              mostrarAgenda(dados);
+              const ultimo = dados.pontos.at(-1);
+              return { preco: ultimo.preco, data: new Date(ultimo.tempo), fonte: dados.fonte, diaria: true,
+                referencia: 'Meta anual definida pelo Copom', variacao: null, detalhes: [] };
+            } catch (erro) {
+              mostrarAgenda(leituraSelic?.dados ?? { reunioes: [] });
+              throw erro;
+            }
+          },
+          mostrar: [selic.mostrar],
         },
       );
     }
@@ -241,6 +324,7 @@
       serie.mostrar.forEach(mostrar => mostrar(serie.dado, estado));
     }
     async function atualizarSerie(serie, reconectou) {
+      if (serie.somenteVisivel && painel.closest('[data-pagina]')?.hidden) return;
       const agora = Date.now();
       // Um fechamento só muda uma vez por pregão e tem cota pública de consultas.
       const aguardar = reconectou && (serie.intervalo === intervalo || !serie.dado) ? 0 :
@@ -260,6 +344,7 @@
       }
     }
     function atualizar(reconectou = false) {
+      for (const grafico of graficos) void grafico.atualizar();
       if (navigator.onLine === false) {
         series.forEach(exibir);
         return;
@@ -271,9 +356,11 @@
       series.forEach(exibir);
       atualizar(true);
     });
-    window.addEventListener('offline', () => series.forEach(exibir));
+    window.addEventListener('offline', () => atualizar());
+    const pagina = painel?.closest('[data-pagina]');
+    if (pagina) new MutationObserver(() => atualizar()).observe(pagina, { attributes: true, attributeFilter: ['hidden'] });
     setInterval(atualizar, intervalo);
-    atualizar();
+    setTimeout(atualizar, 0);
   }
 
   globalThis.LicinMercadoGlobal = Object.freeze({ iniciar });

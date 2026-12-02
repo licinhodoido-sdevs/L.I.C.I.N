@@ -1,4 +1,4 @@
-# Licin 0.0.5
+# Licin 0.0.6
 
 O Licin acompanha ações da B3 e aplicações em CDB. A carteira começa vazia.
 
@@ -6,7 +6,7 @@ O Licin acompanha ações da B3 e aplicações em CDB. A carteira começa vazia.
 - **Meus ativos** mostra o preço médio e, quando disponível, a [cotação da brapi](https://brapi.dev/docs/acoes). Sem a cotação de algum ativo, o painel deixa o patrimônio total em aberto. O gráfico usa o custo das posições ao longo do tempo.
 - **Renda fixa** usa o saldo bruto informado no extrato. A [estimativa do CDB](docs/renda-fixa.md) mostra IR e IOF no resgate integral em 2026. A carteira usa o último saldo bruto informado para cada aplicação.
 - **Proventos** combina avisos registrados com pagamentos confirmados disponíveis para PETR4, VALE3, MGLU3 e ITUB4. Usa a quantidade elegível na data-com e mostra o bruto e, para casos de JCP de 2026 com dados suficientes, uma estimativa da retenção. A confirmação do crédito e do imposto é feita no informe.
-- **Análises** mostra dólar, Bitcoin, o último fechamento do Ibovespa, balanços das posições abertas, releases e fatos relevantes. O dólar acompanha a rolagem. As fontes ficam nos detalhes.
+- **Análises** mostra dólar, Bitcoin, Ibovespa e a meta Selic com gráficos de hoje, 7 dias, 30 dias e 1 ano. O calendário do Copom vem do Banco Central. O gráfico do dólar usa a PTAX, e o gráfico do Ibovespa no dia usa o widget do TradingView com 15 minutos de atraso. O dólar acompanha a rolagem. As fontes ficam nos detalhes dos gráficos.
 - **Taça** se enche conforme o patrimônio e transborda a partir de R$ 1 milhão. O ícone de instalação mostra uma taça Vintage Wine com fundo transparente.
 
 Abra **Conta** e entre com o e-mail e a senha do usuário do app. A sessão é renovada enquanto a aba estiver aberta e sobrevive à recarga. Os dados da carteira são gravados somente no Supabase. Com o app em primeiro plano e conectado, o dólar, Bitcoin e as cotações disponíveis da carteira são consultados a cada minuto. Em **Meus ativos**, o horário da consulta aparece ao lado dos horários informados pela fonte. Se a conexão cair, a última leitura continua em memória até fechar ou recarregar o app.
