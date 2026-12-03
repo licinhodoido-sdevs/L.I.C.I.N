@@ -51,6 +51,16 @@
 .lg-grafico-nota { color: var(--muted); }
 .lg-grafico-nota:empty { display: none; }
 .lg-agenda h4 { margin: 0; font-size: .9rem; }
+.lg-cenarios { display: grid; gap: 8px; list-style: none; margin: 9px 0; padding: 0; }
+.lg-cenarios:empty { display: none; }
+.lg-cenarios li { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: .8rem; }
+.lg-cenarios strong { color: var(--gold); font-variant-numeric: tabular-nums; }
+.lg-cenario-barra {
+  grid-column: 1 / -1;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--gold) var(--probabilidade), var(--line) var(--probabilidade));
+}
 .lg-reunioes { display: grid; gap: 4px; margin: 7px 0; padding-inline-start: 17px; font-size: .82rem; }
 .lg-agenda-link { color: var(--gold); font-size: .76rem; text-decoration: underline; text-underline-offset: 2px; }
 @media (max-width: 690px) {

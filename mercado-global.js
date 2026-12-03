@@ -12,6 +12,8 @@
   });
   const pontos = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
   const taxa = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const variacaoSelic = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+  const painelCopom = 'https://www.b3.com.br/pt_br/produtos-e-servicos/negociacao/juros/dashboard-publico-opcoes-de-copom/';
   const pontosFormato = { format: n => pontos.format(n) + ' pts' };
   const taxaFormato = { format: n => taxa.format(n) + '% a.a.' };
   const diaHora = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: zona });
@@ -46,13 +48,20 @@
     return Number.isFinite(data.getTime()) && data.getUTCFullYear() >= 2000 ? data : null;
   }
 
-  async function dadosPublicos(url) {
+  async function dadosPublicos(url, headers) {
     const resposta = await fetch(url, {
-      credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store',
+      headers, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store',
       signal: AbortSignal.timeout(8000),
     });
     if (!resposta.ok) throw new Error('O provedor não respondeu com uma cotação.');
     return resposta.json();
+  }
+
+  async function consultarCopom() {
+    const { supabase, supabasePublicavel } = LicinProjeto;
+    const { decisao, pregao, cenarios } = await dadosPublicos(`${supabase}/functions/v1/licin-probabilidades-copom`,
+      { apikey: supabasePublicavel });
+    return { decisao, data: new Date(pregao + 'T12:00:00-03:00'), cenarios };
   }
 
   async function consultarDolar() {
@@ -206,6 +215,44 @@
     return { card, mostrar };
   }
 
+  function montarProbabilidadesCopom(card) {
+    const secao = elemento('section', 'lg-agenda');
+    const status = elemento('p', 'lg-grafico-nota', 'Buscando probabilidades…');
+    status.setAttribute('role', 'status');
+    const lista = elemento('ul', 'lg-cenarios');
+    const nota = elemento('p', 'lg-grafico-nota', '* Estimativas de mercado com base nas opções de Copom da B3. A lista mostra os cenários com probabilidade acima de zero.');
+    const fonte = elemento('a', 'lg-agenda-link', 'Ver painel da B3');
+    fonte.href = painelCopom;
+    fonte.target = '_blank';
+    fonte.rel = 'noopener noreferrer';
+    secao.append(elemento('h4', '', 'Probabilidades para a próxima decisão do Copom'),
+      elemento('p', 'lg-grafico-nota', 'Movimento previsto para a meta da Taxa Selic* — em %'), status, lista, nota, fonte);
+    card.append(secao);
+    return (dados, estado) => {
+      const leituraValida = dados && dados.decisao >= dataIso.format(new Date()) &&
+        Date.now() - dados.data.getTime() < 8 * 86_400_000;
+      if (!leituraValida) {
+        lista.replaceChildren();
+        status.textContent = estado === 'offline' ? 'Sem conexão.' : 'Probabilidades indisponíveis agora.';
+        return;
+      }
+      const dataDecisao = dia.format(new Date(dados.decisao + 'T12:00:00-03:00'));
+      const aviso = estado === 'offline' ? ' · sem conexão' : estado === 'erro' ? ' · última leitura' : '';
+      status.textContent = `Decisão em ${dataDecisao} · Pregão de ${dia.format(dados.data)}${aviso}`;
+      const linhas = dados.cenarios.map(({ movimento, probabilidade }) => {
+        const valor = variacaoSelic.format(Math.abs(movimento)) + ' p.p.';
+        const rotulo = movimento === 0 ? 'Manutenção' : `${movimento < 0 ? 'Corte' : 'Alta'} de ${valor}`;
+        const linha = elemento('li');
+        const barra = elemento('span', 'lg-cenario-barra');
+        barra.setAttribute('aria-hidden', 'true');
+        barra.style.setProperty('--probabilidade', `${probabilidade}%`);
+        linha.append(elemento('span', '', rotulo), elemento('strong', '', taxa.format(probabilidade) + '%'), barra);
+        return linha;
+      });
+      lista.replaceChildren(...linhas);
+    };
+  }
+
   function montarAgenda(card) {
     const agenda = elemento('section', 'lg-agenda');
     const lista = elemento('ul', 'lg-reunioes');
@@ -291,6 +338,7 @@
             mensagem: periodo === 'hoje' ? 'Meta vigente no dia.' : 'Meta anual definida pelo Copom.' };
         },
       });
+      const mostrarProbabilidades = montarProbabilidadesCopom(selic.card);
       const mostrarAgenda = montarAgenda(selic.card);
       mostrarAgenda();
       series.push(
@@ -299,6 +347,9 @@
         },
         {
           intervalo: intervaloIbov, consultar: consultarIbovespa, mostrar: [ibov.mostrar],
+        },
+        {
+          intervalo: intervaloIbov, somenteVisivel: true, consultar: consultarCopom, mostrar: [mostrarProbabilidades],
         },
         {
           intervalo: intervaloIbov,
