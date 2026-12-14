@@ -23,12 +23,16 @@
   let aguardaOperacao = false;
   let periodo = 12;
   let historicoMensal = [];
-  let ultimaLarguraGrafico = 0;
+  let ultimaLarguraGrafico = 0, comparar = false, pedidoComparar = 0;
   let tempoMensagem;
   let pendente;
   let edicao = null;
   let consultaProventos = 0;
 
+  let informesNovidades = [], proventosNovidades = [], novidadesParciais = false;
+  let consultaNovidades = 0;
+  let atualizacaoNovidades = { chave:'', feita:0 };
+  const novidadesLidas = new Set();
   const tickerValido = /^[A-Z]{4}[0-9]{1,2}$/;
   const diaValido = /^\d{4}-\d{2}-\d{2}$/;
   const { serie, grafico } = LicinGrafico;
@@ -82,6 +86,11 @@
         $('notificacoes').close();
         $('confirmacao').hidden = true;
         consultaProventos++;
+        consultaNovidades++;
+        atualizacaoNovidades = {chave:'', feita:0};
+        informesNovidades = proventosNovidades = [];
+        novidadesLidas.clear();
+        mostrarNovidades();
         avisos.definirProventosPublicos(null);
         avisos.limparLeituras();
         sincronizarTela();
@@ -122,7 +131,9 @@
   });
 
   function atualizarAnalise(posicoes) {
-    analise.atualizar({ estaConectado: nuvem.conectado, ativos: posicoes.filter(p => p.quantidade > 0).map(p => p.ticker), precos: detalhesCotacoes });
+    const ativos = posicoes.filter(p => p.quantidade > 0).map(p => p.ticker).sort();
+    analise.atualizar({ estaConectado: nuvem.conectado, ativos, precos: detalhesCotacoes });
+    if (nuvem.conectado) atualizarNovidades(ativos);
   }
 
   async function atualizarProventosPublicos() {
@@ -135,8 +146,59 @@
     if (!navigator.onLine || document.hidden) return;
     try {
       const resposta = await LicinProventosPublicos.consultar(ativos);
-      if (consulta === consultaProventos && nuvem.conectado) avisos.definirProventosPublicos(resposta);
+      if (consulta === consultaProventos && nuvem.conectado) {
+        avisos.definirProventosPublicos(resposta);
+        const piso = new Date(Date.parse(hoje+'T12:00:00Z') - 30*86400000).toISOString().slice(0,10);
+        proventosNovidades = resposta.eventos.filter(e => e.aprovadoEm >= piso && e.aprovadoEm <= hoje)
+          .map(e => ({id:'provento:'+e.id,data:e.aprovadoEm,ticker:e.ticker,titulo:e.tipo+' anunciado',url:null}));
+        mostrarNovidades();
+      }
     } catch { /* A última lista lida permanece disponível em memória. */ }
+  }
+
+  function mostrarNovidades() {
+    const itens = [...informesNovidades, ...proventosNovidades].sort((a,b)=>b.data.localeCompare(a.data));
+    const n = itens.filter(i=>!novidadesLidas.has(i.id)).length;
+    $('painel-novidades').hidden = !nuvem.conectado;
+    $('bolinha-novidades').hidden = n === 0;
+    $('menu-analises').setAttribute('aria-label', n ? 'Análises: '+n+' notificações não lidas' : 'Análises');
+    $('status-novidades').textContent = (n ? n+' não lidas' : 'Nenhuma novidade não lida') +
+      (novidadesParciais ? ' · Cobertura parcial das fontes.' : ' · Últimos 30 dias.');
+    $('ler-novidades').disabled = n === 0;
+    const render = itens.map(i=>{
+      const li = document.createElement('li'), a = document.createElement('a');
+      a.href = i.url ?? '#proventos';
+      if (i.url) { a.target='_blank'; a.rel='noopener noreferrer'; }
+      a.textContent = dataBR(i.data)+' · '+i.ticker+' · '+i.titulo;
+      a.addEventListener('click',()=>{ novidadesLidas.add(i.id); setTimeout(mostrarNovidades,0); });
+      li.append(a);
+      if (!novidadesLidas.has(i.id)) li.append(' • Nova');
+      return li;
+    });
+    $('lista-novidades').replaceChildren(...render);
+  }
+  $('ler-novidades').addEventListener('click',()=>{
+    for (const item of [...informesNovidades,...proventosNovidades]) novidadesLidas.add(item.id);
+    mostrarNovidades();
+  });
+  async function atualizarNovidades(ativos) {
+    if (!navigator.onLine || document.hidden) return;
+    const chave = ativos.join(',');
+    if (chave === atualizacaoNovidades.chave && Date.now()-atualizacaoNovidades.feita < 900000) return;
+    if (chave !== atualizacaoNovidades.chave) informesNovidades = [];
+    atualizacaoNovidades = { chave, feita:Date.now() };
+    const consulta = ++consultaNovidades;
+    if (!ativos.length) { mostrarNovidades(); return; }
+    try {
+      const r = await LicinNovidades.carregar(ativos,hoje);
+      if (consulta !== consultaNovidades || !nuvem.conectado) return;
+      informesNovidades = r.itens;
+      novidadesParciais = r.parcial;
+    } catch {
+      if (consulta !== consultaNovidades || !nuvem.conectado) return;
+      novidadesParciais = true;
+    }
+    mostrarNovidades();
   }
 
   function mostrarFiscal() {
@@ -157,10 +219,48 @@
     $('entrar-carteira').textContent = nuvem.restaurando ? 'Ver conta' : 'Entrar';
   }
 
-  function atualizarGrafico() {
-    ultimaLarguraGrafico = $('grafico').clientWidth;
-    grafico($('grafico'), historicoMensal, periodo);
+  function mostrarRecebidos() {
+    const seletor = $('ano-recebidos');
+    const { itens, totais, anos } = LicinRecebidos.resumo(dados.proventos, seletor.value);
+    if (seletor.dataset.anos !== anos.join(',')) {
+      const ano = seletor.value;
+      seletor.replaceChildren(new Option('Todos', 'tudo'), ...anos.map(a => new Option(a, a)));
+      seletor.value = anos.includes(ano) ? ano : 'tudo';
+      seletor.dataset.anos = anos.join(',');
+      if (ano !== seletor.value) return mostrarRecebidos();
+    }
+    $('totais-recebidos').innerHTML = itens.length
+      ? `Dividendos: <strong class="cotacao-destaque">${valor(totais.Dividendo / 100)}</strong> · JCP: <strong class="cotacao-destaque">${valor(totais.JCP / 100)}</strong>`
+      : 'Nenhum crédito registrado neste período.';
+    $('itens-recebidos').innerHTML = itens.map(e => `<tr><td>${dataBR(e.data)}</td><td>${escapeHTML(e.ticker)}</td><td>${escapeHTML(e.tipo)}</td><td class="cotacao-destaque">${valor(e.valorRecebido)}</td></tr>`).join('');
   }
+  $('ano-recebidos').addEventListener('change', mostrarRecebidos);
+
+  async function atualizarGrafico() {
+    ultimaLarguraGrafico = $('grafico').clientWidth;
+    const pedido = ++pedidoComparar;
+    if (!comparar) { grafico($('grafico'), historicoMensal, periodo); return; }
+    const janela=LicinGrafico.selecionarPeriodo(historicoMensal,periodo);
+    const de=janela[0]?.data.slice(0,7)+'-01';
+    const ate=janela.at(-1)?.data;
+    if (!ate || !nuvem.conectado) { $('grafico').textContent='Não há posições neste período.'; return; }
+    $('grafico').textContent='Carregando fechamentos e referências…';
+    try {
+      const series=await LicinCompararCarteira.montar({acoes:dados.acoes,proventos:dados.proventos,de,ate});
+      if(pedido!==pedidoComparar || !nuvem.conectado)return;
+      LicinGraficoComparar.montar($('grafico'),series);
+    } catch {
+      if(pedido===pedidoComparar)$('grafico').textContent='Os históricos não estão disponíveis para todo este período.';
+    }
+  }
+  $('modo-comparar').addEventListener('click',()=>{
+    comparar = !comparar;
+    $('modo-comparar').setAttribute('aria-pressed',String(comparar));
+    $('modo-comparar').textContent=comparar?'Mostrar custo':'Comparar rentabilidade';
+    $('titulo-evolucao').textContent=comparar?'Comparar rentabilidade':'Evolução do custo em carteira';
+    $('nota-evolucao').textContent=comparar?'Fechamentos B3 e CDI do Banco Central. Ações e proventos registrados, antes de taxas. Arraste para selecionar datas.':'Custo de aquisição das posições registradas';
+    atualizarGrafico();
+  });
 
   function preencherResultado(id, n) {
     $(id).textContent = valor(n, moedaSinal);
@@ -181,13 +281,28 @@
     const cores = ['#d4af37', '#a8576a', '#8f6275', '#d39595'];
     const barra = document.createElement('div');
     barra.className = 'alocacao-barra';
-    barra.setAttribute('aria-hidden', 'true');
+    barra.setAttribute('role', 'group');
+    barra.setAttribute('aria-label', 'Custo em carteira por ativo');
+    const detalhe = document.createElement('p');
+    detalhe.className = 'alocacao-detalhe';
+    detalhe.setAttribute('aria-live', 'polite');
+    detalhe.textContent = 'Toque na barra para ver o custo por ativo.';
     const legenda = document.createElement('div');
     legenda.className = 'alocacao-legenda';
     [...grupos].sort((a, b) => b[1] - a[1]).forEach(([nome, custo], i) => {
       const cor = cores[i % cores.length];
       const fracao = custo / custoTotal;
-      const parte = document.createElement('span');
+      const parte = document.createElement('button');
+      parte.type = 'button';
+      const descricao = nome + ' · ' + valor(custo) + ' em custo · ' + percentual.format(fracao);
+      parte.setAttribute('aria-label', descricao);
+      parte.setAttribute('aria-pressed', 'false');
+      parte.title = descricao;
+      parte.addEventListener('click', () => {
+        for (const anterior of barra.querySelectorAll('[aria-pressed="true"]')) anterior.setAttribute('aria-pressed','false');
+        parte.setAttribute('aria-pressed','true');
+        detalhe.textContent = descricao;
+      });
       parte.style.flexGrow = fracao;
       parte.style.background = cor;
       barra.append(parte);
@@ -198,7 +313,7 @@
       item.append(marcador, nome + ' · ' + percentual.format(fracao));
       legenda.append(item);
     });
-    $('alocacao').append(barra, legenda);
+    $('alocacao').append(barra, detalhe, legenda);
   }
 
   function mostrarValores(carteira, posicoes, cdbs) {
@@ -280,7 +395,7 @@
     apresentarAlocacao(posicoes, cdbs, mostrarValores(carteira, posicoes, cdbs));
 
     const abertas = posicoes.map(p => `<tr data-ticker-posicao="${escapeHTML(p.ticker)}">
-      <td data-coluna="ativo"><strong>${escapeHTML(p.ticker)}</strong></td>
+      <td data-coluna="ativo"><strong>${escapeHTML(p.ticker)}</strong><small><a href="#acompanhamento" data-analisar="${escapeHTML(p.ticker)}" class="atalho-analise" aria-label="Analisar ${escapeHTML(p.ticker)}">Analisar</a></small></td>
       <td data-coluna="quantidade">${inteiro.format(p.quantidade)}</td>
       <td data-coluna="medio">${valor(p.precoMedio)}</td><td data-coluna="cotacao" data-preco-posicao><span data-numero-cotacao${cotacoes[p.ticker] != null ? ' class="cotacao-destaque"' : ''}>${valor(cotacoes[p.ticker])}</span><small data-modalidade-cotacao${detalhesCotacoes[p.ticker]?.modalidade !== 'fechamento' ? ' hidden' : ''}>Fechamento</small></td>
       <td data-coluna="saldo" data-valor-posicao>${valor(p.valor)}</td><td data-coluna="dia">${textoVariacao(detalhesCotacoes[p.ticker], p.quantidade)}</td>
@@ -331,6 +446,7 @@
     mostrarCarteira(carteiraAtual());
     atualizarGrafico();
     avisos.atualizar();
+    mostrarRecebidos();
     mostrarFiscal();
   }
 
@@ -426,6 +542,11 @@
   window.addEventListener('offline', () => { atualizarEstadoConexao(); atualizarCotacoes(); });
   window.addEventListener('online', () => { atualizarEstadoConexao(); atualizarEmSegundoPlano(); });
   document.addEventListener('visibilitychange', atualizarEmSegundoPlano);
+  $('posicoes').addEventListener('click', evento => {
+    const atalho = evento.target.closest('a[data-analisar]');
+    if (!atalho || evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey) return;
+    if (analise.selecionarTicker(atalho.dataset.analisar) && location.hash === '#acompanhamento') navegar(true);
+  });
   window.addEventListener('hashchange', () => navegar(true));
   const controlesPeriodo = document.querySelectorAll('[data-periodo]');
   for (const botao of controlesPeriodo) {

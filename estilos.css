@@ -5,8 +5,8 @@
   --subtle: #542638;
   --sidebar: #2c1220;
   --line: #704157;
-  --ink: #fff2f6;
-  --muted: #e0bdcc;
+  --ink: #ffffff;
+  --muted: #ded9db;
   --gold: #e0bb61;
   --destaque-vinho: #edb0c6;
   --botao-vinho: #893b56;
@@ -14,14 +14,14 @@
   --texto-botao-vinho: #fff7fa;
   --wine: #722f37;
   --rose: #a8576a;
-  --up: #a6d1ac;
-  --down: #f2a9ad;
-  --verde-cotacao: #a7f7c9;
+  --up: #82f9ad;
+  --down: #ff8996;
+  --verde-cotacao: #82ff9e;
   --cartao-gelo: #eee5eb;
-  --texto-gelo: #351622;
-  --muted-gelo: #684053;
-  --positivo-gelo: #24603e;
-  --negativo-gelo: #9a354e;
+  --texto-gelo: #271d23;
+  --muted-gelo: #544750;
+  --positivo-gelo: #006735;
+  --negativo-gelo: #a42443;
   --linha-gelo: #d5b6c7;
   font: 15px 'Inter', 'Segoe UI', sans-serif;
 }
@@ -38,7 +38,7 @@
   --destaque-vinho: #78364d;
   --up: #28643a;
   --down: #982c3b;
-  --verde-cotacao: #075838;
+  --verde-cotacao: #00662e;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -167,7 +167,7 @@ main { max-width: 1520px; margin: 0 auto; padding: 31px clamp(18px, 3.4vw, 54px)
 .balanceamento-cartao .tabela-area { margin-top: 12px; }
 .balanceamento-cartao th[scope="row"] { color: var(--ink); }
 .balanceamento-cartao legend { color: var(--ink); font-size: .93rem; font-weight: 600; margin-bottom: 8px; padding: 0; }
-.alocacao-barra { display: flex; gap: 3px; overflow: hidden; border-radius: 6px; height: 10px; margin: 16px 0; }
+.alocacao-barra { display: flex; gap: 3px; overflow: hidden; border-radius: 6px; height: 32px; margin: 16px 0 5px; }
 .alocacao-legenda { display: flex; gap: 10px 22px; flex-wrap: wrap; color: var(--muted); font-size: .8rem; }
 .alocacao-legenda span { display: inline-flex; align-items: center; gap: 7px; }
 .alocacao-legenda i { width: 8px; height: 8px; border-radius: 50%; }
@@ -260,3 +260,15 @@ dialog::backdrop { background: #120810b0; }
 #resumo .periodos { flex-wrap:wrap; align-items:center; justify-content:flex-end; }
 .ano-grafico { color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:5px; font-size:.78rem; }
 @media (max-width: 585px) { #resumo .grafico-cartao .cartao-topo { flex-wrap:wrap; } #resumo .periodos { justify-content:flex-start; } }
+
+.atalho-analise { color: var(--destaque-vinho); text-decoration: underline; text-underline-offset: .2em; }
+
+.bolinha-novidades { display: inline-block; width: .65rem; height: .65rem; border-radius: 50%; margin-left: auto; background: var(--up); flex: none; }
+#lista-novidades li { margin-block: .55rem; }
+#lista-novidades a { text-decoration: underline; }
+
+.alocacao-barra button { border: 0; padding: 0; flex-basis: 0; min-width: 6px; border-radius: 2px; }
+.alocacao-barra button:focus-visible, .alocacao-barra button[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: -3px; }
+.alocacao-detalhe { min-height: 1.2em; font-size: .86rem; margin: .4em 0 .8em; }
+
+.saldo-sob-meta { display: block; color: var(--muted); margin-top: .2em; }

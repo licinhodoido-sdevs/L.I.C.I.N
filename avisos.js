@@ -88,6 +88,7 @@
         <small>${evento.quantidadeElegivel} ações × ${moedaUnitario.format(evento.valorPorAcao)} por ação</small>
         ${evento.dataCom > referencia && referencia ? '<small>Projeção se mantiver a posição até a data-com</small>' : ''}
         ${imposto}
+        ${evento.fonteRi ? '<small>Confirmado no RI da empresa</small>' : ''}
         ${situacao ? `<small>${situacao}</small>` : ''}
       </div><div class="av-total"><small>Valor bruto</small><strong>${valorBruto(evento)}</strong></div>
     </li>`;
@@ -211,7 +212,7 @@
       resumo.innerHTML = lista(previstos.slice(0, 3), resumoEvento, 'Nenhum pagamento previsto para esta carteira.');
       if (previstos.length) resumo.insertAdjacentHTML('beforeend', '<small class="av-nota">Valores brutos previstos</small>');
       const cobertura = oficiais?.cobertos?.length ? 'Consulta automática disponível para ' + oficiais.cobertos.join(', ') + '.' :
-        'Sem consulta automática confirmada para suas posições. Você pode cadastrar os anúncios pelos informes do RI.';
+        'Cobertura automática parcial. Avisos oficiais do RI aparecem quando confirmados; ausência de aviso não significa ausência de pagamento.';
       agenda.querySelector('[data-av-auto]').textContent = oficiais?.desatualizado
         ? cobertura + ' Exibindo a última leitura desta sessão.' : cobertura;
     }
