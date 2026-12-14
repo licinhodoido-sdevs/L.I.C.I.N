@@ -87,3 +87,15 @@ test('carteira vazia mostra doze meses zerados e nenhum detalhe', () => {
   assert.equal(relatorio.meses.length, 12);
   assert.equal(relatorio.pagamentos.length, 0);
 });
+
+test('resumo anual mostra créditos de anos antigos separados dos anúncios', () => {
+  const { resumoCreditos } = require('../avisos.js');
+  const entradas = [
+    {classe:'provento_creditado',ticker:'PETR4',data:'2023-03-20',tipo:'JCP',valorRecebido:12.45},
+    {classe:'provento_creditado',ticker:'PETR4',data:'2023-03-20',tipo:'Dividendo',valorRecebido:.15},
+    {classe:'provento_creditado',ticker:'ITUB4',data:'2026-12-02',tipo:'JCP',valorRecebido:8.55},
+  ];
+  assert.deepEqual(resumoCreditos(entradas,2023).anos,['2026','2023']);
+  assert.deepEqual(resumoCreditos(entradas,2023).meses[2], {JCP:1245n,Dividendo:15n});
+  assert.deepEqual(resumoCreditos(entradas,2026).totais, {JCP:855n,Dividendo:0n});
+});
