@@ -105,7 +105,7 @@
       <form data-login class="form-grade">
         <label>E-mail<input name="email" type="email" autocomplete="username" required></label>
         <label>Senha do app<input name="senha" type="password" autocomplete="current-password" required></label>
-        <div class="form-rodape"><button type="submit" class="btn principal">Entrar</button></div>
+        <div class="form-rodape"><button type="submit" class="btn principal">Entrar</button><button type="button" class="btn" data-recuperar>Esqueci minha senha</button></div>
       </form>
       <div data-conectado hidden>
         <p class="subtexto" data-email></p>

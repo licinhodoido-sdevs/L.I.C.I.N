@@ -31,3 +31,25 @@ test('o fechamento acompanha a cotação tanto da fonte quanto do cache', async 
   assert.equal(cotacoes.VALE3.fechamentoAnterior, 8);
   assert.equal(gravados[0].fechamento_anterior, 8);
 });
+test('preço do fechamento cobre ativos sem token, sem fabricar horário ou sobrescrever a cotação detalhada', async () => {
+  let handler;
+  const data='2026-12-14T16:00:00.000Z';
+  const env={SUPABASE_URL:'https://test.invalid',SUPABASE_ANON_KEY:'anon-ficticia',SUPABASE_SERVICE_ROLE_KEY:'role-ficticia'};
+  const fetch=async recurso=>{
+    const u=new URL(recurso);
+    if(u.pathname.endsWith('/user')) return Response.json({role:'authenticated'});
+    if(u.pathname.endsWith('/cotacoes_cache'))return Response.json([{ticker:'ITUB4',preco:12,data_mercado:data}]);
+    if(u.pathname==='/api/quote/list')return Response.json({stocks:[
+      {stock:'TEST4',close:18.44,change:-.7},
+      {stock:'ITUB4',close:1,change:99},
+      {stock:'DEMO3',close:'20',change:0}
+    ],hasNextPage:false});
+    throw Error('Rota não esperada.');
+  };
+  vm.runInNewContext(codigo,{Deno:{env:{get:k=>env[k]},serve:fn=>{handler=fn;}},fetch,Response,URL,AbortSignal});
+  const r=await handler(new Request('https://test.invalid/',{method:'POST',headers:{Authorization:'Bearer sessao-ficticia'}, body:JSON.stringify({tickers:['ITUB4','TEST4','DEMO3']})}));
+  const {cotacoes}=await r.json();
+  assert.equal(cotacoes.ITUB4.preco,12);
+  assert.deepEqual(cotacoes.TEST4,{preco:18.44,data:null,fonte:'brapi',modalidade:'fechamento',variacaoPercentual:-.7});
+  assert.equal(cotacoes.DEMO3,undefined);
+});

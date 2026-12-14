@@ -1,4 +1,4 @@
-# Licin 0.0.9
+# Licin 0.0.10
 
 O Licin acompanha ações da B3 e aplicações em CDB. A carteira começa vazia.
 
@@ -12,6 +12,10 @@ O Licin acompanha ações da B3 e aplicações em CDB. A carteira começa vazia.
 Abra **Conta** e entre com o e-mail e a senha do usuário do app. A sessão é renovada enquanto a aba estiver aberta e sobrevive à recarga. Os dados da carteira são gravados somente no Supabase. Com o app em primeiro plano e conectado, o dólar, Bitcoin e as cotações disponíveis da carteira são consultados a cada minuto. Em **Meus ativos**, o horário da consulta aparece ao lado dos horários informados pela fonte. Se a conexão cair, a última leitura continua em memória até fechar ou recarregar o app.
 
 Em **Balanceamento**, ajuste as metas de ações, renda fixa, BTC e caixa tático para somarem 100%. Informe os valores atuais de BTC e caixa em reais. O ajuste em **Meus ativos** usa o patrimônio considerado pelo painel e mostra o valor que falta ou excede a meta de cada classe.
+
+## Recuperar a senha
+
+Em **Conta → Esqueci minha senha**, peça o link para o e-mail de login. A página usa o fluxo de recuperação do Supabase, remove os tokens da URL e não grava a senha nem o token de recuperação. O envio depende do SMTP do projeto. Em Authentication → URL Configuration, o endereço publicado `https://licinhodoido-sdevs.github.io/L.I.C.I.N/` precisa estar autorizado como URL de redirecionamento.
 
 ## Carga histórica revisada
 

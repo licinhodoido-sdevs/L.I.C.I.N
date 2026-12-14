@@ -178,7 +178,7 @@
   }
 
   function mostrarCotacao(cotacao) {
-    return cotacao?.preco > 0 ? 'Cotação de ' + dataBR(cotacao.data) + ' · <strong>' + html(fecha(cotacao.preco)) + '</strong>' : '';
+    return cotacao?.preco > 0 ? (cotacao.data ? 'Cotação de ' + dataBR(cotacao.data) : 'Fechamento') + ' · <strong>' + html(fecha(cotacao.preco)) + '</strong>' : '';
   }
 
   function montar({ seletor, saida, hoje, abrirConta }) {
