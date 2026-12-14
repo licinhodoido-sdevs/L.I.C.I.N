@@ -55,6 +55,23 @@
     return '<tr><th scope="row">' + html(rotulo) + '</th><td>' + celula(atual) + '</td><td>' + celula(anterior) + '</td></tr>';
   }
 
+  function resumoRi(p, empresa) {
+    const r=p?.ri;
+    if(!r) return '<section class="cartao analise-cartao"><h2>Lucro, caixa e proventos</h2><p>Sem dados do mesmo período para comparar.</p>' +
+      detalhes(link(p?.documento,'Abrir demonstração na CVM'))+'</section>';
+    const campo=(nome,valor)=>'<div><dt>'+html(nome)+'</dt><dd>'+
+      (Number.isFinite(valor)?celula(valor):'Não disponível')+'</dd></div>';
+    const financeiro=/banc|financeir|segur/i.test((empresa?.setor??'')+' '+(empresa?.nome??''));
+    const fonte = p.tipo==='4T' ? detalhes(link(p.documento,'Abrir anual (DFP) na CVM')+' · '+link(p.documentoNoveMeses,'Abrir nove meses (ITR) na CVM')) :
+      detalhes(link(p.documento,'Abrir demonstração na CVM'));
+    return '<section class="cartao analise-cartao analise-ampla"><h2>Lucro, caixa e proventos</h2><p>'+html(dataBR(r.inicio))+' a '+html(dataBR(r.fim))+
+      (p.tipo==='4T'?' · Calculado: ano menos nove meses.':r.inicio!==p.inicio?' · Acumulado; a DRE abaixo pode ser só do trimestre.':'')+
+      '</p><dl class="analise-valores">'+campo('Lucro líquido',r.lucro)+campo('Caixa gerado nas operações',r.caixaOperacional)+
+      campo('Proventos pagos pela empresa',r.proventosPagos)+'</dl>'+
+      '<p>Pagamentos classificados no fluxo de financiamento. Não são os proventos da sua conta nem os valores só anunciados.'+
+      (financeiro?' Em bancos e seguradoras, o caixa operacional não mede sozinho a capacidade de distribuir.':'')+'</p>'+fonte+'</section>';
+  }
+
   function resultado(periodos, indice) {
     const p = periodos[indice];
     if (!p) return '<section class="cartao analise-cartao"><h2>Balanço e resultado</h2><p>Sem demonstração vinculada a este ativo. Consulte os documentos oficiais da CVM.</p>' + link(CVM_DOCUMENTOS, 'Consultar na CVM') + '</section>';
@@ -66,7 +83,7 @@
     const dados = linha(p.rotuloReceita || 'Receita', p.receita, p.receitaAnterior) + linha(p.rotuloLucro || 'Lucro líquido', p.lucro, p.lucroAnterior);
     const momento = dataBR(p.inicio) === '—' ? dataBR(p.fim) : dataBR(p.inicio) + ' a ' + dataBR(p.fim);
     const opcoes = periodos.map((periodo, i) => '<option value="' + i + '"' + (i === indice ? ' selected' : '') + '>' +
-      html(periodo.tipo + ' · ' + dataBR(periodo.fim)) + '</option>').join('');
+      html(LicinResumoRi.rotulo(periodo)) + '</option>').join('');
     return '<section class="cartao analise-cartao"><div class="analise-topo"><h2>Balanço e resultado</h2><label>Período <select data-periodo-empresa>' + opcoes + '</select></label></div>' +
       '<p>' + html(momento) + ' · ' + html(p.escopo || 'escopo não identificado') +
       (p.entregueEm ? ' · Entregue em ' + dataBR(p.entregueEm) : '') + '</p>' + destaque +
@@ -195,6 +212,7 @@
     let comunicados = null;
     let estado = '';
     let dividendos;
+    let dadosRi = {};
     let pedidoDividendos;
     const configuracoes = new Map();
     const documentosCarregados = new Map();
@@ -210,14 +228,14 @@
         return;
       }
       const empresa = base?.empresas?.[base?.tickers?.[escolhida]];
-      const periodos = Array.isArray(empresa?.periodos) ? empresa.periodos : [];
+      const periodos = LicinResumoRi.periodos(Array.isArray(empresa?.periodos) ? empresa.periodos : [], dadosRi[base?.tickers?.[escolhida]]);
       const focoBazin = saida.contains(document.activeElement) ? document.activeElement.dataset.bazin : null;
       saida.innerHTML = '<div class="analise-empresa"><h2>' + html(empresa?.nome || escolhida) + '</h2>' +
         (empresa?.setor ? '<p>' + html(empresa.setor) + ' · ' + html(escolhida) + '</p>' : '') +
         detalhes(link(empresa?.ri, 'Site da empresa informado à CVM') + link(CVM, 'Dados públicos da CVM')) +
         (base ? '<p>Balanços consultados em ' + dataBR(base.atualizadoEm) + '</p>' :
           '<p role="status">' + (erroBase ? 'Dados de balanços indisponíveis agora.' : 'Carregando balanços da CVM…') + '</p>') +
-        '</div><div class="analise-grade">' + resultado(periodos, periodo) +
+        '</div><div class="analise-grade">' + resumoRi(periodos[periodo],empresa) + resultado(periodos, periodo) +
         secaoSetor(empresa, periodos[periodo]) +
         valorar(dadosGraham(base, escolhida, empresa), dividendos?.[escolhida], configuracoes.get(escolhida), cotacoes[escolhida], escolhida) +
         documentos(comunicados, estado, empresa, escolhida, hoje) + '</div>';
@@ -265,8 +283,9 @@
 
     function carregarBase() {
       if (base || pedidoBase || !conectado || !tickers.length || !navigator.onLine) return;
-      pedidoBase = obterJSON('dados/empresas.json').then(dados => {
+      pedidoBase = Promise.all([obterJSON('dados/empresas.json'),obterJSON('dados/ri-resumos.json').catch(()=>({}))]).then(([dados,ri]) => {
         base = dados;
+        dadosRi = ri;
         selecionar(escolhida);
       }).catch(() => { erroBase = true; render(); }).finally(() => { pedidoBase = null; });
     }
