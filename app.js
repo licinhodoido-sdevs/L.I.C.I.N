@@ -252,13 +252,13 @@
       if (!p) continue;
       const cotacao = detalhesCotacoes[p.ticker];
       const celula = linha.querySelector('[data-preco-posicao]');
-      celula.textContent = valor(cotacoes[p.ticker]);
+      const numero = celula.querySelector('[data-numero-cotacao]');
+      const preco = valor(cotacoes[p.ticker]);
+      if (numero.textContent !== preco) numero.textContent = preco;
+      numero.classList.toggle('cotacao-destaque', cotacoes[p.ticker] != null);
       celula.title = cotacao?.data ? 'Cotação da fonte: ' + momentoCotacao.format(new Date(cotacao.data)) : '';
-      if (cotacao?.modalidade === 'fechamento') {
-        const fonte = document.createElement('small');
-        fonte.textContent = 'Fechamento';
-        celula.append(fonte);
-      }
+      const fonte = celula.querySelector('[data-modalidade-cotacao]');
+      fonte.hidden = cotacao?.modalidade !== 'fechamento';
       linha.querySelector('[data-valor-posicao]').textContent = valor(p.valor);
       linha.querySelector('[data-coluna=dia]').textContent = textoVariacao(cotacao, p.quantidade);
       const resultado = linha.querySelector('[data-resultado-posicao]');
@@ -282,7 +282,7 @@
     const abertas = posicoes.map(p => `<tr data-ticker-posicao="${escapeHTML(p.ticker)}">
       <td data-coluna="ativo"><strong>${escapeHTML(p.ticker)}</strong></td>
       <td data-coluna="quantidade">${inteiro.format(p.quantidade)}</td>
-      <td data-coluna="medio">${valor(p.precoMedio)}</td><td data-coluna="cotacao" data-preco-posicao>${valor(cotacoes[p.ticker])}${detalhesCotacoes[p.ticker]?.modalidade === 'fechamento' ? '<small>Fechamento</small>' : ''}</td>
+      <td data-coluna="medio">${valor(p.precoMedio)}</td><td data-coluna="cotacao" data-preco-posicao><span data-numero-cotacao${cotacoes[p.ticker] != null ? ' class="cotacao-destaque"' : ''}>${valor(cotacoes[p.ticker])}</span><small data-modalidade-cotacao${detalhesCotacoes[p.ticker]?.modalidade !== 'fechamento' ? ' hidden' : ''}>Fechamento</small></td>
       <td data-coluna="saldo" data-valor-posicao>${valor(p.valor)}</td><td data-coluna="dia">${textoVariacao(detalhesCotacoes[p.ticker], p.quantidade)}</td>
       <td data-coluna="aberto" data-resultado-posicao class="${classeSinal(p.naoRealizado)}">${valor(p.naoRealizado, moedaSinal)}${p.naoRealizado != null && p.custo > 0 ? ` <small>${percentual.format(p.naoRealizado / p.custo)}</small>` : ''}</td>
       <td data-coluna="realizado" class="${classeSinal(p.realizado)}">${valor(p.realizado, moedaSinal)}</td>
