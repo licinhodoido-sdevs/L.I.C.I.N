@@ -24,6 +24,10 @@
     return Number.isFinite(valor) && valor >= 0 && Number.isFinite(totalCentavos) && totalCentavos > 0
       ? valor*100/totalCentavos : null;
   }
+  function acimaDoLimite(peso, digitado) {
+    const limite = Number(digitado);
+    return Number.isFinite(peso) && Number.isFinite(limite) && limite > 0 && limite <= 100 && peso > limite / 100;
+  }
   function fonteOficial(url) {
     try {
       const u = new URL(url);
@@ -39,6 +43,7 @@
   }
 
   function montar({ painel, hoje, abrirEmpresa }) {
+    const limite = painel.querySelector('[data-limite-peso]');
     const lista = painel.querySelector('[data-revisar-lista]');
     const caixaEl = painel.querySelector('[data-revisar-caixa]');
     const status = painel.querySelector('[data-revisar-status]');
@@ -84,7 +89,9 @@
         });
         const info=texto('dl','');
         const campo=(nome,valor,classe)=>{info.append(texto('dt',nome),texto('dd',valor,classe));};
+        const excedeu = acimaDoLimite(peso,limite.value);
         campo('Peso no patrimônio',peso == null ? 'Sem dados' : percentual.format(peso));
+        if(excedeu) campo('Alerta de peso','Acima do seu limite','negativo');
         campo('Queda desde o pico',ref == null ? 'Sem histórico suficiente' : percentual.format(ref.queda),ref?.queda<0?'negativo':'');
         if (ref) campo('Fechamentos', 'Pico em '+dataBR(ref.dataPico)+' · último em '+dataBR(ref.dataUltimo)+(ref.iniciadoPorEvento?' · desde o último evento registrado':''));
         campo('Último balanço na CVM',b == null?'Sem documento disponível':dataBR(b.fim));
@@ -129,6 +136,7 @@
         mostrar();
       });
     }
+    limite.addEventListener('input',mostrar);
     lista.addEventListener('focusout',()=>setTimeout(mostrar,0));
     return Object.freeze({
       abrir() { aberto=true; buscar(); },
@@ -137,12 +145,12 @@
         if (ativa!==undefined) conectado=ativa;
         if (posicoes) ativos=posicoes.filter(p=>p.quantidade>0&&tickerValido(p.ticker));
         if (acoes) operacoes=acoes;
-        if (!conectado) { consulta++; chave=''; busca=null; resumo=null; resultado=new Map(); }
+        if (!conectado) { consulta++; chave=''; busca=null; resumo=null; resultado=new Map(); limite.value=''; }
         if (aberto) buscar();
       },
     });
   }
-  const api=Object.freeze({referencia,peso,balanco,montar});
+  const api=Object.freeze({referencia,peso,balanco,acimaDoLimite,montar});
   if (typeof module==='object' && module.exports) module.exports=api;
   else raiz.LicinOportunidades=api;
 })(globalThis);

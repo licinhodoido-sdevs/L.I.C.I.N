@@ -33,3 +33,11 @@ test('dados ausentes/isolados não viram 0%', () => {
   assert.equal(O().referencia([['2026-12-09',100]],'2026-12-14'),null);
   assert.equal(O().peso(null,10000),null);
 });
+
+test('limite de peso é opcional e só alerta acima do valor informado', () => {
+  const { acimaDoLimite } = require('../oportunidades.js');
+  assert.equal(acimaDoLimite(.30,''),false);
+  assert.equal(acimaDoLimite(null,20),false);
+  assert.equal(acimaDoLimite(.20,20),false);
+  assert.equal(acimaDoLimite(.25,20),true);
+});
