@@ -7,41 +7,42 @@
   <meta name="theme-color" content="#180f13">
   <meta name="apple-mobile-web-app-title" content="L.I.C.I.N">
   <title>Licin · Minha carteira</title>
-  <link rel="manifest" href="manifest.webmanifest?v=0.0.11" crossorigin="use-credentials">
+  <link rel="manifest" href="manifest.webmanifest?v=0.0.12" crossorigin="use-credentials">
   <link rel="icon" href="icons/licin-192.png?v=0.1.1" type="image/png">
   <link rel="apple-touch-icon" href="icons/licin-apple-180.png?v=0.1.1" sizes="180x180">
-  <link rel="stylesheet" href="estilos.css?v=0.0.11">
+  <link rel="stylesheet" href="estilos.css?v=0.0.12">
   <link rel="stylesheet" href="avisos.css">
   <link rel="stylesheet" href="taca.css">
-  <link rel="stylesheet" href="mercado-global.css?v=0.0.11">
-  <link rel="stylesheet" href="acompanhamento.css?v=0.0.11">
-  <link rel="stylesheet" href="fluxo-mensal.css?v=0.0.11">
-  <link rel="stylesheet" href="fiscal-acoes.css?v=0.0.11">
-  <link rel="stylesheet" href="alertas-mercado.css?v=0.0.11">
-  <script src="carteira.js?v=0.0.11" defer></script>
-  <script src="proventos-publicos.js?v=0.0.11" defer></script>
-  <script src="avisos.js?v=0.0.11" defer></script>
+  <link rel="stylesheet" href="mercado-global.css?v=0.0.12">
+  <link rel="stylesheet" href="acompanhamento.css?v=0.0.12">
+  <link rel="stylesheet" href="fluxo-mensal.css?v=0.0.12">
+  <link rel="stylesheet" href="fiscal-acoes.css?v=0.0.12">
+  <link rel="stylesheet" href="alertas-mercado.css?v=0.0.12">
+  <script src="carteira.js?v=0.0.12" defer></script>
+  <script src="proventos-publicos.js?v=0.0.12" defer></script>
+  <script src="avisos.js?v=0.0.12" defer></script>
   <script src="taca.js" defer></script>
-  <script src="projeto.js?v=0.0.11" defer></script>
+  <script src="projeto.js?v=0.0.12" defer></script>
   <script src="renda-fixa.js" defer></script>
-  <script src="mercado.js?v=0.0.11" defer></script>
-  <script src="historico-mercado.js?v=0.0.11" defer></script>
-  <script src="historico-ibov.js?v=0.0.11" defer></script>
-  <script src="selic-copom.js?v=0.0.11" defer></script>
-  <script src="graficos-mercado.js?v=0.0.11" defer></script>
-  <script src="mercado-global.js?v=0.0.11" defer></script>
-  <script src="valuation.js?v=0.0.11" defer></script>
-  <script src="acompanhamento.js?v=0.0.11" defer></script>
-  <script src="fluxo-mensal.js?v=0.0.11" defer></script>
-  <script src="balanceamento.js?v=0.0.11" defer></script>
-  <script src="fiscal-acoes.js?v=0.0.11" defer></script>
-  <script src="alertas-mercado.js?v=0.0.11" defer></script>
+  <script src="mercado.js?v=0.0.12" defer></script>
+  <script src="historico-mercado.js?v=0.0.12" defer></script>
+  <script src="historico-ibov.js?v=0.0.12" defer></script>
+  <script src="selic-copom.js?v=0.0.12" defer></script>
+  <script src="graficos-mercado.js?v=0.0.12" defer></script>
+  <script src="mercado-global.js?v=0.0.12" defer></script>
+  <script src="valuation.js?v=0.0.12" defer></script>
+  <script src="acompanhamento.js?v=0.0.12" defer></script>
+  <script src="fluxo-mensal.js?v=0.0.12" defer></script>
+  <script src="balanceamento.js?v=0.0.12" defer></script>
+  <script src="fiscal-acoes.js?v=0.0.12" defer></script>
+  <script src="alertas-mercado.js?v=0.0.12" defer></script>
   <script src="busca-ativos.js" defer></script>
-  <script src="grafico.js" defer></script>
-  <script src="nuvem.js?v=0.0.11" defer></script>
-  <script src="posicoes.js?v=0.0.11" defer></script>
-  <script src="recuperar.js?v=0.0.11" defer></script>
-  <script src="app.js?v=0.0.11" defer></script>
+  <script src="pregao.js?v=0.0.12" defer></script>
+  <script src="grafico.js?v=0.0.12" defer></script>
+  <script src="nuvem.js?v=0.0.12" defer></script>
+  <script src="posicoes.js?v=0.0.12" defer></script>
+  <script src="recuperar.js?v=0.0.12" defer></script>
+  <script src="app.js?v=0.0.12" defer></script>
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -87,7 +88,7 @@
           <button type="button" class="icon-btn sino" id="sino" title="Notificações de proventos" aria-label="Notificações de proventos" aria-haspopup="dialog"><svg><use href="#i-bell"/></svg><span id="contador" hidden></span></button>
           <button type="button" class="btn principal" data-novo><svg><use href="#i-plus"/></svg>Novo lançamento</button>
         </div>
-        <span class="versao" aria-label="Versão 0.0.11">v0.0.11</span>
+        <span class="versao" aria-label="Versão 0.0.12">v0.0.12</span>
       </header>
       <main id="conteudo">
         <section id="carteira-entrada" aria-labelledby="titulo-entrada">
@@ -99,8 +100,10 @@
         </section>
         <section id="resumo" data-pagina hidden aria-labelledby="titulo-resumo">
           <header class="pagina-cabecalho">
-            <h1 id="titulo-resumo" tabindex="-1">Minha carteira</h1>
-            <p>Seu lucro, sob controle.</p>
+            <div><h1 id="titulo-resumo" tabindex="-1">Minha carteira</h1>
+            <p>Seu lucro, sob controle.</p></div>
+            <div class="b3-status" id="pregao-b3" role="status"><span>Pregão B3</span><strong>Consultando horário</strong>
+              <a href="https://b3.com.br/pt_br/solucoes/plataformas/puma-trading-system/para-participantes-e-traders/calendario-de-negociacao/feriados/" target="_blank" rel="noopener noreferrer">Pelo calendário</a></div>
           </header>
 
           <div class="resumo-grade">
@@ -112,9 +115,9 @@
               </div>
             </article>
             <div class="indicadores">
-              <article class="cartao indicador"><h2>Custo em carteira</h2><strong id="res-custo">—</strong><small>Ações e aplicações registradas</small></article>
+              <article class="cartao indicador indicador-gelo"><h2>Custo em carteira</h2><strong id="res-custo">—</strong><small>Ações e aplicações registradas</small></article>
               <article class="cartao indicador"><h2>Resultado não realizado</h2><strong id="res-aberto">—</strong><small>Sobre as posições abertas</small></article>
-              <article class="cartao indicador"><h2>Resultado realizado</h2><strong id="res-vendas">—</strong><small>Acumulado nas vendas</small></article>
+              <article class="cartao indicador indicador-gelo"><h2>Resultado realizado</h2><strong id="res-vendas">—</strong><small>Acumulado nas vendas</small></article>
             </div>
           </div>
 
@@ -126,6 +129,8 @@
                   <button type="button" data-periodo="3" aria-pressed="false">3M</button>
                   <button type="button" data-periodo="6" aria-pressed="false">6M</button>
                   <button type="button" data-periodo="12" aria-pressed="true">12M</button>
+                  <button type="button" data-periodo="tudo" aria-pressed="false">Tudo</button>
+                  <select id="ano-grafico" class="ano-grafico" aria-label="Ano do gráfico" disabled><option value="">Ano</option></select>
                 </div>
               </header>
               <div id="grafico"></div>
@@ -144,7 +149,8 @@
         </section>
 
         <section id="ativos" data-pagina hidden aria-labelledby="titulo-ativos">
-          <header class="pagina-cabecalho"><h1 id="titulo-ativos" tabindex="-1">Meus ativos</h1><p id="estado-cotacoes">As cotações aparecem depois do primeiro lançamento.</p></header>
+          <header class="pagina-cabecalho"><div><h1 id="titulo-ativos" tabindex="-1">Meus ativos</h1><p id="estado-cotacoes">As cotações aparecem depois do primeiro lançamento.</p></div><div class="b3-status" id="pregao-b3-ativos" role="status"><span>Pregão B3</span><strong>Consultando horário</strong>
+              <a href="https://b3.com.br/pt_br/solucoes/plataformas/puma-trading-system/para-participantes-e-traders/calendario-de-negociacao/feriados/" target="_blank" rel="noopener noreferrer">Pelo calendário</a></div></header>
           <details class="cartao editor-colunas">
             <summary>Editar colunas</summary>
             <fieldset class="form-grade" id="colunas-posicoes"><legend>Colunas visíveis nesta sessão</legend></fieldset>
