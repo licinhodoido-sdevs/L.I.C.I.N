@@ -1,4 +1,4 @@
-# Licin 0.0.10
+# Licin 0.0.11
 
 O Licin acompanha ações da B3 e aplicações em CDB. A carteira começa vazia.
 
