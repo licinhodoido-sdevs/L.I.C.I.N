@@ -29,6 +29,7 @@
     const item = Array.isArray(results) ? results.find(r => r?.symbol === ticker && r.currency === "BRL") : null;
     if (!item || !valido(item.regularMarketPrice, item.regularMarketTime)) throw new Error("Cotação indisponível.");
     const valor = { preco: item.regularMarketPrice, data: new Date(item.regularMarketTime).toISOString(), fonte: "brapi" };
+    if (Number.isFinite(item.regularMarketPreviousClose) && item.regularMarketPreviousClose > 0) valor.fechamentoAnterior = item.regularMarketPreviousClose;
     cache.set(ticker, { consultado, valor });
     return valor;
   }
@@ -55,7 +56,10 @@
         const { cotacoes } = await res.json();
         for (const ticker of grupo) {
           const q = cotacoes?.[ticker];
-          if (q?.fonte === "brapi" && valido(q.preco, q.data)) saida[ticker] = { preco: q.preco, data: q.data, fonte: q.fonte };
+          if (q?.fonte === "brapi" && valido(q.preco, q.data)) {
+            saida[ticker] = { preco: q.preco, data: q.data, fonte: q.fonte };
+            if (Number.isFinite(q.fechamentoAnterior) && q.fechamentoAnterior > 0) saida[ticker].fechamentoAnterior = q.fechamentoAnterior;
+          }
         }
       }));
       const negado = resultados.find(item => item.status === "rejected" && item.reason?.status === 401);

@@ -6,8 +6,8 @@ const cors = {
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-type Cotacao = { preco: number; data: string; fonte: "brapi" };
-type LinhaCache = { ticker: string; preco: number; data_mercado: string };
+type Cotacao = { preco: number; data: string; fonte: "brapi"; fechamentoAnterior?: number };
+type LinhaCache = { ticker: string; preco: number; data_mercado: string; fechamento_anterior?: number | null };
 
 function responder(corpo: object, status = 200) {
   return Response.json(corpo, { status, headers: { ...cors, "Cache-Control": "no-store" } });
@@ -29,7 +29,9 @@ async function buscar(ticker: string, token?: string): Promise<LinhaCache | null
     const momento = item?.regularMarketTime;
     if (!Number.isFinite(preco) || preco <= 0 || typeof momento !== "string" ||
         !/^\d{4}-\d{2}-\d{2}T/.test(momento) || !Number.isFinite(Date.parse(momento))) return null;
-    return { ticker, preco, data_mercado: new Date(momento).toISOString() };
+    const fechamento = item?.regularMarketPreviousClose;
+    return { ticker, preco, data_mercado: new Date(momento).toISOString(),
+      fechamento_anterior: Number.isFinite(fechamento) && fechamento > 0 ? fechamento : null };
   } catch {
     return null;
   }
@@ -66,7 +68,7 @@ Deno.serve(async requisicao => {
     const lista: string[] = [...new Set<string>(tickers)];
     const cache = new URL(url + "/rest/v1/cotacoes_cache");
     cache.searchParams.set("ticker", "in.(" + lista.join(",") + ")");
-    cache.searchParams.set("select", "ticker,preco,data_mercado");
+    cache.searchParams.set("select", "ticker,preco,data_mercado,fechamento_anterior");
     cache.searchParams.set("consultado_em", "gte." + new Date(Date.now() - 50_000).toISOString());
     const headers = { apikey: legado, Authorization: "Bearer " + legado };
     const resposta = await fetch(cache, { headers, signal: AbortSignal.timeout(8000) });
@@ -74,7 +76,9 @@ Deno.serve(async requisicao => {
     const linhas: LinhaCache[] = await resposta.json();
     const cotacoes: Record<string, Cotacao> = {};
     const adicionar = (q: LinhaCache) => {
-      cotacoes[q.ticker] = { preco: q.preco, data: q.data_mercado, fonte: "brapi" };
+      const fechamento = q.fechamento_anterior;
+      cotacoes[q.ticker] = { preco: q.preco, data: q.data_mercado, fonte: "brapi",
+        ...(typeof fechamento === "number" && Number.isFinite(fechamento) && fechamento > 0 ? { fechamentoAnterior: fechamento } : {}) };
     };
     linhas.forEach(adicionar);
     const faltantes = lista.filter(ticker => !Object.hasOwn(cotacoes, ticker));
