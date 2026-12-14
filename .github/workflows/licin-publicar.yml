@@ -48,7 +48,8 @@ jobs:
         if: github.event_name == 'schedule' || inputs.atualizar_dados
         run: |
           python -m pip install pypdf==7.2.0
-          python scripts/atualizar-empresas.py
+          python scripts/atualizar-empresas.py --cache "$RUNNER_TEMP/licin-cvm"
+          python scripts/atualizar-resumo-ri.py --cache "$RUNNER_TEMP/licin-cvm"
           python scripts/atualizar-comunicados.py --limite-pdfs 120
 
           node scripts/atualizar-alertas-mercado.cjs
