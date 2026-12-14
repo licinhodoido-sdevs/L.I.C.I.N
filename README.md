@@ -1,4 +1,4 @@
-# Licin 0.0.11
+# Licin 0.0.12
 
 O Licin acompanha ações da B3 e aplicações em CDB. A carteira começa vazia.
 
@@ -12,6 +12,10 @@ O Licin acompanha ações da B3 e aplicações em CDB. A carteira começa vazia.
 Abra **Conta** e entre com o e-mail e a senha do usuário do app. A sessão é renovada enquanto a aba estiver aberta e sobrevive à recarga. Os dados da carteira são gravados somente no Supabase. Com o app em primeiro plano e conectado, o dólar, Bitcoin e as cotações disponíveis da carteira são consultados a cada minuto. Em **Meus ativos**, o horário da consulta aparece ao lado dos horários informados pela fonte. Se a conexão cair, a última leitura continua em memória até fechar ou recarregar o app.
 
 Em **Balanceamento**, ajuste as metas de ações, renda fixa, BTC e caixa tático para somarem 100%. Informe os valores atuais de BTC e caixa em reais. O ajuste em **Meus ativos** usa o patrimônio considerado pelo painel e mostra o valor que falta ou excede a meta de cada classe.
+
+## Horário do pregão e gráfico da carteira
+
+O status de **Pregão B3** indica a sessão programada do mercado de ações, no horário de Brasília, não o estado do feed de cotações nem interrupções extraordinárias. A grade implementada em `pregao.js` foi conferida no [Ofício 050/2026-VNC](https://b3.com.br/pt_br/noticias/b3-ajusta-horarios-de-negociacao-de-acoes-e-derivativos-acompanhando-fim-do-horario-de-verao-nos-eua.htm) e no [calendário anual da B3](https://b3.com.br/pt_br/solucoes/plataformas/puma-trading-system/para-participantes-e-traders/calendario-de-negociacao/feriados/). Fora da janela validada, o app mostra “Horário a confirmar”. O gráfico da Visão geral mostra o custo registrado, com 3M, 6M, 12M, Tudo e filtro por ano.
 
 ## Recuperar a senha
 

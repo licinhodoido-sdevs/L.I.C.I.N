@@ -2,16 +2,26 @@
   const nomeMes = new Intl.DateTimeFormat('pt-BR', { month: 'short', timeZone: 'UTC' });
 
   function serie(acoes, rendaFixa, hoje) {
-    if (acoes.length === 0 && rendaFixa.length === 0) return [];
+    const mesesOrigem = [...acoes, ...rendaFixa].map(op => op.data)
+      .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= hoje).sort();
+    if (!mesesOrigem.length) return [];
+    const [primeiroAno, primeiroMes] = mesesOrigem[0].split('-').map(Number);
     const [ano, mes] = hoje.split('-').map(Number);
-    return Array.from({ length: 12 }, (_, i) => {
-      const ultimoDia = new Date(Date.UTC(ano, mes - 11 + i, 0));
-      const data = i === 11 ? hoje : ultimoDia.toISOString().slice(0, 10);
+    const total = (ano - primeiroAno) * 12 + mes - primeiroMes + 1;
+    return Array.from({ length: total }, (_, i) => {
+      const ultimoDia = new Date(Date.UTC(primeiroAno, primeiroMes + i, 0));
+      const data = i === total - 1 ? hoje : ultimoDia.toISOString().slice(0, 10);
       const acoesNaData = acoes.filter(op => op.data <= data);
       const { custo } = LicinCarteira.calcular(acoesNaData, {}, { permitirSemCotacao: true });
-      const principal = rendaFixa.filter(op => op.data <= data).reduce((total, op) => total + op.principal, 0);
+      const principal = rendaFixa.filter(op => op.data <= data).reduce((soma, op) => soma + op.principal, 0);
       return { data, mes: nomeMes.format(ultimoDia).replace('.', ''), valor: custo + principal };
     });
+  }
+
+  function selecionarPeriodo(serie, periodo) {
+    if (periodo==='tudo') return serie;
+    if (typeof periodo==='string' && /^\d{4}$/.test(periodo)) return serie.filter(p=>p.data.startsWith(periodo+'-'));
+    return serie.slice(-(Number.isInteger(periodo)&&periodo>0 ? periodo : 12));
   }
 
   const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -19,22 +29,22 @@
   const dataBR = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
   function grafico(elemento, historicoMensal, periodo) {
-    if (!historicoMensal.length) {
+    const janela = selecionarPeriodo(historicoMensal, periodo);
+    if (!janela.length) {
       elemento.innerHTML = '<p class="subtexto">Registre um lançamento para acompanhar o custo da carteira.</p>';
       return;
     }
-    const janela = historicoMensal.slice(-periodo);
     const largura = elemento.clientWidth || 600;
-    const altura = 174;
+    const altura = 249;
     const margem = 49;
-    const base = 148;
+    const base = 217;
     const maior = Math.max(...janela.map(ponto => ponto.valor), 1000);
     const ordem = 10 ** Math.floor(Math.log10(maior / 4));
     const intervalo = Math.ceil(maior / (ordem * 4)) * ordem;
     const teto = intervalo * 4;
     const pontos = janela.map((ponto, indice) => ({
       ...ponto,
-      x: margem + (largura - margem - 14) * indice / (janela.length - 1),
+      x: margem + (largura - margem - 14) * (janela.length===1 ? .5 : indice / (janela.length - 1)),
       y: base - (base - 13) * ponto.valor / teto,
     }));
     const grade = Array.from({ length: 5 }, (_, indice) => {
@@ -44,26 +54,26 @@
         <text x="0" y="${y + 3}" fill="var(--muted)" font-size="10">R$ ${indice ? valorMil + ' mil' : '0'}</text>`;
     });
     const linha = pontos.map(p => `${p.x},${p.y}`).join(' ');
-    const area = `${margem},${base} ${linha} ${largura - 14},${base}`;
-    const passo = largura < 410 && periodo === 12 ? 2 : 1;
+    const area = `${pontos[0].x},${base} ${linha} ${pontos.at(-1).x},${base}`;
+    const passo = Math.max(1, Math.ceil(janela.length / Math.max(3, Math.floor((largura-60)/64))));
     elemento.innerHTML = `
       <svg viewBox="0 0 ${largura} ${altura}" style="height:${altura}px" role="group" aria-label="Custo em carteira por mês">
         <defs><linearGradient id="sombra-grafico" x2="0" y2="1" gradientUnits="objectBoundingBox">
-          <stop offset="0%" stop-color="var(--gold)" stop-opacity=".26"/>
-          <stop offset="100%" stop-color="var(--gold)" stop-opacity="0"/>
+          <stop offset="0%" stop-color="var(--destaque-vinho)" stop-opacity=".26"/>
+          <stop offset="100%" stop-color="var(--destaque-vinho)" stop-opacity="0"/>
         </linearGradient></defs>
         ${grade.join('')}
         <polygon points="${area}" fill="url(#sombra-grafico)"/>
-        <polyline points="${linha}" fill="none" stroke="var(--gold)" stroke-width="2.25" stroke-linejoin="round"/>
+        <polyline points="${linha}" fill="none" stroke="var(--destaque-vinho)" stroke-width="2.25" stroke-linejoin="round"/>
         ${pontos.map(({ x, y, data, mes, valor }, indice) => {
           const descricao = `${dataBR.format(new Date(data))} · ${moeda.format(valor)}`;
-          const rotulo = indice % passo === (periodo - 1) % passo;
+          const rotulo = indice % passo === (janela.length - 1) % passo;
           return `<g tabindex="0" role="img" aria-label="${descricao}" data-ponto="${descricao}">
             <title>${descricao}</title>
             <line x1="${x}" x2="${x}" y1="10" y2="${base}" stroke="transparent" stroke-width="18"/>
-            <circle cx="${x}" cy="${y}" r="2.7" fill="var(--gold)"/>
-            <circle cx="${x}" cy="${y}" r="6" fill="var(--panel)" stroke="var(--gold)" opacity="0" pointer-events="none"/>
-            ${rotulo ? `<text x="${x}" y="166" text-anchor="middle" fill="var(--muted)" font-size="10">${mes}</text>` : ''}
+            <circle cx="${x}" cy="${y}" r="2.7" fill="var(--destaque-vinho)"/>
+            <circle cx="${x}" cy="${y}" r="6" fill="var(--panel)" stroke="var(--destaque-vinho)" opacity="0" pointer-events="none"/>
+            ${rotulo ? `<text x="${x}" y="238" text-anchor="middle" fill="var(--muted)" font-size="10">${periodo === "tudo" ? mes + "/" + data.slice(2,4) : mes}</text>` : ''}
           </g>`;
         }).join('')}
       </svg>
@@ -85,5 +95,5 @@
     }
   }
 
-  globalThis.LicinGrafico = { serie, grafico };
+  globalThis.LicinGrafico = { serie, grafico, selecionarPeriodo };
 })();

@@ -320,6 +320,14 @@
 
   function sincronizarTela() {
     historicoMensal = serie(dados.acoes, dados.rendaFixa, hoje);
+    const anos = [...new Set(historicoMensal.map(p=>p.data.slice(0,4)))].reverse();
+    const seletor = $('ano-grafico');
+    const ano = seletor.value;
+    seletor.replaceChildren(new Option('Ano',''), ...anos.map(v=>new Option(v,v)));
+    seletor.disabled = !anos.length;
+    seletor.value = anos.includes(ano) ? ano : '';
+    if (ano && !anos.includes(ano)) periodo=12;
+
     mostrarCarteira(carteiraAtual());
     atualizarGrafico();
     avisos.atualizar();
@@ -422,11 +430,19 @@
   const controlesPeriodo = document.querySelectorAll('[data-periodo]');
   for (const botao of controlesPeriodo) {
     botao.addEventListener('click', () => {
-      periodo = Number(botao.dataset.periodo);
+      periodo = botao.dataset.periodo === 'tudo' ? 'tudo' : Number(botao.dataset.periodo);
+      $('ano-grafico').value = '';
       for (const controle of controlesPeriodo) controle.setAttribute('aria-pressed', String(controle === botao));
       atualizarGrafico();
     });
   }
+  $('ano-grafico').addEventListener('change', () => {
+    periodo = $('ano-grafico').value || 12;
+    for (const controle of controlesPeriodo) controle.setAttribute('aria-pressed', String(periodo === 12 && controle.dataset.periodo === '12'));
+    atualizarGrafico();
+  });
+  LicinPregao.montar($('pregao-b3'));
+  LicinPregao.montar($('pregao-b3-ativos'));
   new ResizeObserver(() => {
     const largura = $('grafico').clientWidth;
     if (largura > 0 && largura !== ultimaLarguraGrafico) atualizarGrafico();
