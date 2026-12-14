@@ -28,6 +28,7 @@
   let pendente;
   let edicao = null;
   let consultaProventos = 0;
+  let valorBitcoin = null;
 
   let informesNovidades = [], proventosNovidades = [], novidadesParciais = false;
   let consultaNovidades = 0;
@@ -48,6 +49,7 @@
     contador: $('contador'),
     resumo: $('proximos'),
     dataReferencia: hoje,
+    obterRecebidos: () => dados.proventos,
     obterAnuncios: () => dados.proventos.filter(op =>
       tickerValido.test(op.ticker) && diaValido.test(op.dataCom) && diaValido.test(op.pagamento) &&
       /^[0-9a-f-]{36}$/.test(op.id) && ['Dividendo', 'JCP'].includes(op.tipo)),
@@ -96,6 +98,8 @@
         sincronizarTela();
       }
       balanceamento.conectar(conectado);
+      cripto.conectar(conectado);
+      exportacaoAnual.atualizar();
       atualizarEstadoConexao();
       $('estado-dados').textContent = conectado
         ? 'Seus lançamentos estão no projeto Supabase do Licin.'
@@ -115,11 +119,24 @@
     },
   });
 
+  const exportacaoAnual = LicinExportacaoAnual.montar({
+    painel: $('exportacao-anual'),
+    obterDados: () => nuvem.conectado ? dados : null,
+  });
   const analise = LicinAcompanhamento.montar({
     seletor: $('analise-ticker'), saida: $('analise-empresa'), hoje,
     abrirConta: () => $('conta-dialog').showModal(),
   });
   LicinRecuperar.montar();
+
+  const oportunidades = LicinOportunidades.montar({
+    painel: $('oportunidades-revisar'), hoje,
+    abrirEmpresa: ticker => {
+      if (!analise.selecionarTicker(ticker)) return false;
+      $('analise-ticker').focus();
+      return true;
+    },
+  });
 
   const balanceamento = LicinBalanceamento.montar({
     form: $('form-balanceamento'), feedback: $('status-balanceamento'),
@@ -128,6 +145,18 @@
       { tabela: $('balanceamento-resumo'), informe: $('balanceamento-resumo-info') },
     ],
     ler: nuvem.lerBalanceamento, salvar: nuvem.salvarBalanceamento,
+    onResumo: resumo => oportunidades.atualizar({ balanceamento: resumo }),
+  });
+
+  const cripto = LicinCripto.montar({
+    painel:$('painel-cripto'),form:$('form-cripto'),corpo:$('posicoes-cripto'),status:$('status-cripto'),
+    ler:nuvem.lerCripto,salvar:nuvem.salvarCripto,
+    emBitcoin(saldo) {
+      valorBitcoin=saldo;
+      const {valor}=carteiraAtual();
+      const rendaFixa=dados.rendaFixa.reduce((total,op)=>total+LicinRendaFixa.calcular(op).bruto,0);
+      balanceamento.atualizar({acoes:valor,renda_fixa:rendaFixa,btc:valorBitcoin});
+    },
   });
 
   function atualizarAnalise(posicoes) {
@@ -235,6 +264,36 @@
     $('itens-recebidos').innerHTML = itens.map(e => `<tr><td>${dataBR(e.data)}</td><td>${escapeHTML(e.ticker)}</td><td>${escapeHTML(e.tipo)}</td><td class="cotacao-destaque">${valor(e.valorRecebido)}</td></tr>`).join('');
   }
   $('ano-recebidos').addEventListener('change', mostrarRecebidos);
+  const formCredito = $('form-credito');
+  formCredito.elements.data.max = hoje;
+  let salvandoCredito = false, creditoPendente = null;
+  formCredito.addEventListener('submit', async evento=>{
+    evento.preventDefault();
+    if (!nuvem.conectado || salvandoCredito) return;
+    const f = formCredito.elements;
+    const dadosCredito = {classe:'provento_creditado',ticker:f.ticker.value.trim().toUpperCase(),
+      tipo:f.tipo.value,data:f.data.value,valorRecebido:f.valor.valueAsNumber};
+    const status = $('status-credito');
+    if (!LicinRecebidos.valido(dadosCredito) || dadosCredito.data > hoje) { status.textContent='Confira a data, o ativo e o valor creditado.'; return; }
+    const chave = JSON.stringify(dadosCredito);
+    if (dados.proventos.some(e=>e.classe===dadosCredito.classe&&e.ticker===dadosCredito.ticker&&e.tipo===dadosCredito.tipo&&e.data===dadosCredito.data&&e.valorRecebido===dadosCredito.valorRecebido) &&
+        !window.confirm('Já existe um crédito igual neste dia. Salvar como outro pagamento?')) return;
+    if (!creditoPendente || creditoPendente.chave!==chave) creditoPendente={chave,id:crypto.randomUUID()};
+    const id = creditoPendente.id;
+    salvandoCredito=true;
+    const botao=formCredito.querySelector('button');
+    botao.disabled=true;
+    try {
+      await nuvem.inserir(dadosCredito,id);
+      creditoPendente=null;
+      formCredito.reset();
+      status.textContent='Crédito registrado. Ele aparece no ano do pagamento.';
+      await nuvem.recarregar();
+    } catch {
+      status.textContent='Não consegui confirmar o lançamento. Você pode tentar de novo sem duplicar.';
+    } finally { salvandoCredito=false; botao.disabled=false; }
+  });
+
 
   async function atualizarGrafico() {
     ultimaLarguraGrafico = $('grafico').clientWidth;
@@ -319,7 +378,8 @@
   function mostrarValores(carteira, posicoes, cdbs) {
     const custoTotal = carteira.custo + cdbs.reduce((total, p) => total + p.calculo.principal, 0);
     const saldoCdb = cdbs.reduce((total, p) => total + p.calculo.bruto, 0);
-    balanceamento.atualizar({ acoes: carteira.valor, renda_fixa: saldoCdb });
+    oportunidades.atualizar({ ativa:nuvem.conectado,posicoes,acoes:dados.acoes });
+    balanceamento.atualizar({ acoes: carteira.valor, renda_fixa: saldoCdb, btc:valorBitcoin });
     const rendimentoCdb = cdbs.reduce((total, p) => total + p.calculo.rendimento, 0);
     const patrimonio = carteira.valor == null ? null : carteira.valor + saldoCdb;
     $('pat-valor').textContent = valor(patrimonio);
@@ -447,6 +507,7 @@
     atualizarGrafico();
     avisos.atualizar();
     mostrarRecebidos();
+    exportacaoAnual.atualizar();
     mostrarFiscal();
   }
 
@@ -519,7 +580,7 @@
       window.scrollTo(0, 0);
     }
     if (destino.id === 'resumo') atualizarGrafico();
-    if (destino.id === 'acompanhamento') analise.abrir();
+    if (destino.id === 'acompanhamento') { analise.abrir(); oportunidades.abrir(); }
   }
 
   async function atualizarConectado() {
@@ -537,6 +598,7 @@
     void atualizarCotacoes();
     void atualizarProventosPublicos();
     void balanceamento.recarregar();
+    void cripto.consultar();
   }
   setInterval(atualizarEmSegundoPlano, 60_000);
   window.addEventListener('offline', () => { atualizarEstadoConexao(); atualizarCotacoes(); });

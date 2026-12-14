@@ -64,7 +64,7 @@
     const acoesCotadas = emCentavos(mercado.acoes);
     const valores = {
       acoes: acoesCotadas ?? saldoInformado('saldo_acoes'), renda_fixa: emCentavos(mercado.renda_fixa),
-      btc: saldoInformado('saldo_btc'), caixa: saldoInformado('saldo_caixa'),
+      btc: emCentavos(mercado.btc) ?? saldoInformado('saldo_btc'), caixa: saldoInformado('saldo_caixa'),
     };
     const linhas = classes.map(([chave, nome]) => ({
       chave, nome, valor: valores[chave], meta: config[chave], atual: null, alvo: null, diferenca: null,
@@ -78,7 +78,7 @@
     return { total, linhas, acoesInformadas: acoesCotadas === null && valores.acoes !== null };
   }
 
-  function montar({ form, paineis, feedback, ler, salvar }) {
+  function montar({ form, paineis, feedback, ler, salvar, onResumo }) {
     const campos = form.elements;
     const botao = form.querySelector('button[type="submit"]');
     const entradas = form.querySelectorAll('input');
@@ -116,6 +116,7 @@
 
     function mostrar() {
       const { total, linhas, acoesInformadas } = resumir(mercado, config);
+      if (onResumo) onResumo(pronto ? { total, linhas } : null);
       let mensagem;
       if (!pronto) mensagem = 'Carregando as metas da sua carteira…';
       else if (total === 0) mensagem = 'Inclua os valores da carteira para calcular o balanceamento.';

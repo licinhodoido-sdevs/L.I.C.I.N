@@ -285,6 +285,17 @@
       return pedido.promessa;
     }
 
+    async function cripto(pedido = null) {
+      const contexto = sessao;
+      if (!pronta || !contexto) throw new Error('Entre na conta para acessar suas criptos.');
+      const path = pedido ? '/rest/v1/rpc/licin_salvar_cripto' : '/rest/v1/rpc/licin_ler_cripto';
+      const corpo = pedido ? {p_btc:pedido.btc,p_eth:pedido.eth} : {};
+      const resposta = await comSessao(({accessToken})=>requisitar(path,accessToken,corpo),contexto);
+      verificarConta(contexto);
+      if (!pedido && (!Array.isArray(resposta) || resposta.length>1)) throw new Error('Quantidades inválidas.');
+      return pedido ? undefined : resposta[0]??null;
+    }
+
     async function balanceamento(pedido = null) {
       const contexto = sessao;
       if (!pronta || !contexto) throw new Error('Entre na sua conta para acessar o balanceamento.');
@@ -302,6 +313,8 @@
     return {
       inserir: (dados, id) => gravar('/rest/v1/rpc/licin_registrar', { p_id: id, p_dados: dados }),
       editar: (dados, id, esperado) => gravar('/rest/v1/rpc/licin_editar', { p_id: id, p_dados: dados, p_esperado: esperado }),
+      lerCripto: () => cripto(),
+      salvarCripto: dados => cripto(dados),
       lerBalanceamento: () => balanceamento(),
       salvarBalanceamento: metas => balanceamento(metas),
       recarregar, comSessao,

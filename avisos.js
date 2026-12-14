@@ -1,6 +1,7 @@
 (() => {
   'use strict';
 
+  const recebidos = globalThis.LicinRecebidos ?? (typeof require==='function' ? require('./recebidos.js') : null);
   const tiposDisponiveis = ['Dividendo', 'JCP'];
   const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
   const moedaUnitario = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 8 });
@@ -35,6 +36,13 @@
       totais[evento.tipo] += centavos;
     }
     return { meses, totais, pagamentos };
+  }
+
+  function resumoCreditos(entradas, ano) {
+    const {anos,itens,totais} = recebidos.resumo(entradas,ano);
+    const meses = mesesAno.map(()=>({Dividendo:0n,JCP:0n}));
+    for(const e of itens) meses[Number(e.data.slice(5,7))-1][e.tipo] += BigInt(Math.round(e.valorRecebido*100));
+    return {anos,itens,meses,totais:{Dividendo:BigInt(totais.Dividendo),JCP:BigInt(totais.JCP)}};
   }
 
   function obterDireitos(anuncios, quantidadeNaData) {
@@ -115,27 +123,27 @@
     return pagamento === referencia ? 'Pagamento previsto para hoje' : 'Pagamento futuro previsto';
   }
 
-  function linhaMensal(rotulo, valores) {
-    return `<tr><th scope="row">${rotulo}</th><td>${formatarCentavos(valores.Dividendo)}</td>
-      <td>${formatarCentavos(valores.JCP)}</td><td>${formatarCentavos(valores.Dividendo + valores.JCP)}</td></tr>`;
+  function linhaMensal(rotulo, recebido) {
+    return `<tr><th scope="row">${rotulo}</th><td>${formatarCentavos(recebido.Dividendo)}</td>
+      <td>${formatarCentavos(recebido.JCP)}</td><td><strong>${formatarCentavos(recebido.Dividendo + recebido.JCP)}</strong></td></tr>`;
   }
 
-  function montar({ agenda, painel, contador, resumo, dataReferencia, quantidadeNaData, obterAnuncios }) {
+  function montar({ agenda, painel, contador, resumo, dataReferencia, quantidadeNaData, obterAnuncios, obterRecebidos = () => [] }) {
     const lidos = new Set();
     let oficiais = null;
     agenda.innerHTML = `<section class="av-agenda av-anual">
       <div class="av-cabecalho-anual"><h2>Proventos por ano</h2>
         <label class="av-filtro">Ano do pagamento <select name="av-ano"></select></label>
       </div>
-      <p class="av-contexto">Valores brutos calculados com a quantidade de ações na data-com.</p>
+      <p class="av-contexto">Só entram no total os pagamentos que constam como creditados no extrato.</p>
       <div class="av-rolagem" tabindex="0" role="region" aria-label="Proventos mensais">
-        <table class="av-mensal"><thead><tr><th scope="col">Mês</th><th scope="col">Dividendos</th>
-          <th scope="col">JCP</th><th scope="col">Total bruto</th></tr></thead>
+        <table class="av-mensal"><thead><tr><th scope="col">Mês</th><th scope="col">Dividendos recebidos</th>
+          <th scope="col">JCP recebido</th><th scope="col">Total recebido</th></tr></thead>
           <tbody data-av-meses></tbody><tfoot data-av-totais></tfoot>
         </table>
       </div>
-      <details class="av-detalhes"><summary>Pagamentos do ano <span data-av-contagem></span></summary>
-        <div data-av-pagamentos></div>
+      <details class="av-detalhes"><summary>Créditos do ano <span data-av-contagem></span></summary>
+        <div data-av-creditos></div>
       </details>
     </section><section class="av-agenda">
       <h2>Próximos pagamentos</h2>
@@ -145,7 +153,7 @@
       </label><div data-agenda-lista></div>
       <details class="av-detalhes"><summary>Detalhes dos dados</summary>
         <p data-av-auto class="av-contexto"></p>
-        <p class="av-contexto">Os valores do ano são brutos. Confirme a data de pagamento ou crédito, o IRRF e os valores pagos no informe do emissor. <a href="https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp224.htm" target="_blank" rel="noopener">Regra do JCP</a> · <a href="https://www.planalto.gov.br/ccivil_03/leis/l9250compilado.htm" target="_blank" rel="noopener">Regra dos dividendos</a> · <a href="https://brapi.dev/docs/acoes/dividendos" target="_blank" rel="noopener">Fonte dos anúncios automáticos</a></p>
+        <p class="av-contexto">As previsões são brutas. Confirme datas, IRRF e valores no informe do emissor. <a href="https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp224.htm" target="_blank" rel="noopener">Regra do JCP</a> · <a href="https://www.planalto.gov.br/ccivil_03/leis/l9250compilado.htm" target="_blank" rel="noopener">Regra dos dividendos</a> · <a href="https://brapi.dev/docs/acoes/dividendos" target="_blank" rel="noopener">Fonte dos anúncios automáticos</a></p>
       </details>
     </section>`;
     painel.innerHTML = `<div class="av-painel">
@@ -172,20 +180,21 @@
 
     function atualizarAnual(direitos) {
       const anoAtual = dataReferencia.slice(0, 4);
-      const anos = [...new Set([anoAtual, ...direitos.map(evento => evento.pagamento.slice(0, 4))])].sort().reverse();
+      const creditos = obterRecebidos();
+      const anos = [...new Set([anoAtual, ...direitos.map(evento => evento.pagamento.slice(0, 4)), ...resumoCreditos(creditos, 'tudo').anos])].sort().reverse();
       const selecionado = anos.includes(seletorAno.value) ? seletorAno.value : anoAtual;
       if (seletorAno.dataset.anos !== anos.join(',')) {
         seletorAno.replaceChildren(...anos.map(ano => new Option(ano, ano)));
         seletorAno.dataset.anos = anos.join(',');
       }
       seletorAno.value = selecionado;
-      const relatorio = resumoAnual(direitos, selecionado);
-      agenda.querySelector('[data-av-meses]').innerHTML = relatorio.meses.map(m => linhaMensal(m.mes, m)).join('');
-      agenda.querySelector('[data-av-totais]').innerHTML = linhaMensal('Ano', relatorio.totais);
-      agenda.querySelector('[data-av-contagem]').textContent = '(' + relatorio.pagamentos.length + ')';
-      agenda.querySelector('[data-av-pagamentos]').innerHTML = lista(relatorio.pagamentos,
-        evento => linhaAgenda(evento, situacaoPagamento(evento.pagamento, dataReferencia), dataReferencia),
-        'Nenhum provento com direito registrado neste ano.');
+      const extratos = resumoCreditos(creditos,selecionado);
+      agenda.querySelector('[data-av-meses]').innerHTML = mesesAno.map((m,i) => linhaMensal(m, extratos.meses[i])).join('');
+      agenda.querySelector('[data-av-totais]').innerHTML = linhaMensal('Ano', extratos.totais);
+      agenda.querySelector('[data-av-contagem]').textContent = '(' + extratos.itens.length + ')';
+      agenda.querySelector('[data-av-creditos]').innerHTML = lista(extratos.itens,
+        e=>`<li class="av-linha">${calendario(e.data)}<div class="av-ident"><strong>${e.ticker}</strong><small>${e.tipo} recebido</small></div><span class="av-valor">${moeda.format(e.valorRecebido)}</span></li>`,'Nenhum crédito registrado nesse ano.');
+
     }
 
     function atualizar() {
@@ -240,7 +249,7 @@
     };
   }
 
-  const api = { calcularAvisos, obterDireitos, totalBrutoCentavos, resumoAnual, montar, irrfJcpEstimado };
+  const api = { calcularAvisos, obterDireitos, totalBrutoCentavos, resumoAnual, resumoCreditos, montar, irrfJcpEstimado };
   globalThis.LicinAvisos = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
