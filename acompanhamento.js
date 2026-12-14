@@ -55,6 +55,29 @@
     return '<tr><th scope="row">' + html(rotulo) + '</th><td>' + celula(atual) + '</td><td>' + celula(anterior) + '</td></tr>';
   }
 
+  function destaquesRi(p, empresa) {
+    if (!p) return '';
+    const titulo=p.tipo==='DFP'?'O que mudou no ano':'O que mudou no trimestre';
+    const variacao = new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:1,signDisplay:'exceptZero'});
+    const itens = LicinDestaquesRi.destaques(p, empresa?.setor);
+    const comparacao = itens.map(m=>'<li><strong>'+html(m.rotulo)+'</strong><div>'+celula(m.valor)+
+      ' <small>vs. '+celula(m.anterior)+' em '+html(dataBR(m.referenciaAnterior))+'</small>'+
+      (m.variacao==null?'':' <b>'+html(variacao.format(m.variacao))+'</b>')+'</div></li>').join('');
+    const dica = p.tipo==='4T'?'O 4T foi calculado a partir do anual menos nove meses. Não há comparação direta nesta ficha.':
+      'Sem números comparáveis para este período. Veja o relatório original.';
+    const acoes=[
+      ['resumo','Lucro e proventos'],['resultado','Balanço'],['setor','Indicadores'],['documentos','Comunicados'],['valor','Modelos de valor'],
+    ].map(([id,r])=>'<button type="button" class="btn" data-secao-empresa="'+id+'">'+r+'</button>').join('');
+    return '<section class="cartao analise-cartao analise-ampla analise-destaques"><header class="analise-topo"><h2>'+
+      titulo+'</h2><span>'+html(LicinResumoRi.rotulo(p))+'</span></header>'+
+      (comparacao?'<ul class="analise-destaques-lista">'+comparacao+'</ul>':'<p>'+dica+'</p>')+
+      '<p>Os valores de cada comparação vêm da demonstração. As datas podem variar entre indicadores de saldo e de resultado.</p>'+
+      detalhes(link(p.documento,'Ler a demonstração'))+
+      '<nav class="analise-atalhos" aria-label="Seções desta empresa">'+acoes+'</nav></section>';
+  }
+  const secao = (id, conteudo, ampla=false) => '<div class="analise-bloco'+(ampla?' analise-ampla':'')+
+    '" tabindex="-1" data-bloco-empresa="'+id+'">'+conteudo+'</div>';
+
   function resumoRi(p, empresa) {
     const r=p?.ri;
     if(!r) return '<section class="cartao analise-cartao"><h2>Lucro, caixa e proventos</h2><p>Sem dados do mesmo período para comparar.</p>' +
@@ -235,10 +258,11 @@
         detalhes(link(empresa?.ri, 'Site da empresa informado à CVM') + link(CVM, 'Dados públicos da CVM')) +
         (base ? '<p>Balanços consultados em ' + dataBR(base.atualizadoEm) + '</p>' :
           '<p role="status">' + (erroBase ? 'Dados de balanços indisponíveis agora.' : 'Carregando balanços da CVM…') + '</p>') +
-        '</div><div class="analise-grade">' + resumoRi(periodos[periodo],empresa) + resultado(periodos, periodo) +
-        secaoSetor(empresa, periodos[periodo]) +
-        valorar(dadosGraham(base, escolhida, empresa), dividendos?.[escolhida], configuracoes.get(escolhida), cotacoes[escolhida], escolhida) +
-        documentos(comunicados, estado, empresa, escolhida, hoje) + '</div>';
+        '</div><div class="analise-grade">' + destaquesRi(periodos[periodo],empresa) +
+        secao('resumo',resumoRi(periodos[periodo],empresa),true) +
+        secao('resultado',resultado(periodos, periodo)) + secao('setor',secaoSetor(empresa, periodos[periodo])) +
+        secao('documentos',documentos(comunicados, estado, empresa, escolhida, hoje),true) +
+        secao('valor',valorar(dadosGraham(base, escolhida, empresa), dividendos?.[escolhida], configuracoes.get(escolhida), cotacoes[escolhida], escolhida),true) + '</div>';
       if (focoBazin === 'taxa' || focoBazin === 'proventos') saida.querySelector('[data-bazin="' + focoBazin + '"]')?.focus({ preventScroll: true });
     }
 
@@ -319,7 +343,15 @@
     }
 
     seletor.addEventListener('change', () => selecionar(seletor.value));
-    saida.addEventListener('click', evento => { if (evento.target.closest('[data-analise-conta]')) abrirConta(); });
+    saida.addEventListener('click', evento => {
+      if (evento.target.closest('[data-analise-conta]')) abrirConta();
+      const id=evento.target.closest('button[data-secao-empresa]')?.dataset.secaoEmpresa;
+      if (!['resumo','resultado','setor','documentos','valor'].includes(id)) return;
+      const bloco=saida.querySelector('[data-bloco-empresa="'+id+'"]');
+      if (!bloco) return;
+      bloco.focus({preventScroll:true});
+      bloco.scrollIntoView({block:'start'});
+    });
     saida.addEventListener('change', evento => {
       if (!evento.target.matches('[data-periodo-empresa]')) return;
       periodo = Number(evento.target.value);

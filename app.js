@@ -28,6 +28,7 @@
   let pendente;
   let edicao = null;
   let consultaProventos = 0;
+  let focoFichaEmpresa = false;
   let valorBitcoin = null;
 
   let informesNovidades = [], proventosNovidades = [], novidadesParciais = false;
@@ -459,7 +460,7 @@
     apresentarAlocacao(posicoes, cdbs, mostrarValores(carteira, posicoes, cdbs));
 
     const abertas = posicoes.map(p => `<tr data-ticker-posicao="${escapeHTML(p.ticker)}">
-      <td data-coluna="ativo"><strong>${escapeHTML(p.ticker)}</strong><small><a href="#acompanhamento" data-analisar="${escapeHTML(p.ticker)}" class="atalho-analise" aria-label="Analisar ${escapeHTML(p.ticker)}">Analisar</a></small></td>
+      <td data-coluna="ativo"><a href="#acompanhamento" data-analisar="${escapeHTML(p.ticker)}" class="atalho-analise" aria-label="Analisar ${escapeHTML(p.ticker)}"><strong>${escapeHTML(p.ticker)}</strong><small>Analisar</small></a></td>
       <td data-coluna="quantidade">${inteiro.format(p.quantidade)}</td>
       <td data-coluna="medio">${valor(p.precoMedio)}</td><td data-coluna="cotacao" data-preco-posicao><span data-numero-cotacao${cotacoes[p.ticker] != null ? ' class="cotacao-destaque"' : ''}>${valor(cotacoes[p.ticker])}</span><small data-modalidade-cotacao${detalhesCotacoes[p.ticker]?.modalidade !== 'fechamento' ? ' hidden' : ''}>Fechamento</small></td>
       <td data-coluna="saldo" data-valor-posicao>${valor(p.valor)}</td><td data-coluna="dia">${textoVariacao(detalhesCotacoes[p.ticker], p.quantidade)}</td>
@@ -579,12 +580,18 @@
       if (link.hash === '#' + destino.id) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
-    if (focar) {
-      (pedirConta ? $('carteira-entrada') : destino).querySelector('h1').focus({ preventScroll: true });
-      window.scrollTo(0, 0);
-    }
     if (destino.id === 'resumo') atualizarGrafico();
     if (destino.id === 'acompanhamento') { analise.abrir(); oportunidades.abrir(); }
+    if (focar) {
+      if (focoFichaEmpresa && destino.id === 'acompanhamento' && !pedirConta) {
+        $('analise-empresa').focus({preventScroll:true});
+        $('analise-empresa').scrollIntoView({block:'start'});
+      } else {
+        (pedirConta ? $('carteira-entrada') : destino).querySelector('h1').focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+      }
+      focoFichaEmpresa=false;
+    }
   }
 
   async function atualizarConectado() {
@@ -611,7 +618,9 @@
   $('posicoes').addEventListener('click', evento => {
     const atalho = evento.target.closest('a[data-analisar]');
     if (!atalho || evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey) return;
-    if (analise.selecionarTicker(atalho.dataset.analisar) && location.hash === '#acompanhamento') navegar(true);
+    if (!analise.selecionarTicker(atalho.dataset.analisar)) return;
+    focoFichaEmpresa=true;
+    if (location.hash === '#acompanhamento') { evento.preventDefault(); navegar(true); }
   });
   window.addEventListener('hashchange', () => navegar(true));
   const controlesPeriodo = document.querySelectorAll('[data-periodo]');
