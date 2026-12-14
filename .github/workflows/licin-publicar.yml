@@ -53,6 +53,11 @@ jobs:
           node scripts/atualizar-alertas-mercado.cjs
           git diff --check -- dados
 
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
       - name: Preparar arquivos públicos do app
         run: |
           node --test tests/*.test.cjs

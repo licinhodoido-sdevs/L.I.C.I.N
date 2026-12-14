@@ -22,6 +22,7 @@
         instante.toISOString().slice(0, 10) !== data) {
       throw new Error("Informe uma data válida para a operação.");
     }
+    if (operacao.classe === "evento_acao") return { ...operacao, evento: true };
     if (tipo !== "compra" && tipo !== "venda") throw new Error("Operação sem suporte.");
     if (typeof ticker !== "string" || !/^[A-Z][A-Z0-9]{1,11}$/.test(ticker)) {
       throw new Error("Informe um código de ativo válido.");
@@ -30,40 +31,76 @@
       throw new Error("A quantidade deve ser um número inteiro positivo.");
     }
     const precoCentavos = centavos(preco, "O preço");
-    const taxaCentavos = centavos(taxas, "A taxa");
+    const taxaCentavos = centavos(taxas ?? 0, "A taxa");
     if (precoCentavos <= 0 || taxaCentavos < 0) throw new Error("Preço ou taxa inválidos.");
     const bruto = quantidade * precoCentavos;
     if (!Number.isSafeInteger(bruto + taxaCentavos)) throw new Error("Valor excede a precisão suportada.");
-    return { data, tipo, ticker, quantidade, bruto, taxaCentavos };
+    return { data, tipo, ticker, quantidade, bruto, taxaCentavos, custoIncompleto: taxas === null };
   }
 
   function calcular(operacoes, cotacoes, { permitirSemCotacao = false } = {}) {
     const saldos = new Map();
     // O sort estável conserva a ordem informada para operações do mesmo dia.
     const historico = operacoes.map(validar).sort((a, b) => a.data.localeCompare(b.data));
-    for (const { tipo, ticker, quantidade, bruto, taxaCentavos } of historico) {
-      const saldo = saldos.get(ticker) || { quantidade: 0, custo: 0, fluxo: 0 };
-      if (tipo === "compra") {
-        saldo.quantidade += quantidade;
-        saldo.custo += bruto + taxaCentavos;
-        saldo.fluxo -= bruto + taxaCentavos;
+    const novoSaldo = () => ({ quantidade: 0, custo: 0, fluxo: 0, custoIncompleto: false });
+    const ajustarQtd = q => Math.round(q * 100000000) / 100000000;
+    for (const op of historico) {
+      const { tipo, ticker, quantidade, bruto, taxaCentavos } = op;
+      const saldo = saldos.get(ticker) || novoSaldo();
+      if (!/^[A-Z][A-Z0-9]{1,11}$/.test(ticker)) throw new Error("Ativo inválido.");
+      if (op.evento) {
+        if (tipo === "troca_codigo") {
+          if (!/^[A-Z][A-Z0-9]{1,11}$/.test(op.destino) || op.destino === ticker || quantidade <= 0 || saldo.quantidade !== quantidade) throw new Error("Troca de código não confere.");
+          const destino = saldos.get(op.destino) || novoSaldo();
+          destino.quantidade = ajustarQtd(destino.quantidade + quantidade);
+          destino.custo += saldo.custo;
+          destino.fluxo -= saldo.custo;
+          destino.custoIncompleto ||= saldo.custoIncompleto;
+          saldo.fluxo += saldo.custo;
+          saldo.quantidade = saldo.custo = 0;
+          saldos.set(op.destino, destino);
+        } else if (tipo === "grupamento") {
+          if (saldo.quantidade !== op.quantidadeAnterior || !Number.isFinite(op.quantidadePosterior) || op.quantidadePosterior <= 0) throw new Error("Grupamento não confere.");
+          saldo.quantidade = op.quantidadePosterior;
+        } else if (tipo === "bonificacao") {
+          if (!Number.isFinite(quantidade) || quantidade <= 0) throw new Error("Bonificação inválida.");
+          const custo = centavos(op.custoFiscal ?? 0, "O custo da bonificação");
+          if (custo < 0) throw new Error("Custo inválido.");
+          saldo.quantidade = ajustarQtd(saldo.quantidade + quantidade);
+          saldo.custo += custo;
+          saldo.fluxo -= custo;
+          saldo.custoIncompleto ||= op.custoFiscal == null;
+        } else if (tipo === "fracao") {
+          if (!Number.isFinite(quantidade) || quantidade <= 0 || quantidade > saldo.quantidade) throw new Error("Fração inválida.");
+          const custoBaixado = saldo.custo * (quantidade / saldo.quantidade);
+          saldo.quantidade = ajustarQtd(saldo.quantidade - quantidade);
+          saldo.custo -= custoBaixado;
+          saldo.fluxo += custoBaixado;
+        } else throw new Error("Evento sem suporte.");
       } else {
-        if (quantidade > saldo.quantidade) throw new Error("Saldo insuficiente para a venda de " + ticker + ".");
-        const restante = saldo.quantidade - quantidade;
-        // Conservar frações de centavo evita alterar o preço médio a cada venda parcial.
-        saldo.custo = saldo.custo * (restante / saldo.quantidade);
-        saldo.quantidade = restante;
-        saldo.fluxo += bruto - taxaCentavos;
+        saldo.custoIncompleto ||= op.custoIncompleto;
+        if (tipo === "compra") {
+          saldo.quantidade = ajustarQtd(saldo.quantidade + quantidade);
+          saldo.custo += bruto + taxaCentavos;
+          saldo.fluxo -= bruto + taxaCentavos;
+        } else {
+          if (quantidade > saldo.quantidade) throw new Error("Saldo insuficiente para a venda de " + ticker + ".");
+          const restante = ajustarQtd(saldo.quantidade - quantidade);
+          saldo.custo = saldo.custo * (restante / saldo.quantidade);
+          saldo.quantidade = restante;
+          saldo.fluxo += bruto - taxaCentavos;
+        }
       }
-      if (!Number.isSafeInteger(saldo.quantidade) || !Number.isSafeInteger(saldo.fluxo) ||
-          saldo.custo > Number.MAX_SAFE_INTEGER) throw new Error("Saldo excede a precisão suportada.");
+      if (!Number.isFinite(saldo.quantidade) || !Number.isFinite(saldo.fluxo) ||
+          Math.abs(saldo.fluxo) > Number.MAX_SAFE_INTEGER || saldo.custo > Number.MAX_SAFE_INTEGER)
+        throw new Error("Saldo excede a precisão suportada.");
       saldos.set(ticker, saldo);
     }
 
     const posicoes = [];
     const totais = { custo: 0, valor: 0, realizado: 0, naoRealizado: 0 };
     let incompleto = false;
-    for (const [ticker, { quantidade, custo, fluxo }] of saldos) {
+    for (const [ticker, { quantidade, custo, fluxo, custoIncompleto }] of saldos) {
       let valor = 0;
       if (quantidade > 0) {
         const cotacao = Object.hasOwn(cotacoes || {}, ticker) ? cotacoes[ticker] : null;
@@ -72,7 +109,7 @@
           incompleto = true;
         } else {
           if (!(cotacao > 0)) throw new Error("Falta uma cotação positiva para " + ticker + ".");
-          valor = quantidade * centavos(cotacao, "A cotação");
+          valor = Math.round(quantidade * centavos(cotacao, "A cotação"));
           if (!Number.isSafeInteger(valor)) throw new Error("Valor da posição excede a precisão suportada.");
         }
       }
@@ -80,7 +117,7 @@
       const naoRealizado = valor === null ? null : valor - custo;
       posicoes.push({ ticker, quantidade, precoMedio: quantidade ? custo / quantidade / 100 : 0,
         custo: reais(custo), valor: valor === null ? null : reais(valor), realizado: reais(realizado),
-        naoRealizado: naoRealizado === null ? null : reais(naoRealizado) });
+        naoRealizado: naoRealizado === null ? null : reais(naoRealizado), ...(custoIncompleto ? { custoIncompleto } : {}) });
       totais.custo += custo;
       totais.valor += valor;
       totais.realizado += realizado;

@@ -34,6 +34,9 @@
   const { serie, grafico } = LicinGrafico;
   const { calcular } = LicinCarteira;
   const carteiraAtual = () => calcular(dados.acoes, cotacoes, { permitirSemCotacao: true });
+  const eventosAcoes = new Set(['troca_codigo','grupamento','fracao','bonificacao']);
+  const temCustosPendentes = () => dados.acoes.some(op => op.taxas === null || op.classe === 'evento_acao');
+  const fracionario = new Intl.NumberFormat('pt-BR', {maximumFractionDigits: 8});
 
   const avisos = LicinAvisos.montar({
     agenda: $('agenda'),
@@ -45,10 +48,8 @@
       tickerValido.test(op.ticker) && diaValido.test(op.dataCom) && diaValido.test(op.pagamento) &&
       /^[0-9a-f-]{36}$/.test(op.id) && ['Dividendo', 'JCP'].includes(op.tipo)),
     quantidadeNaData(ticker, data) {
-      return dados.acoes.reduce((saldo, op) => {
-        if (op.ticker !== ticker || op.data > data) return saldo;
-        return saldo + (op.tipo === 'compra' ? op.quantidade : -op.quantidade);
-      }, 0);
+      const historico = dados.acoes.filter(op => op.data <= data);
+      return calcular(historico, {}, { permitirSemCotacao: true }).posicoes.find(p => p.ticker === ticker)?.quantidade ?? 0;
     },
   });
 
@@ -137,6 +138,10 @@
   }
 
   function mostrarFiscal() {
+    if (temCustosPendentes()) {
+      $('fiscal-acoes').textContent = 'Estimativa fiscal indisponível: o histórico importado contém eventos ou custos ainda não conferidos.';
+      return;
+    }
     LicinFiscalAcoes.mostrar($('fiscal-acoes'), { operacoes: dados.acoes, hoje, conectado: nuvem.conectado });
   }
 
@@ -204,10 +209,33 @@
     $('pat-ativos').textContent = patrimonio == null ? 'Aguardando cotações para apurar o total.' :
       `${posicoes.length} ${posicoes.length === 1 ? 'ação' : 'ações diferentes'} · ${cdbs.length} ${cdbs.length === 1 ? 'aplicação' : 'aplicações'}`;
     $('res-custo').textContent = valor(custoTotal);
+    $('aviso-custos-b3').hidden = !temCustosPendentes();
     preencherResultado('res-aberto', carteira.naoRealizado == null ? null : carteira.naoRealizado + rendimentoCdb);
     preencherResultado('res-vendas', carteira.realizado);
     LicinTaca.render($('taca-marca'), patrimonio ?? 0);
     return custoTotal;
+  }
+
+  const colunasPosicoes = LicinPosicoes.colunas;
+  let colunasVisiveis = LicinPosicoes.colunasVisiveis();
+  $('cabecalho-posicoes').innerHTML = colunasPosicoes.map(([id, rotulo]) =>
+    `<th scope="col" data-coluna="${id}">${rotulo}</th>`).join('');
+  $('colunas-posicoes').insertAdjacentHTML('beforeend', colunasPosicoes.filter(([id]) => id !== 'ativo')
+    .map(([id, rotulo]) => `<label><input type="checkbox" value="${id}" checked> ${rotulo}</label>`).join(''));
+  $('colunas-posicoes').addEventListener('change', () => {
+    colunasVisiveis = LicinPosicoes.colunasVisiveis([...$('colunas-posicoes').querySelectorAll(':checked')].map(el => el.value));
+    aplicarColunas();
+  });
+  function aplicarColunas() {
+    $('tabela-posicoes').querySelectorAll('[data-coluna]').forEach(celula => {
+      celula.hidden = !colunasVisiveis.includes(celula.dataset.coluna);
+    });
+    const vazia = $('posicoes').querySelector('[data-posicoes-vazias]');
+    if (vazia) vazia.colSpan = colunasVisiveis.length;
+  }
+  function textoVariacao(cotacao, quantidade) {
+    const dia = LicinPosicoes.variacaoDia(cotacao, quantidade);
+    return dia ? `${moedaSinal.format(dia.valor)} · ${percentual.format(dia.porcentagem)}` : '—';
   }
 
   function atualizarValoresDeMercado() {
@@ -228,6 +256,7 @@
         celula.append(hora);
       }
       linha.querySelector('[data-valor-posicao]').textContent = valor(p.valor);
+      linha.querySelector('[data-coluna=dia]').textContent = textoVariacao(cotacao, p.quantidade);
       const resultado = linha.querySelector('[data-resultado-posicao]');
       resultado.className = classeSinal(p.naoRealizado);
       resultado.textContent = valor(p.naoRealizado, moedaSinal);
@@ -247,19 +276,20 @@
     apresentarAlocacao(posicoes, cdbs, mostrarValores(carteira, posicoes, cdbs));
 
     const abertas = posicoes.map(p => `<tr data-ticker-posicao="${escapeHTML(p.ticker)}">
-      <td><strong>${escapeHTML(p.ticker)}</strong></td>
-      <td>${inteiro.format(p.quantidade)}</td>
-      <td>${valor(p.precoMedio)}</td><td data-preco-posicao>${valor(cotacoes[p.ticker])}${detalhesCotacoes[p.ticker] ? `<small>${momentoCotacao.format(new Date(detalhesCotacoes[p.ticker].data))}</small>` : ''}</td>
-      <td data-valor-posicao>${valor(p.valor)}</td>
-      <td data-resultado-posicao class="${classeSinal(p.naoRealizado)}">${valor(p.naoRealizado, moedaSinal)}${p.naoRealizado != null && p.custo > 0 ? ` <small>${percentual.format(p.naoRealizado / p.custo)}</small>` : ''}</td>
-      <td class="${classeSinal(p.realizado)}">${valor(p.realizado, moedaSinal)}</td>
+      <td data-coluna="ativo"><strong>${escapeHTML(p.ticker)}</strong></td>
+      <td data-coluna="quantidade">${inteiro.format(p.quantidade)}</td>
+      <td data-coluna="medio">${valor(p.precoMedio)}</td><td data-coluna="cotacao" data-preco-posicao>${valor(cotacoes[p.ticker])}${detalhesCotacoes[p.ticker] ? `<small>${momentoCotacao.format(new Date(detalhesCotacoes[p.ticker].data))}</small>` : ''}</td>
+      <td data-coluna="saldo" data-valor-posicao>${valor(p.valor)}</td><td data-coluna="dia">${textoVariacao(detalhesCotacoes[p.ticker], p.quantidade)}</td>
+      <td data-coluna="aberto" data-resultado-posicao class="${classeSinal(p.naoRealizado)}">${valor(p.naoRealizado, moedaSinal)}${p.naoRealizado != null && p.custo > 0 ? ` <small>${percentual.format(p.naoRealizado / p.custo)}</small>` : ''}</td>
+      <td data-coluna="realizado" class="${classeSinal(p.realizado)}">${valor(p.realizado, moedaSinal)}</td>
     </tr>`);
     const encerradas = carteira.posicoes.filter(p => p.quantidade === 0).map(p => `<tr>
-      <td><strong>${escapeHTML(p.ticker)}</strong><small>Posição encerrada</small></td>
-      <td>0</td><td>—</td><td>—</td><td>—</td><td>—</td>
-      <td class="${classeSinal(p.realizado)}">${valor(p.realizado, moedaSinal)}</td>
+      <td data-coluna="ativo"><strong>${escapeHTML(p.ticker)}</strong><small>Posição encerrada</small></td>
+      <td data-coluna="quantidade">0</td>${['medio', 'cotacao', 'saldo', 'dia', 'aberto'].map(id => `<td data-coluna="${id}">—</td>`).join('')}
+      <td data-coluna="realizado" class="${classeSinal(p.realizado)}">${valor(p.realizado, moedaSinal)}</td>
     </tr>`);
-    $('posicoes').innerHTML = abertas.concat(encerradas).join('') || '<tr><td colspan="7">Nenhuma ação registrada.</td></tr>';
+    $('posicoes').innerHTML = abertas.concat(encerradas).join('') || '<tr><td data-posicoes-vazias colspan="8">Nenhuma ação registrada.</td></tr>';
+    aplicarColunas();
     $('renda-fixa').innerHTML = cdbs.map(({ operacao, calculo }) => `<tr>
       <td><strong>CDB</strong><small>${escapeHTML(operacao.emissor)}</small></td>
       <td>${dataBR(operacao.vencimento)}</td><td>${valor(calculo.principal)}</td>
@@ -268,7 +298,12 @@
     </tr>`).join('') || '<tr><td colspan="7">Nenhuma aplicação registrada.</td></tr>';
 
     const historico = [
-      ...dados.acoes.map(op => ({ ...op, nome: op.ticker, preco: valor(op.preco), tipo: op.tipo === 'compra' ? 'Compra' : 'Venda' })),
+      ...dados.acoes.map(op => {
+        if (op.classe !== 'evento_acao') return { ...op, nome: op.ticker, preco: valor(op.preco), tipo: op.tipo === 'compra' ? 'Compra' : 'Venda' };
+        const rotulos = { troca_codigo: 'Troca de código', grupamento: 'Grupamento', fracao: 'Baixa de fração', bonificacao: 'Bonificação' };
+        return { ...op, nome: op.tipo === 'troca_codigo' ? op.ticker + ' → ' + op.destino : op.ticker,
+          tipo: rotulos[op.tipo] ?? 'Evento', quantidade: op.quantidadePosterior ?? op.quantidade, preco: '—' };
+      }),
       ...dados.rendaFixa.map(op => ({ data: op.data, nome: 'CDB · ' + op.emissor, tipo: 'Aplicação', preco: valor(op.principal) })),
       ...dados.proventos.filter(op => diaValido.test(op.dataCom) && ['Dividendo', 'JCP'].includes(op.tipo))
         .map(op => ({ data: op.dataCom, nome: op.ticker, tipo: 'Aviso · ' + op.tipo, preco: valor(op.valorPorAcao, moedaUnitario) })),
@@ -276,10 +311,10 @@
     $('historico').innerHTML = historico.map(op => `<tr>
       <td><time datetime="${escapeHTML(op.data)}">${escapeHTML(dataBR(op.data))}</time></td>
       <td><strong>${escapeHTML(op.nome)}</strong></td><td>${escapeHTML(op.tipo)}</td>
-      <td>${op.quantidade ? inteiro.format(op.quantidade) : '—'}</td><td>${op.preco}</td><td>${valor(op.taxas)}</td>
+      <td>${op.quantidade ? fracionario.format(op.quantidade) : '—'}</td><td>${op.preco}</td><td>${op.taxas === null ? 'Não informada' : valor(op.taxas)}</td>
       <td>${op.classe === 'acao' && op.id ? '<button type="button" class="btn" data-editar="' + escapeHTML(op.id) + '" aria-label="Editar ' + escapeHTML(op.tipo) + ' de ' + escapeHTML(op.ticker) + '">Editar</button>' : '—'}</td>
     </tr>`).join('') || '<tr><td colspan="7">Nenhum lançamento registrado.</td></tr>';
-    LicinFluxoMensal.mostrar($('fluxo-mensal'), dados.acoes, hoje);
+    LicinFluxoMensal.mostrar($('fluxo-mensal'), dados.acoes.filter(op => !eventosAcoes.has(op.tipo)), hoje);
   }
 
   const moedaUnitario = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 8 });
@@ -480,6 +515,7 @@
     edicao = original;
     formulario.reset();
     campos.classe.disabled = Boolean(edicao);
+    campos.taxas.required = edicao?.taxas !== null;
     $('titulo-operacao').textContent = edicao ? 'Editar lançamento' : 'Novo lançamento';
     registrar.textContent = edicao ? 'Salvar edição' : 'Registrar';
     const dataOperacao = diaLocal.format(new Date());
@@ -522,7 +558,7 @@
     }
     const acao = {
       classe, ticker: String(dadosForm.get('ticker')).toUpperCase(), tipo: dadosForm.get('tipo'), data: dadosForm.get('data'),
-      quantidade: Number(dadosForm.get('quantidade')), preco: Number(dadosForm.get('preco')), taxas: Number(dadosForm.get('taxas')),
+      quantidade: Number(dadosForm.get('quantidade')), preco: Number(dadosForm.get('preco')), taxas: edicao?.taxas === null && dadosForm.get('taxas') === '' ? null : Number(dadosForm.get('taxas')),
     };
     const historico = edicao ? dados.acoes.map(op => op.id === edicao.id ? acao : op) : [...dados.acoes, acao];
     calcular(historico, {}, { permitirSemCotacao: true });

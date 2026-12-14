@@ -157,6 +157,11 @@ main { max-width: 1520px; margin: 0 auto; padding: 31px clamp(18px, 3.4vw, 54px)
 .alocacao-legenda i { width: 8px; height: 8px; border-radius: 50%; }
 .rodape { margin: 24px 0 0; color: var(--muted); font-size: .78rem; }
 .tabela-area { overflow-x: auto; }
+.editor-colunas { margin-bottom: 12px; padding: 12px 16px; }
+.editor-colunas summary { cursor: pointer; font-weight: 600; }
+.editor-colunas .form-grade { grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); }
+.editor-colunas .form-grade label { display: flex; align-items: center; gap: 8px; }
+.editor-colunas .form-grade input[type="checkbox"] { width: 1rem; height: 1rem; accent-color: var(--wine); flex: none; }
 table { width: 100%; border-collapse: collapse; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: .87rem; }
 th, td { text-align: right; border-bottom: 1px solid var(--line); padding: 15px 13px; }
 th { font-weight: 500; color: var(--muted); }

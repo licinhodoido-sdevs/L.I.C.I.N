@@ -1,4 +1,4 @@
-# Licin 0.0.8
+# Licin 0.0.9
 
 O Licin acompanha ações da B3 e aplicações em CDB. A carteira começa vazia.
 
@@ -12,6 +12,12 @@ O Licin acompanha ações da B3 e aplicações em CDB. A carteira começa vazia.
 Abra **Conta** e entre com o e-mail e a senha do usuário do app. A sessão é renovada enquanto a aba estiver aberta e sobrevive à recarga. Os dados da carteira são gravados somente no Supabase. Com o app em primeiro plano e conectado, o dólar, Bitcoin e as cotações disponíveis da carteira são consultados a cada minuto. Em **Meus ativos**, o horário da consulta aparece ao lado dos horários informados pela fonte. Se a conexão cair, a última leitura continua em memória até fechar ou recarregar o app.
 
 Em **Balanceamento**, ajuste as metas de ações, renda fixa, BTC e caixa tático para somarem 100%. Informe os valores atuais de BTC e caixa em reais. O ajuste em **Meus ativos** usa o patrimônio considerado pelo painel e mostra o valor que falta ou excede a meta de cada classe.
+
+## Carga histórica revisada
+
+Compras e vendas históricas podem ser registradas com taxas não informadas. A troca de código, a bonificação, o grupamento e a baixa de fração são eventos separados, não compras fictícias. A estimativa fiscal fica indisponível com custos não conferidos ou eventos societários. A carga é única e não conecta corretoras. Não grave arquivos de carteira no Git.
+
+Para uma instalação existente, aplique `supabase/importacao-b3.sql` após carteira e edição. Reaplique `supabase/cotacoes.sql` antes de publicar a função `licin-sync-cotacoes` revista, que passa a ler o fechamento anterior.
 
 ## Instalação no celular
 
