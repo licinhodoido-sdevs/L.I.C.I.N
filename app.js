@@ -110,6 +110,8 @@
     seletor: $('analise-ticker'), saida: $('analise-empresa'), hoje,
     abrirConta: () => $('conta-dialog').showModal(),
   });
+  LicinRecuperar.montar();
+
   const balanceamento = LicinBalanceamento.montar({
     form: $('form-balanceamento'), feedback: $('status-balanceamento'),
     paineis: [
@@ -235,7 +237,8 @@
   }
   function textoVariacao(cotacao, quantidade) {
     const dia = LicinPosicoes.variacaoDia(cotacao, quantidade);
-    return dia ? `${moedaSinal.format(dia.valor)} · ${percentual.format(dia.porcentagem)}` : '—';
+    if (dia) return `${moedaSinal.format(dia.valor)} · ${percentual.format(dia.porcentagem)}`;
+    return Number.isFinite(cotacao?.variacaoPercentual) ? percentual.format(cotacao.variacaoPercentual / 100) : '—';
   }
 
   function atualizarValoresDeMercado() {
@@ -250,10 +253,11 @@
       const cotacao = detalhesCotacoes[p.ticker];
       const celula = linha.querySelector('[data-preco-posicao]');
       celula.textContent = valor(cotacoes[p.ticker]);
-      if (cotacao) {
-        const hora = document.createElement('small');
-        hora.textContent = momentoCotacao.format(new Date(cotacao.data));
-        celula.append(hora);
+      celula.title = cotacao?.data ? 'Cotação da fonte: ' + momentoCotacao.format(new Date(cotacao.data)) : '';
+      if (cotacao?.modalidade === 'fechamento') {
+        const fonte = document.createElement('small');
+        fonte.textContent = 'Fechamento';
+        celula.append(fonte);
       }
       linha.querySelector('[data-valor-posicao]').textContent = valor(p.valor);
       linha.querySelector('[data-coluna=dia]').textContent = textoVariacao(cotacao, p.quantidade);
@@ -278,17 +282,12 @@
     const abertas = posicoes.map(p => `<tr data-ticker-posicao="${escapeHTML(p.ticker)}">
       <td data-coluna="ativo"><strong>${escapeHTML(p.ticker)}</strong></td>
       <td data-coluna="quantidade">${inteiro.format(p.quantidade)}</td>
-      <td data-coluna="medio">${valor(p.precoMedio)}</td><td data-coluna="cotacao" data-preco-posicao>${valor(cotacoes[p.ticker])}${detalhesCotacoes[p.ticker] ? `<small>${momentoCotacao.format(new Date(detalhesCotacoes[p.ticker].data))}</small>` : ''}</td>
+      <td data-coluna="medio">${valor(p.precoMedio)}</td><td data-coluna="cotacao" data-preco-posicao>${valor(cotacoes[p.ticker])}${detalhesCotacoes[p.ticker]?.modalidade === 'fechamento' ? '<small>Fechamento</small>' : ''}</td>
       <td data-coluna="saldo" data-valor-posicao>${valor(p.valor)}</td><td data-coluna="dia">${textoVariacao(detalhesCotacoes[p.ticker], p.quantidade)}</td>
       <td data-coluna="aberto" data-resultado-posicao class="${classeSinal(p.naoRealizado)}">${valor(p.naoRealizado, moedaSinal)}${p.naoRealizado != null && p.custo > 0 ? ` <small>${percentual.format(p.naoRealizado / p.custo)}</small>` : ''}</td>
       <td data-coluna="realizado" class="${classeSinal(p.realizado)}">${valor(p.realizado, moedaSinal)}</td>
     </tr>`);
-    const encerradas = carteira.posicoes.filter(p => p.quantidade === 0).map(p => `<tr>
-      <td data-coluna="ativo"><strong>${escapeHTML(p.ticker)}</strong><small>Posição encerrada</small></td>
-      <td data-coluna="quantidade">0</td>${['medio', 'cotacao', 'saldo', 'dia', 'aberto'].map(id => `<td data-coluna="${id}">—</td>`).join('')}
-      <td data-coluna="realizado" class="${classeSinal(p.realizado)}">${valor(p.realizado, moedaSinal)}</td>
-    </tr>`);
-    $('posicoes').innerHTML = abertas.concat(encerradas).join('') || '<tr><td data-posicoes-vazias colspan="8">Nenhuma ação registrada.</td></tr>';
+    $('posicoes').innerHTML = abertas.join('') || '<tr><td data-posicoes-vazias colspan="8">Nenhuma posição em aberto.</td></tr>';
     aplicarColunas();
     $('renda-fixa').innerHTML = cdbs.map(({ operacao, calculo }) => `<tr>
       <td><strong>CDB</strong><small>${escapeHTML(operacao.emissor)}</small></td>
@@ -368,7 +367,7 @@
     detalhesCotacoes = Object.fromEntries(ativos.flatMap(ticker => {
       const anterior = detalhesCotacoes[ticker];
       const novo = precos?.[ticker];
-      if (novo && (!anterior || Date.parse(novo.data) >= Date.parse(anterior.data))) atualizadas.add(ticker);
+      if (novo && (!anterior?.data || (novo.data && Date.parse(novo.data) >= Date.parse(anterior.data)))) atualizadas.add(ticker);
       const item = atualizadas.has(ticker) ? novo : anterior;
       return item ? [[ticker, item]] : [];
     }));

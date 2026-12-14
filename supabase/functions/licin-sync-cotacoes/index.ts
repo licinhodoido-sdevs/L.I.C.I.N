@@ -6,7 +6,7 @@ const cors = {
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-type Cotacao = { preco: number; data: string; fonte: "brapi"; fechamentoAnterior?: number };
+type Cotacao = { preco: number; data: string | null; fonte: "brapi"; fechamentoAnterior?: number; modalidade?: "fechamento"; variacaoPercentual?: number };
 type LinhaCache = { ticker: string; preco: number; data_mercado: string; fechamento_anterior?: number | null };
 
 function responder(corpo: object, status = 200) {
@@ -35,6 +35,35 @@ async function buscar(ticker: string, token?: string): Promise<LinhaCache | null
   } catch {
     return null;
   }
+}
+
+type PaginaFechamentos = { stocks?: { stock?: string; close?: number; change?: number }[]; hasNextPage?: boolean };
+const cacheLista = new Map<number, { vence: number; dados: PaginaFechamentos }>();
+async function fechamentos(tickers: string[]): Promise<Record<string, Cotacao>> {
+  const faltam = new Set(tickers);
+  const saida: Record<string, Cotacao> = {};
+  for (let pagina = 1; pagina <= 2 && faltam.size; pagina++) {
+    let dados = cacheLista.get(pagina);
+    try {
+      if (!dados || dados.vence <= Date.now()) {
+        const r = await fetch("https://brapi.dev/api/quote/list?type=stock&limit=500&page=" + pagina,
+          { redirect: "error", signal: AbortSignal.timeout(4500) });
+        if (!r.ok) break;
+        const payload: PaginaFechamentos = await r.json();
+        if (!Array.isArray(payload.stocks)) break;
+        dados = { vence: Date.now() + 50_000, dados: payload };
+        cacheLista.set(pagina, dados);
+      }
+    } catch { break; }
+    for (const a of dados.dados.stocks ?? []) {
+      if (!a?.stock || !faltam.has(a.stock) || typeof a.close !== "number" || !(a.close > 0) || !Number.isFinite(a.close)) continue;
+      saida[a.stock] = { preco: a.close, data: null, fonte: "brapi", modalidade: "fechamento",
+        ...(typeof a.change === "number" && Number.isFinite(a.change) ? { variacaoPercentual: a.change } : {}) };
+      faltam.delete(a.stock);
+    }
+    if (!dados.dados.hasNextPage) break;
+  }
+  return saida;
 }
 
 Deno.serve(async requisicao => {
@@ -96,6 +125,8 @@ Deno.serve(async requisicao => {
         });
       } catch { /* A cotação da fonte segue válida quando o cache falha. */ }
     }
+    const faltamAposDetalhada = lista.filter(ticker => !Object.hasOwn(cotacoes, ticker));
+    if (faltamAposDetalhada.length) Object.assign(cotacoes, await fechamentos(faltamAposDetalhada));
     return responder({ cotacoes });
   } catch {
     return responder({ erro: "Serviço de cotações indisponível." }, 503);

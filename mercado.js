@@ -59,6 +59,9 @@
           if (q?.fonte === "brapi" && valido(q.preco, q.data)) {
             saida[ticker] = { preco: q.preco, data: q.data, fonte: q.fonte };
             if (Number.isFinite(q.fechamentoAnterior) && q.fechamentoAnterior > 0) saida[ticker].fechamentoAnterior = q.fechamentoAnterior;
+          } else if (q?.fonte === "brapi" && q.modalidade === "fechamento" && q.data === null && Number.isFinite(q.preco) && q.preco > 0) {
+            saida[ticker] = { preco:q.preco, data:null, fonte:q.fonte, modalidade:q.modalidade };
+            if (Number.isFinite(q.variacaoPercentual)) saida[ticker].variacaoPercentual = q.variacaoPercentual;
           }
         }
       }));

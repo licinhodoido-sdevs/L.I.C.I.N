@@ -147,7 +147,7 @@
     raiz.classList.add('lg-faixa');
     raiz.setAttribute('role', 'status');
     raiz.replaceChildren(titulo, preco, status);
-    return (dado, estado) => {
+    return (dado, estado, consultaEm) => {
       preco.textContent = dado ? real.format(dado.preco) : '—';
       if (!dado) {
         status.textContent = estado === 'offline' ? 'Sem conexão' :
@@ -156,14 +156,14 @@
         return;
       }
       const antiga = Date.now() - dado.data.getTime() > (dado.diaria ? 4 * 86400000 : 15 * 60000);
-      const detalhe = estado !== 'normal' || antiga || dado.diaria ? dia.format(dado.data) : hora.format(dado.data);
+      const detalhe = consultaEm ? 'Consultado ' + hora.format(new Date(consultaEm)) : 'Aguardando consulta';
       const aviso = estado === 'offline' ? ' · sem conexão' : estado === 'erro' || antiga ? ' · última' : '';
       status.textContent = `${dado.diaria ? 'PTAX · ' : ''}${detalhe}${aviso}`;
       raiz.title = `${dado.referencia} · ${dado.diaria ? dia.format(dado.data) : diaHora.format(dado.data)}`;
     };
   }
 
-  function montarCartao(raiz, { titulo, par, formato }) {
+  function montarCartao(raiz, { titulo, par, formato, relogioConsulta }) {
     const card = elemento('article', 'cartao lg-cartao');
     const topo = elemento('div', 'lg-topo');
     topo.append(elemento('h3', '', titulo), elemento('span', 'lg-par', par));
@@ -183,7 +183,7 @@
     data.hidden = true;
     card.append(topo, linha, referencia, data, detalhes, rodape);
     raiz.append(card);
-    function mostrar(dado, estado) {
+    function mostrar(dado, estado, consultaEm) {
       if (!dado) {
         referencia.textContent = estado === 'offline' ? 'Sem conexão.' :
           estado === 'erro' ? 'Cotação indisponível agora.' : 'Buscando cotação…';
@@ -207,8 +207,15 @@
       detalhes.replaceChildren(...medidas);
       fonte.textContent = dado.fonte.nome;
       fonte.href = dado.fonte.url;
-      data.dateTime = dado.diaria ? dado.data.toISOString().slice(0, 10) : dado.data.toISOString();
-      data.textContent = dado.diaria ? dia.format(dado.data) : `${diaHora.format(dado.data)} BRT`;
+      if (relogioConsulta && consultaEm) {
+        const consultado = new Date(consultaEm);
+        data.dateTime = consultado.toISOString();
+        data.textContent = 'Consultado às ' + hora.format(consultado) + ' (Brasília)';
+        data.title = 'Cotação da fonte: ' + (dado.diaria ? dia.format(dado.data) : diaHora.format(dado.data));
+      } else {
+        data.dateTime = dado.diaria ? dado.data.toISOString().slice(0, 10) : dado.data.toISOString();
+        data.textContent = dado.diaria ? dia.format(dado.data) : `${diaHora.format(dado.data)} BRT`;
+      }
       data.hidden = false;
       rodape.hidden = false;
     }
@@ -319,7 +326,7 @@
     if (painel) {
       painel.classList.add('lg-painel');
       painel.replaceChildren();
-      series[0].mostrar.push(comGrafico({ titulo: 'Dólar', par: 'USD/BRL', formato: real },
+      series[0].mostrar.push(comGrafico({ titulo: 'Dólar', par: 'USD/BRL', formato: real, relogioConsulta: true },
         { consultar: LicinHistoricoMercado.consultarDolar }).mostrar);
       const btc = comGrafico({ titulo: 'Bitcoin', par: 'BTC/BRL', formato: real }, { consultar: LicinHistoricoMercado.consultarBitcoin });
       const ibov = comGrafico({ titulo: 'Ibovespa', par: 'IBOV', formato: pontosFormato }, {
@@ -373,7 +380,7 @@
 
     function exibir(serie) {
       const estado = navigator.onLine === false ? 'offline' : serie.erro ? 'erro' : 'normal';
-      serie.mostrar.forEach(mostrar => mostrar(serie.dado, estado));
+      serie.mostrar.forEach(mostrar => mostrar(serie.dado, estado, serie.consultaEm));
     }
     async function atualizarSerie(serie, reconectou) {
       if (serie.somenteVisivel && painel.closest('[data-pagina]')?.hidden) return;
