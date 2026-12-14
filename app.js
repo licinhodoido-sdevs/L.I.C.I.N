@@ -50,6 +50,7 @@
     resumo: $('proximos'),
     dataReferencia: hoje,
     obterRecebidos: () => dados.proventos,
+    obterOperacoes: () => dados.acoes,
     obterAnuncios: () => dados.proventos.filter(op =>
       tickerValido.test(op.ticker) && diaValido.test(op.dataCom) && diaValido.test(op.pagamento) &&
       /^[0-9a-f-]{36}$/.test(op.id) && ['Dividendo', 'JCP'].includes(op.tipo)),
@@ -162,6 +163,7 @@
   function atualizarAnalise(posicoes) {
     const ativos = posicoes.filter(p => p.quantidade > 0).map(p => p.ticker).sort();
     analise.atualizar({ estaConectado: nuvem.conectado, ativos, precos: detalhesCotacoes });
+    LicinAlertasMercado.atualizarCarteira(nuvem.conectado ? ativos : []);
     if (nuvem.conectado) atualizarNovidades(ativos);
   }
 
@@ -186,6 +188,8 @@
   }
 
   function mostrarNovidades() {
+    const ativos = nuvem.conectado ? carteiraAtual().posicoes.filter(p => p.quantidade > 0).map(p => p.ticker) : [];
+    LicinAlertasMercado.atualizarCarteira(ativos, informesNovidades);
     const itens = [...informesNovidades, ...proventosNovidades].sort((a,b)=>b.data.localeCompare(a.data));
     const n = itens.filter(i=>!novidadesLidas.has(i.id)).length;
     $('painel-novidades').hidden = !nuvem.conectado;

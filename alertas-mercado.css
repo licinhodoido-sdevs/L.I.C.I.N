@@ -13,3 +13,6 @@
 .am-mais { border-top: 1px solid var(--line); padding-top: 8px; }
 .am-atalho { color: var(--destaque-vinho); font-weight: 650; font-size: .81rem; }
 .am-atalho:hover { text-decoration: underline; }
+
+.am-painel h3 { font-size: .95rem; margin: 10px 0 0; }
+.am-mercado { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%,230px),1fr)); gap: 8px 16px; margin-bottom: 5px; }

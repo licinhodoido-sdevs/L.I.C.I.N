@@ -2,6 +2,8 @@
   'use strict';
 
   const recebidos = globalThis.LicinRecebidos ?? (typeof require==='function' ? require('./recebidos.js') : null);
+  const rendimento = globalThis.LicinRendaProventos ?? (typeof require==='function' ? require('./renda-proventos.js') : null);
+  const taxaProventos = new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:2});
   const tiposDisponiveis = ['Dividendo', 'JCP'];
   const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
   const moedaUnitario = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 8 });
@@ -128,14 +130,21 @@
       <td>${formatarCentavos(recebido.JCP)}</td><td><strong>${formatarCentavos(recebido.Dividendo + recebido.JCP)}</strong></td></tr>`;
   }
 
-  function montar({ agenda, painel, contador, resumo, dataReferencia, quantidadeNaData, obterAnuncios, obterRecebidos = () => [] }) {
+  function montar({ agenda, painel, contador, resumo, dataReferencia, quantidadeNaData, obterAnuncios, obterRecebidos = () => [], obterOperacoes = () => [] }) {
     const lidos = new Set();
     let oficiais = null;
+    let baseRendimento, creditosRendimento;
+    const rendimentos = new Map();
     agenda.innerHTML = `<section class="av-agenda av-anual">
       <div class="av-cabecalho-anual"><h2>Proventos por ano</h2>
         <label class="av-filtro">Ano do pagamento <select name="av-ano"></select></label>
       </div>
       <p class="av-contexto">Só entram no total os pagamentos que constam como creditados no extrato.</p>
+      <p data-av-rendimento class="av-rendimento" aria-live="polite"></p>
+      <p class="av-contexto">Percentual = dividendos e JCP creditados ÷ média diária do custo das ações no período. Não inclui valorização e não é uma previsão.</p>
+      <details class="av-detalhes"><summary>Comparar anos</summary>
+        <div class="av-rolagem"><table class="av-mensal"><thead><tr><th>Ano</th><th>Proventos recebidos</th><th>Custo médio</th><th>% sobre o custo</th></tr></thead><tbody data-av-comparacao></tbody></table></div>
+      </details>
       <div class="av-rolagem" tabindex="0" role="region" aria-label="Proventos mensais">
         <table class="av-mensal"><thead><tr><th scope="col">Mês</th><th scope="col">Dividendos recebidos</th>
           <th scope="col">JCP recebido</th><th scope="col">Total recebido</th></tr></thead>
@@ -188,6 +197,25 @@
         seletorAno.dataset.anos = anos.join(',');
       }
       seletorAno.value = selecionado;
+      const anteriores=anos.filter(a=>a<=anoAtual);
+      const operacoes=obterOperacoes();
+      if (operacoes !== baseRendimento || creditos !== creditosRendimento) {
+        rendimentos.clear();
+        baseRendimento=operacoes;
+        creditosRendimento=creditos;
+      }
+      function rendimentoDoAno(ano) {
+        if (!rendimentos.has(ano)) rendimentos.set(ano,rendimento.anual(operacoes,creditos,ano,dataReferencia));
+        return rendimentos.get(ano);
+      }
+      const medida=rendimentoDoAno(selecionado);
+      const textoTaxa=m=>m.taxa==null?'Sem base de custo':taxaProventos.format(m.taxa)+(m.taxaEstimada?' (estimado)':'');
+      const rotulo=medida.acumulado?' · acumulado até '+dataBR(medida.ate):'';
+      agenda.querySelector('[data-av-rendimento]').innerHTML = `<strong>${textoTaxa(medida)}</strong> sobre o custo médio${rotulo}`;
+      agenda.querySelector('[data-av-comparacao]').innerHTML = anteriores.map(a=>{
+        const m=a===selecionado?medida:rendimentoDoAno(a);
+        return `<tr><th scope="row">${a}${m.acumulado?' (até agora)':''}</th><td>${moeda.format(m.creditado)}</td><td>${m.custoMedio>0?moeda.format(m.custoMedio):'—'}</td><td>${textoTaxa(m)}</td></tr>`;
+      }).join('');
       const extratos = resumoCreditos(creditos,selecionado);
       agenda.querySelector('[data-av-meses]').innerHTML = mesesAno.map((m,i) => linhaMensal(m, extratos.meses[i])).join('');
       agenda.querySelector('[data-av-totais]').innerHTML = linhaMensal('Ano', extratos.totais);
