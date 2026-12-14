@@ -81,7 +81,7 @@
 
   async function carregar(comSessao) {
     const dados = { acoes: [], rendaFixa: [], proventos: [] };
-    const classes = { acao: dados.acoes, evento_acao: dados.acoes, renda_fixa: dados.rendaFixa, provento: dados.proventos };
+    const classes = { acao: dados.acoes, evento_acao: dados.acoes, renda_fixa: dados.rendaFixa, provento: dados.proventos, provento_creditado: dados.proventos };
     let cursor = '0';
     let pagina;
     do {

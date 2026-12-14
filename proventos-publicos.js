@@ -79,25 +79,30 @@
     return resposta;
   }
 
+  const fonteCaixa = 'https://www.ri.caixaseguridade.com.br/informacoes-aos-investidores/historico-de-dividendos-2/';
+  const fonteTaesa = 'https://ri.taesa.com.br/wp-content/uploads/2018/11/2026.11.11-Aviso-Acionistas-Pagamento-de-dividendos.pdf';
+  const confirmadosRi = [
+    {ticker:'CXSE3',tipo:'Dividendo',dataCom:'2027-01-04',pagamento:'2027-01-13',valorPorAcao:.36,aprovadoEm:null,fonteRi:fonteCaixa},
+    ...['TAEE3','TAEE4','TAEE11'].map(ticker=>({ticker,tipo:'Dividendo',dataCom:'2026-11-16',pagamento:'2027-01-27',valorPorAcao:ticker==='TAEE11'?1.05610815696:.35203605232,aprovadoEm:'2026-11-11',fonteRi:fonteTaesa})),
+  ].map(e=>Object.freeze({...e,oficial:true,id:'publico:'+chave(e)}));
+
   async function consultar(ativos) {
-    const tickers = new Set(ativos.filter(ticker => Object.hasOwn(isins, ticker)));
-    if (!tickers.size) return { eventos: [], cobertos: [], atualizadoEm: null, desatualizado: false };
-    let desatualizado = false;
-    if (!resposta || Date.now() - Date.parse(resposta.atualizadoEm) >= validade) {
+    const tickers = new Set(ativos);
+    const oficiais = confirmadosRi.filter(e=>tickers.has(e.ticker));
+    const temConsulta = ativos.some(ticker=>Object.hasOwn(isins,ticker));
+    if (!temConsulta) return {eventos:oficiais,cobertos:[],atualizadoEm:null,desatualizado:false};
+    let desatualizado=false;
+    if (!resposta || Date.now()-Date.parse(resposta.atualizadoEm)>=validade) {
       try {
-        pendente ??= baixar().finally(() => { pendente = null; });
+        pendente ??= baixar().finally(()=>{pendente=null;});
         await pendente;
-      } catch (erro) {
-        if (!resposta) throw erro;
-        desatualizado = true;
-      }
+      } catch {desatualizado=true;}
     }
-    return {
-      eventos: resposta.eventos.filter(evento => tickers.has(evento.ticker)),
-      cobertos: resposta.cobertos.filter(ticker => tickers.has(ticker)),
-      atualizadoEm: resposta.atualizadoEm,
-      desatualizado,
-    };
+    const eventos = new Map((resposta?.eventos ?? []).filter(e=>tickers.has(e.ticker))
+      .map(e=>[[e.ticker,e.tipo,e.dataCom,e.pagamento].join('|'),e]));
+    for(const e of oficiais) eventos.set([e.ticker,e.tipo,e.dataCom,e.pagamento].join('|'),e);
+    return {eventos:[...eventos.values()],cobertos:(resposta?.cobertos ?? []).filter(t=>tickers.has(t)),
+      atualizadoEm:resposta?.atualizadoEm ?? null,desatualizado};
   }
 
   function combinar(manuais, oficiais) {

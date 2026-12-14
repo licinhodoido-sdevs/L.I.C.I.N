@@ -82,6 +82,7 @@
     const campos = form.elements;
     const botao = form.querySelector('button[type="submit"]');
     const entradas = form.querySelectorAll('input');
+    const saldosMeta = new Map([...form.querySelectorAll('[data-saldo-meta]')].map(e=>[e.dataset.saldoMeta,e]));
     let mercado = {};
     let config = padrao;
     let conectado = false;
@@ -124,6 +125,10 @@
       } else {
         mensagem = 'Patrimônio considerado: ' + brl(total) + '. Os ajustes usam esse total como referência.';
         if (acoesInformadas) mensagem += ' Ações pelo saldo informado.';
+      }
+      for (const linha of linhas) {
+        const saldo = saldosMeta.get(linha.chave);
+        if (saldo) saldo.textContent = !pronto ? 'Saldo: —' : linha.valor == null ? 'Saldo não informado' : 'Saldo: ' + brl(linha.valor);
       }
       for (const painel of elementos) {
         painel.informe.textContent = mensagem;

@@ -330,7 +330,14 @@
       linha.hidden = !conteudo;
     }
 
-    return { abrir, atualizar, atualizarPrecos };
+    function selecionarTicker(ticker) {
+      if (!conectado || !tickers.includes(ticker)) return false;
+      seletor.value = ticker;
+      abrir();
+      selecionar(ticker);
+      return true;
+    }
+    return { abrir, atualizar, atualizarPrecos, selecionarTicker };
   }
 
   globalThis.LicinAcompanhamento = Object.freeze({ montar });

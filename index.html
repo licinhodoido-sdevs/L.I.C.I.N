@@ -7,42 +7,47 @@
   <meta name="theme-color" content="#180f13">
   <meta name="apple-mobile-web-app-title" content="L.I.C.I.N">
   <title>Licin · Minha carteira</title>
-  <link rel="manifest" href="manifest.webmanifest?v=0.0.13" crossorigin="use-credentials">
+  <link rel="manifest" href="manifest.webmanifest?v=0.0.14" crossorigin="use-credentials">
   <link rel="icon" href="icons/licin-192.png?v=0.1.1" type="image/png">
   <link rel="apple-touch-icon" href="icons/licin-apple-180.png?v=0.1.1" sizes="180x180">
-  <link rel="stylesheet" href="estilos.css?v=0.0.13">
+  <link rel="stylesheet" href="estilos.css?v=0.0.14">
   <link rel="stylesheet" href="avisos.css">
   <link rel="stylesheet" href="taca.css">
-  <link rel="stylesheet" href="mercado-global.css?v=0.0.13">
-  <link rel="stylesheet" href="acompanhamento.css?v=0.0.13">
-  <link rel="stylesheet" href="fluxo-mensal.css?v=0.0.13">
-  <link rel="stylesheet" href="fiscal-acoes.css?v=0.0.13">
-  <link rel="stylesheet" href="alertas-mercado.css?v=0.0.13">
-  <script src="carteira.js?v=0.0.13" defer></script>
-  <script src="proventos-publicos.js?v=0.0.13" defer></script>
-  <script src="avisos.js?v=0.0.13" defer></script>
+  <link rel="stylesheet" href="mercado-global.css?v=0.0.14">
+  <link rel="stylesheet" href="acompanhamento.css?v=0.0.14">
+  <link rel="stylesheet" href="fluxo-mensal.css?v=0.0.14">
+  <link rel="stylesheet" href="fiscal-acoes.css?v=0.0.14">
+  <link rel="stylesheet" href="alertas-mercado.css?v=0.0.14">
+  <script src="carteira.js?v=0.0.14" defer></script>
+  <script src="proventos-publicos.js?v=0.0.14" defer></script>
+  <script src="recebidos.js" defer></script>
+  <script src="avisos.js?v=0.0.14" defer></script>
   <script src="taca.js" defer></script>
-  <script src="projeto.js?v=0.0.13" defer></script>
+  <script src="projeto.js?v=0.0.14" defer></script>
   <script src="renda-fixa.js" defer></script>
-  <script src="mercado.js?v=0.0.13" defer></script>
-  <script src="historico-mercado.js?v=0.0.13" defer></script>
-  <script src="historico-ibov.js?v=0.0.13" defer></script>
-  <script src="selic-copom.js?v=0.0.13" defer></script>
-  <script src="graficos-mercado.js?v=0.0.13" defer></script>
-  <script src="mercado-global.js?v=0.0.13" defer></script>
-  <script src="valuation.js?v=0.0.13" defer></script>
-  <script src="acompanhamento.js?v=0.0.13" defer></script>
-  <script src="fluxo-mensal.js?v=0.0.13" defer></script>
-  <script src="balanceamento.js?v=0.0.13" defer></script>
-  <script src="fiscal-acoes.js?v=0.0.13" defer></script>
-  <script src="alertas-mercado.js?v=0.0.13" defer></script>
+  <script src="mercado.js?v=0.0.14" defer></script>
+  <script src="historico-mercado.js?v=0.0.14" defer></script>
+  <script src="historico-ibov.js?v=0.0.14" defer></script>
+  <script src="selic-copom.js?v=0.0.14" defer></script>
+  <script src="graficos-mercado.js?v=0.0.14" defer></script>
+  <script src="mercado-global.js?v=0.0.14" defer></script>
+  <script src="valuation.js?v=0.0.14" defer></script>
+  <script src="novidades.js" defer></script>
+  <script src="acompanhamento.js?v=0.0.14" defer></script>
+  <script src="fluxo-mensal.js?v=0.0.14" defer></script>
+  <script src="balanceamento.js?v=0.0.14" defer></script>
+  <script src="fiscal-acoes.js?v=0.0.14" defer></script>
+  <script src="alertas-mercado.js?v=0.0.14" defer></script>
   <script src="busca-ativos.js" defer></script>
-  <script src="pregao.js?v=0.0.13" defer></script>
-  <script src="grafico.js?v=0.0.13" defer></script>
-  <script src="nuvem.js?v=0.0.13" defer></script>
-  <script src="posicoes.js?v=0.0.13" defer></script>
-  <script src="recuperar.js?v=0.0.13" defer></script>
-  <script src="app.js?v=0.0.13" defer></script>
+  <script src="pregao.js?v=0.0.14" defer></script>
+  <script src="rentabilidade.js" defer></script>
+  <script src="comparar-carteira.js" defer></script>
+  <script src="grafico-comparar.js" defer></script>
+  <script src="grafico.js?v=0.0.14" defer></script>
+  <script src="nuvem.js?v=0.0.14" defer></script>
+  <script src="posicoes.js?v=0.0.14" defer></script>
+  <script src="recuperar.js?v=0.0.14" defer></script>
+  <script src="app.js?v=0.0.14" defer></script>
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -74,7 +79,7 @@
         <a href="#balanceamento"><svg><use href="#i-balanceamento"/></svg>Balanceamento</a>
         <a href="#lancamentos"><svg><use href="#i-historico"/></svg>Lançamentos</a>
         <a href="#proventos"><svg><use href="#i-proventos"/></svg>Proventos</a>
-        <a href="#acompanhamento"><svg><use href="#i-analise"/></svg>Análises</a>
+        <a href="#acompanhamento" id="menu-analises"><svg><use href="#i-analise"/></svg>Análises<span class="bolinha-novidades" id="bolinha-novidades" hidden></span></a>
       </nav>
     </aside>
     <div class="area">
@@ -88,7 +93,7 @@
           <button type="button" class="icon-btn sino" id="sino" title="Notificações de proventos" aria-label="Notificações de proventos" aria-haspopup="dialog"><svg><use href="#i-bell"/></svg><span id="contador" hidden></span></button>
           <button type="button" class="btn principal" data-novo><svg><use href="#i-plus"/></svg>Novo lançamento</button>
         </div>
-        <span class="versao" aria-label="Versão 0.0.13">v0.0.13</span>
+        <span class="versao" aria-label="Versão 0.0.14">v0.0.14</span>
       </header>
       <main id="conteudo">
         <section id="carteira-entrada" aria-labelledby="titulo-entrada">
@@ -124,7 +129,7 @@
           <div class="detalhes">
             <article class="cartao grafico-cartao">
               <header class="cartao-topo">
-                <div><h2>Evolução do custo em carteira</h2><p>Custo de aquisição das posições registradas</p></div>
+                <div><h2 id="titulo-evolucao">Evolução do custo em carteira</h2><p id="nota-evolucao">Custo de aquisição das posições registradas</p><button type="button" id="modo-comparar" class="btn" aria-pressed="false">Comparar rentabilidade</button></div>
                 <div class="periodos" role="group" aria-label="Período do gráfico">
                   <button type="button" data-periodo="3" aria-pressed="false">3M</button>
                   <button type="button" data-periodo="6" aria-pressed="false">6M</button>
@@ -182,17 +187,17 @@
             <form id="form-balanceamento">
               <fieldset class="form-grade">
                 <legend>Metas por classe</legend>
-                <label>Ações (%)<input name="acoes" type="number" inputmode="decimal" min="0" max="100" step=".01" required></label>
-                <label>Renda fixa (%)<input name="renda_fixa" type="number" inputmode="decimal" min="0" max="100" step=".01" required></label>
-                <label>Bitcoin (%)<input name="btc" type="number" inputmode="decimal" min="0" max="100" step=".01" required></label>
-                <label>Caixa tático (%)<input name="caixa" type="number" inputmode="decimal" min="0" max="100" step=".01" required></label>
+                <label>Ações (%)<input name="acoes" type="number" inputmode="decimal" min="0" max="100" step=".01" required><small class="saldo-sob-meta" data-saldo-meta="acoes">Saldo: —</small></label>
+                <label>Renda fixa (%)<input name="renda_fixa" type="number" inputmode="decimal" min="0" max="100" step=".01" required><small class="saldo-sob-meta" data-saldo-meta="renda_fixa">Saldo: —</small></label>
+                <label>Bitcoin (%)<input name="btc" type="number" inputmode="decimal" min="0" max="100" step=".01" required><small class="saldo-sob-meta" data-saldo-meta="btc">Saldo: —</small></label>
+                <label>Caixa tático (%)<input name="caixa" type="number" inputmode="decimal" min="0" max="100" step=".01" required><small class="saldo-sob-meta" data-saldo-meta="caixa">Saldo: —</small></label>
               </fieldset>
               <fieldset class="form-grade">
                 <legend>Saldos informados por você</legend>
-                <p class="subtexto">Informe o valor atual em reais do BTC e o dinheiro disponível para investir. Digite 0 se uma classe estiver sem saldo. O saldo de ações informado só é usado quando faltar cotação.</p>
-                <label>Saldo em BTC (R$)<input name="saldo_btc" type="number" inputmode="decimal" min="0" max="999999999999.99" step=".01"></label>
-                <label>Saldo do caixa tático (R$)<input name="saldo_caixa" type="number" inputmode="decimal" min="0" max="999999999999.99" step=".01"></label>
-                <label>Saldo de ações sem cotação (R$, opcional)<input name="saldo_acoes" type="number" inputmode="decimal" min="0" max="999999999999.99" step=".01"></label>
+                <p class="subtexto">Preencha só os saldos que o app não busca sozinho. Use R$ 0 se não tiver saldo; campo vazio significa não informado.</p>
+                <label>Valor do Bitcoin que você já tem (R$)<input name="saldo_btc" type="number" inputmode="decimal" min="0" max="999999999999.99" step=".01"></label>
+                <label>Dinheiro reservado para investir (R$)<input name="saldo_caixa" type="number" inputmode="decimal" min="0" max="999999999999.99" step=".01"></label>
+                <label>Valor total das suas ações (R$, opcional)<input aria-describedby="saldo-acoes-ajuda" name="saldo_acoes" type="number" inputmode="decimal" min="0" max="999999999999.99" step=".01"><small id="saldo-acoes-ajuda">Só é usado se faltar cotação para calcular sua carteira. Se as cotações aparecem, deixe em branco.</small></label>
               </fieldset>
               <p class="subtexto" id="status-balanceamento" role="status"></p>
               <div class="form-rodape"><button type="submit" class="btn principal" disabled>Salvar balanceamento</button></div>
@@ -217,11 +222,20 @@
 
         <section id="proventos" data-pagina hidden aria-labelledby="titulo-proventos">
           <header class="pagina-cabecalho"><h1 id="titulo-proventos" tabindex="-1">Agenda de proventos</h1><p>Dividendos e JCP informados por você com direito calculado na data-com.</p></header>
+          <article class="cartao" id="recebidos">
+            <header class="cartao-topo"><div><h2>Proventos recebidos</h2><p>Valores creditados no extrato da B3, sem novo desconto.</p></div><label>Ano <select id="ano-recebidos"><option value="tudo">Todos</option></select></label></header>
+            <p id="totais-recebidos"></p>
+            <details><summary>Ver créditos</summary><div class="av-rolagem"><table><thead><tr><th>Data</th><th>Ativo</th><th>Tipo</th><th>Valor creditado</th></tr></thead><tbody id="itens-recebidos"></tbody></table></div></details>
+          </article>
           <div id="agenda"></div>
         </section>
 
         <section id="acompanhamento" data-pagina hidden aria-labelledby="titulo-acompanhamento">
           <header class="pagina-cabecalho"><h1 id="titulo-acompanhamento" tabindex="-1">Análises</h1><p>Mercado, resultados e comunicados das empresas da sua carteira.</p></header>
+          <article class="cartao" id="painel-novidades" hidden>
+            <header class="cartao-topo"><div><h2>Notificações das empresas</h2><p id="status-novidades"></p></div><button type="button" class="btn" id="ler-novidades">Marcar como lidas</button></header>
+            <details><summary>Ver notificações</summary><ul id="lista-novidades"></ul></details>
+          </article>
           <div data-licin-mercado-global></div>
           <section data-licin-alertas-mercado></section>
           <label class="analise-seletor" hidden>Empresa da carteira<select id="analise-ticker"></select></label>
