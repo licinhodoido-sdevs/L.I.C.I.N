@@ -296,6 +296,16 @@
       return pedido ? undefined : resposta[0]??null;
     }
 
+    async function historicoCripto(pedido=null) {
+      const contexto=sessao;
+      if(!pronta||!contexto)throw new Error('Entre na conta para acessar seu histórico.');
+      const rpc=pedido?'licin_registrar_cripto':'licin_listar_cripto';
+      const resposta=await comSessao(({accessToken})=>requisitar('/rest/v1/rpc/'+rpc,accessToken,pedido??{}),contexto);
+      verificarConta(contexto);
+      if(!pedido&&!Array.isArray(resposta))throw new Error('Histórico inválido.');
+      return resposta;
+    }
+
     async function balanceamento(pedido = null) {
       const contexto = sessao;
       if (!pronta || !contexto) throw new Error('Entre na sua conta para acessar o balanceamento.');
@@ -315,6 +325,8 @@
       editar: (dados, id, esperado) => gravar('/rest/v1/rpc/licin_editar', { p_id: id, p_dados: dados, p_esperado: esperado }),
       lerCripto: () => cripto(),
       salvarCripto: dados => cripto(dados),
+      lerHistoricoCripto: () => historicoCripto(),
+      salvarOperacaoCripto: (dados,id) => historicoCripto({p_id:id,p_dados:dados}),
       lerBalanceamento: () => balanceamento(),
       salvarBalanceamento: metas => balanceamento(metas),
       recarregar, comSessao,
