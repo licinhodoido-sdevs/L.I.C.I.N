@@ -507,7 +507,7 @@
   }
   function textoVariacao(cotacao, quantidade) {
     const dia = LicinPosicoes.variacaoDia(cotacao, quantidade);
-    if (dia) return `${moedaSinal.format(dia.valor)} · ${percentual.format(dia.porcentagem)}`;
+    if (dia) return `${dia.estimada ? "≈ " : ""}${moedaSinal.format(dia.valor)} · ${percentual.format(dia.porcentagem)}`;
     return Number.isFinite(cotacao?.variacaoPercentual) ? percentual.format(cotacao.variacaoPercentual / 100) : '—';
   }
 
