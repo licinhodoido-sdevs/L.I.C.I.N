@@ -77,3 +77,5 @@
 
 .av-rendimento { background: var(--subtle); border: 1px solid var(--line); border-radius: 8px; padding: .7rem .9rem; }
 .av-rendimento strong { color: var(--verde-cotacao); font-size: 1.12em; }
+
+.av-codigos { display: block; color: var(--muted); font-size: .75em; }

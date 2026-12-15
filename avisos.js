@@ -166,6 +166,14 @@
           <tbody data-av-meses></tbody><tfoot data-av-totais></tfoot>
         </table>
       </div>
+      <details class="av-detalhes"><summary>Recebidos por empresa <span data-av-empresas-contagem></span></summary>
+        <p class="av-contexto">Fatia do total de dividendos e JCP creditados no ano selecionado. Não inclui pagamentos previstos.</p>
+        <p class="av-contexto" data-av-empresas-vazio hidden>Nenhum crédito registrado nesse ano.</p>
+        <div class="av-rolagem" role="region" aria-label="Recebidos por empresa" tabindex="0" data-av-empresas-wrap>
+          <table class="av-mensal"><thead><tr><th scope="col">Empresa</th><th scope="col">Dividendos</th><th scope="col">JCP</th>
+            <th scope="col">Total recebido</th><th scope="col">Fatia do total</th></tr></thead><tbody data-av-empresas></tbody></table>
+        </div>
+      </details>
       <details class="av-detalhes"><summary>Créditos do ano <span data-av-contagem></span></summary>
         <div data-av-creditos></div>
       </details>
@@ -234,6 +242,13 @@
       const extratos = resumoCreditos(creditos,selecionado);
       agenda.querySelector('[data-av-meses]').innerHTML = mesesAno.map((m,i) => linhaMensal(m, extratos.meses[i])).join('');
       agenda.querySelector('[data-av-totais]').innerHTML = linhaMensal('Ano', extratos.totais);
+      const empresas = recebidos.porEmpresa(creditos,selecionado);
+      agenda.querySelector('[data-av-empresas-contagem]').textContent = '(' + empresas.length + ')';
+      agenda.querySelector('[data-av-empresas-vazio]').hidden = empresas.length !== 0;
+      agenda.querySelector('[data-av-empresas-wrap]').hidden = empresas.length === 0;
+      agenda.querySelector('[data-av-empresas]').innerHTML = empresas.map(e => `<tr><th scope="row">${e.nome}<small class="av-codigos">${e.tickers.join(' / ')}</small></th>
+        <td>${formatarCentavos(BigInt(e.Dividendo))}</td><td>${formatarCentavos(BigInt(e.JCP))}</td>
+        <td><strong>${formatarCentavos(BigInt(e.total))}</strong></td><td>${taxaProventos.format(e.fatia)}</td></tr>`).join('');
       agenda.querySelector('[data-av-contagem]').textContent = '(' + extratos.itens.length + ')';
       agenda.querySelector('[data-av-creditos]').innerHTML = lista(extratos.itens,
         e=>`<li class="av-linha">${calendario(e.data)}<div class="av-ident"><strong>${e.ticker}</strong><small>${e.tipo} recebido</small></div><span class="av-valor">${moeda.format(e.valorRecebido)}</span></li>`,'Nenhum crédito registrado nesse ano.');
@@ -263,13 +278,14 @@
       listaAgenda.innerHTML = lista(filtrados, evento => linhaAgenda(evento, '', dataReferencia), 'Nenhum pagamento previsto para este filtro.');
       resumo.innerHTML = lista(previstos.slice(0, 3), resumoEvento, 'Nenhum pagamento previsto para esta carteira.');
       if (previstos.length) resumo.insertAdjacentHTML('beforeend', '<small class="av-nota">Valores brutos previstos</small>');
-      agenda.querySelector('[data-av-prazos]').innerHTML = oficiais?.prazos?.length && filtroAgenda.value !== 'Dividendo'
-        ? oficiais.prazos.map(e=>'<p class="av-contexto"><strong>'+e.ticker+' · JCP com prazo, sem dia confirmado</strong><br>Data-com '+dataBR(e.dataCom)+
+      agenda.querySelector('[data-av-prazos]').innerHTML = oficiais?.prazos?.length
+        ? oficiais.prazos.filter(e=>!filtroAgenda.value || e.tipo===filtroAgenda.value).map(e=>'<p class="av-contexto"><strong>'+e.ticker+' · '+e.tipo+' com prazo, sem dia confirmado</strong><br>Data-com '+dataBR(e.dataCom)+
           ' · Data-ex '+dataBR(e.dataEx)+' · '+moedaUnitario.format(e.valorPorAcao)+' por ação, por parcela. '+e.limites.map(d=>'Até '+dataBR(d)).join(' · ')+
           '. <a href="'+fonteEmissor({fonteRi:e.url})+'" target="_blank" rel="noopener noreferrer">Ver divulgação da empresa</a></p>').join('') : '';
       const situacoes = (oficiais?.ativos ?? []).map(t => {
         const f = oficiais.fontes?.[t];
         if (!f) return t+': consulte os comunicados (sem coleta numérica automática)';
+        if (f.estado === 'parcial') return t+': alguns comunicados precisam de conferência';
         if (f.estado !== 'ok') return t+': fonte não confirmada nesta atualização'+(f.consultadoEm?' (última leitura '+dataBR(f.consultadoEm)+')':'');
         return t+': consultado em '+dataBR(f.consultadoEm);
       });

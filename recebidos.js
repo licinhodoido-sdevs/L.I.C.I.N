@@ -20,7 +20,33 @@
     for (const item of itens) totais[item.tipo] += Math.round(item.valorRecebido * 100);
     return { anos, itens, totais };
   }
-  const api = Object.freeze({ valido, resumo });
+  // Somente classes e códigos antigos cuja identidade é conhecida; códigos desconhecidos ficam separados.
+  const aliases = Object.freeze({
+    BBAS3:'BBAS3', BBSE3:'BBSE3', CMIG3:'CMIG4', CMIG4:'CMIG4', CXSE3:'CXSE3',
+    TRPL3:'ISAE4', TRPL4:'ISAE4', ISAE3:'ISAE4', ISAE4:'ISAE4',
+    ITUB3:'ITUB4', ITUB4:'ITUB4', TAEE3:'TAEE3', TAEE4:'TAEE3', TAEE11:'TAEE3',
+  });
+  const nomes = Object.freeze({
+    BBAS3:'Banco do Brasil', BBSE3:'BB Seguridade', CMIG4:'Cemig', CXSE3:'Caixa Seguridade',
+    ISAE4:'ISA Energia', ITUB4:'Itaú Unibanco', TAEE3:'Taesa',
+  });
+  function porEmpresa(registros, ano) {
+    const {itens,totais} = resumo(registros,ano);
+    const total = totais.Dividendo + totais.JCP;
+    const empresas = new Map();
+    for (const item of itens) {
+      const ticker = Object.hasOwn(aliases,item.ticker) ? aliases[item.ticker] : item.ticker;
+      if (!empresas.has(ticker)) empresas.set(ticker,{ticker,nome:nomes[ticker]??ticker,tickers:new Set(),Dividendo:0,JCP:0});
+      const empresa = empresas.get(ticker);
+      empresa[item.tipo] += Math.round(item.valorRecebido*100);
+      empresa.tickers.add(item.ticker);
+    }
+    return [...empresas.values()].map(e=>{
+      const recebido=e.Dividendo+e.JCP;
+      return {...e,tickers:[...e.tickers].sort(),total:recebido,fatia:recebido/total};
+    }).sort((a,b)=>b.total-a.total || a.ticker.localeCompare(b.ticker));
+  }
+  const api = Object.freeze({ valido, resumo, porEmpresa });
   if (typeof module === 'object' && module.exports) module.exports = api;
   else raiz.LicinRecebidos = api;
 })(globalThis);
