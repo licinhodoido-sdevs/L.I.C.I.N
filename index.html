@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="acompanhamento.css?v=0.0.34">
   <link rel="stylesheet" href="fluxo-mensal.css?v=0.0.34">
   <link rel="stylesheet" href="relatorio-ir-anual.css?v=0.0.34">
-  <link rel="stylesheet" href="fiscal-acoes.css?v=0.0.34">
+  <link rel="stylesheet" href="fiscal-acoes.css?v=0.0.42">
   <link rel="stylesheet" href="alertas-mercado.css?v=0.0.34">
   <script src="carteira.js?v=0.0.34" defer></script>
   <script src="proventos-publicos.js?v=0.0.34" defer></script>
@@ -50,7 +50,7 @@
   <script src="patrimonio-dia.js?v=0.0.38" defer></script>
   <script src="balanceamento.js?v=0.0.34" defer></script>
   <script src="fiscal-acoes.js?v=0.0.34" defer></script>
-  <script src="imposto-vendas.js?v=0.0.34" defer></script>
+  <script src="imposto-vendas.js?v=0.0.42" defer></script>
   <script src="relatorio-ir-anual.js?v=0.0.34" defer></script>
   <script src="alertas-mercado.js?v=0.0.34" defer></script>
   <script src="busca-ativos.js" defer></script>
@@ -64,7 +64,7 @@
   <script src="recuperar.js?v=0.0.34" defer></script>
   <script src="concentracao.js?v=0.0.40" defer></script>
   <script src="eventos-visuais.js?v=0.0.41" defer></script>
-  <script src="app.js?v=0.0.41" defer></script>
+  <script src="app.js?v=0.0.42" defer></script>
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -111,7 +111,7 @@
           <button type="button" class="icon-btn sino" id="sino" title="Notificações de proventos" aria-label="Notificações de proventos" aria-haspopup="dialog"><svg><use href="#i-bell"/></svg><span id="contador" hidden></span></button>
           <button type="button" class="btn principal" data-novo><svg><use href="#i-plus"/></svg>Novo lançamento</button>
         </div>
-        <span class="versao" aria-label="Versão 0.0.41">v0.0.41</span>
+        <span class="versao" aria-label="Versão 0.0.42">v0.0.42</span>
       </header>
       <main id="conteudo">
         <section id="carteira-entrada" aria-labelledby="titulo-entrada">
@@ -303,7 +303,8 @@
         <section id="imposto-renda" data-pagina hidden aria-labelledby="titulo-imposto-renda">
           <header class="pagina-cabecalho"><div><h1 id="titulo-imposto-renda" tabindex="-1">Imposto de Renda</h1><p>Imposto mensal das vendas e apoio para conferir a declaração anual.</p></div></header>
           <article class="cartao fiscal-acoes" id="imposto-vendas">
-            <h2>Vendas na B3: simular imposto mensal</h2>
+            <h2>Vendas na B3: acompanhar imposto do mês</h2>
+            <p class="ir-auto" data-ir-auto role="status" hidden></p>
             <p>Estimativa para pessoa física residente fiscal no Brasil. Confira no ReVar os valores de todas as corretoras e use os abatimentos do grupo correto. Não inclui day trade, ETFs de renda fixa nem cripto. A apuração anual abaixo continua restrita a ações.</p>
             <form data-ir-simulador class="form-grade">
               <label>Grupo tributário<select name="grupo">

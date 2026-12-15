@@ -135,7 +135,7 @@
     abrirConta: () => $('conta-dialog').showModal(),
   });
   LicinRecuperar.montar();
-  LicinImpostoVendas.montar($('imposto-vendas'),hoje,()=>nuvem.conectado?dados.acoes:null);
+  const irMensal=LicinImpostoVendas.montar($('imposto-vendas'),hoje,()=>nuvem.conectado?dados.acoes:null);
   const irAnual = LicinRelatorioIRAnual.montar($('ir-anual'));
 
   const oportunidades = LicinOportunidades.montar({
@@ -680,6 +680,7 @@
     avisos.atualizar();
     mostrarRecebidos();
     exportacaoAnual.atualizar();
+    irMensal.atualizar();
     mostrarFiscal();
   }
 
@@ -976,6 +977,7 @@
         await nuvem.inserir(op, pendente.id);
       }
       pendente = undefined;
+      irMensal.apontarVenda(op);
       $('operacao').close();
       $('confirmacao').hidden = false;
       $('confirmacao').textContent = edicao ? 'Edição salva no Supabase.' : 'Lançamento salvo no Supabase.';

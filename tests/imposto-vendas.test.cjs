@@ -18,3 +18,27 @@ test('bloqueia escopo e lacunas e considera mínimo da guia',()=>{
  const r=I().calcular({...caso,vendas:20100,custo:19995});
  assert.equal(r.total,.75);assert.equal(r.recolher,0);
 });
+const mov=(data,tipo,ticker,quantidade,preco,segmento,taxas=0)=>({classe:'acao',data,tipo,ticker,quantidade,preco,segmento,taxas});
+const vendas=[mov('2026-01-10','compra','ITUB4',1000,20),mov('2026-11-10','venda','ITUB4',500,26),mov('2026-11-15','venda','ITUB4',500,26)];
+const conferido={escopo:true,irrf:0,prejuizo:0,acumulado:0};
+test('acompanha o mês inteiro; o valor bruto do imposto não é apresentado como DARF',()=>{
+ const r=I().acompanhar(vendas,'2026-11','acoes');
+ assert.equal(r.estado,'conferir');assert.equal(r.bruto,900);
+ assert.equal(r.valores.vendas,26000);assert.equal(r.resultado,undefined);
+ assert.equal(I().acompanhar(vendas,'2026-11','acoes',conferido).resultado.recolher,900);
+});
+test('distingue mês zerado, mês sem operação e taxa desconhecida',()=>{
+ const z=I().acompanhar(vendas.slice(0,2),'2026-11','acoes',conferido);
+ assert.equal(z.estado,'zero');assert.equal(z.resultado.recolher,0);
+ assert.equal(I().acompanhar(vendas,'2026-10','acoes').estado,'sem_vendas');
+ assert.equal(I().acompanhar([vendas[0],{...vendas[1],taxas:null}],'2026-11','acoes',conferido).estado,'conferir');
+ assert.equal(I().acompanhar(null,'2026-11','acoes').estado,'sem_conta');
+});
+test('não classifica mistura de grupos, day trade ou ano sem regras como imposto zero',()=>{
+ const m=I().acompanhar([...vendas,mov('2026-01-01','compra','BFFF39',10,50,'bdr'),mov('2026-11-10','venda','BFFF39',10,60,'bdr')],'2026-11','acoes');
+ assert.equal(m.estado,'conferir');assert.equal(m.valores,undefined);
+ const dia=I().acompanhar([vendas[0],vendas[1],mov('2026-11-10','compra','ITUB4',1,26)],'2026-11','acoes',conferido);
+ assert.equal(dia.estado,'conferir');
+ const fora=I().acompanhar([vendas[0],{...vendas[1],data:'2027-01-04'}],'2027-01','acoes',conferido);
+ assert.equal(fora.estado,'conferir');assert.equal(fora.bruto,undefined);
+});

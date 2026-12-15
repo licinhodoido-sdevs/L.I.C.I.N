@@ -26,3 +26,5 @@
 .ir-saida dl { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .35rem .75rem; margin: 0 0 .5rem; }
 .ir-saida dd { margin: 0; font-weight: 600; }
 #imposto-vendas input[type="month"] { max-width: 100%; }
+
+.ir-auto { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--subtle); }
