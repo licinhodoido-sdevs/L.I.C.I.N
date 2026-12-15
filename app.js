@@ -166,7 +166,7 @@
   const agendaCarteira = LicinCalendarioCarteira.montar({painel:$('agenda-carteira')});
   function atualizarAnalise(posicoes) {
     const ativos = posicoes.filter(p => p.quantidade > 0).map(p => p.ticker).sort();
-    analise.atualizar({ estaConectado: nuvem.conectado, ativos, precos: detalhesCotacoes });
+    analise.atualizar({ estaConectado: nuvem.conectado, ativos, precos: detalhesCotacoes, operacoes: dados.acoes, creditos: dados.proventos });
     LicinAlertasMercado.atualizarCarteira(nuvem.conectado ? ativos : []);
     agendaCarteira.atualizar(nuvem.conectado ? ativos : []);
     if (nuvem.conectado) atualizarNovidades(ativos);

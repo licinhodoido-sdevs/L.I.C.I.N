@@ -66,7 +66,7 @@
     const dica = p.tipo==='4T'?'O 4T foi calculado a partir do anual menos nove meses. Não há comparação direta nesta ficha.':
       'Sem números comparáveis para este período. Veja o relatório original.';
     const acoes=[
-      ['resumo','Lucro e proventos'],['historico','Histórico anual'],['resultado','Balanço'],['setor','Indicadores'],['documentos','Comunicados'],['valor','Modelos de valor'],
+      ['resumo','Lucro e proventos'],['historico','Histórico anual'],['linha-tempo','Minha posição'],['resultado','Balanço'],['setor','Indicadores'],['documentos','Comunicados'],['valor','Modelos de valor'],
     ].map(([id,r])=>'<button type="button" class="btn" data-secao-empresa="'+id+'">'+r+'</button>').join('');
     return '<section class="cartao analise-cartao analise-ampla analise-destaques"><header class="analise-topo"><h2>'+
       titulo+'</h2><span>'+html(LicinResumoRi.rotulo(p))+'</span></header>'+
@@ -108,6 +108,35 @@
       (conteudo?'<div class="tabela-area" role="region" aria-label="Histórico anual da empresa" tabindex="0"><table>'+
       '<thead><tr><th scope="col">Ano</th><th scope="col">Lucro líquido</th><th scope="col">Proventos pagos</th><th scope="col">Fonte</th></tr></thead><tbody>'+
       conteudo+'</tbody></table></div>':'<p>Sem dados anuais disponíveis para esta empresa.</p>')+'</section>';
+  }
+
+  function linhaTempo(registros, detalhesAbertos) {
+    const {primeiraCompra,itens}=registros;
+    const formataQuantidade=new Intl.NumberFormat('pt-BR');
+    const linha=e=>{
+      let rotulo, texto, fonte='';
+      if(e.tipo==='balanco') {
+        const p={tipo:e.formulario,fim:e.fim,inicio:e.inicio};
+        rotulo=e.formulario==='DFP'?'Balanço anual divulgado':'Balanço trimestral divulgado';
+        texto=LicinResumoRi.rotulo(p);
+        fonte=e.documento?link(e.documento,'Ver balanço na CVM'):'';
+      } else if(e.tipo==='compra'||e.tipo==='venda') {
+        rotulo=e.tipo==='compra'?'Compra registrada':'Venda registrada';
+        texto=e.ticker+' · '+formataQuantidade.format(e.quantidade)+' '+(e.quantidade===1?'unidade':'unidades')+
+          (e.preco==null?'':' · '+unitario.format(e.preco)+' por unidade');
+      } else {
+        rotulo=e.tipo==='JCP'?'JCP recebido':'Dividendo recebido';
+        texto=e.ticker+' · '+fecha(e.valorRecebido);
+      }
+      return '<li><time datetime="'+html(e.data)+'">'+html(dataBR(e.data))+'</time><div><strong>'+html(rotulo)+'</strong><small>'+html(texto)+'</small>'+fonte+'</div></li>';
+    };
+    const lista = eventos => '<ol class="analise-linha-tempo">'+eventos.map(linha).join('')+'</ol>';
+    return '<section class="cartao analise-cartao"><h2>Linha do tempo da sua posição</h2>'+
+      (primeiraCompra ? '<p>Desde a primeira compra registrada, em <strong>'+dataBR(primeiraCompra)+
+        '</strong>. Mais recentes primeiro. Mostra só os balanços disponíveis e proventos já creditados no extrato.</p>'+
+        lista(itens.slice(0,12))+(itens.length>12?'<details data-linha-tempo-antigos'+(detalhesAbertos?' open':'')+
+          '><summary>Ver eventos anteriores ('+(itens.length-12)+')</summary>'+lista(itens.slice(12))+'</details>':'')
+        : '<p>Não há compra registrada para iniciar esta linha do tempo.</p>')+'</section>';
   }
 
   function resultado(periodos, indice) {
@@ -244,6 +273,7 @@
     let conectado = false;
     let tickers = [];
     let cotacoes = {};
+    let operacoesPosicao = [], creditosPosicao = [], renderizada = '';
     let periodo = 0;
     let escolhida = '';
     let pedido = 0;
@@ -269,6 +299,8 @@
       }
       const empresa = base?.empresas?.[base?.tickers?.[escolhida]];
       const periodos = LicinResumoRi.periodos(Array.isArray(empresa?.periodos) ? empresa.periodos : [], dadosRi[base?.tickers?.[escolhida]]);
+      const antigosAbertos = renderizada === escolhida && saida.querySelector('[data-linha-tempo-antigos]')?.open;
+      const linhaTempoPosicao = LicinLinhaTempoPosicao.montar({ticker:escolhida,hoje,porTicker:base?.tickers,operacoes:operacoesPosicao,creditos:creditosPosicao,periodos});
       const focoBazin = saida.contains(document.activeElement) ? document.activeElement.dataset.bazin : null;
       saida.innerHTML = '<div class="analise-empresa"><h2>' + html(empresa?.nome || escolhida) + '</h2>' +
         (empresa?.setor ? '<p>' + html(empresa.setor) + ' · ' + html(escolhida) + '</p>' : '') +
@@ -278,9 +310,11 @@
         '</div><div class="analise-grade">' + destaquesRi(periodos[periodo],empresa) +
         secao('resumo',resumoRi(periodos[periodo],empresa),true) +
         secao('historico',historicoRi(historicoAnual[base?.tickers?.[escolhida]], periodos),true) +
+        secao('linha-tempo',linhaTempo(linhaTempoPosicao,antigosAbertos),true) +
         secao('resultado',resultado(periodos, periodo)) + secao('setor',secaoSetor(empresa, periodos[periodo])) +
         secao('documentos',documentos(comunicados, estado, empresa, escolhida, hoje),true) +
         secao('valor',valorar(dadosGraham(base, escolhida, empresa), dividendos?.[escolhida], configuracoes.get(escolhida), cotacoes[escolhida], escolhida),true) + '</div>';
+      renderizada = escolhida;
       if (focoBazin === 'taxa' || focoBazin === 'proventos') saida.querySelector('[data-bazin="' + focoBazin + '"]')?.focus({ preventScroll: true });
     }
 
@@ -338,8 +372,10 @@
       }).catch(() => { erroBase = true; render(); }).finally(() => { pedidoBase = null; });
     }
 
-    function atualizar({ estaConectado, ativos, precos }) {
+    function atualizar({ estaConectado, ativos, precos, operacoes = [], creditos = [] }) {
       conectado = estaConectado;
+      operacoesPosicao = conectado ? operacoes : [];
+      creditosPosicao = conectado ? creditos : [];
       cotacoes = precos || {};
       const novos = conectado ? [...new Set(ativos.filter(ticker => codigo.test(ticker)))].sort() : [];
       const mudou = novos.join(',') !== tickers.join(',');
@@ -370,7 +406,7 @@
     saida.addEventListener('click', evento => {
       if (evento.target.closest('[data-analise-conta]')) abrirConta();
       const id=evento.target.closest('button[data-secao-empresa]')?.dataset.secaoEmpresa;
-      if (!['resumo','historico','resultado','setor','documentos','valor'].includes(id)) return;
+      if (!['resumo','historico','linha-tempo','resultado','setor','documentos','valor'].includes(id)) return;
       const bloco=saida.querySelector('[data-bloco-empresa="'+id+'"]');
       if (!bloco) return;
       bloco.focus({preventScroll:true});
