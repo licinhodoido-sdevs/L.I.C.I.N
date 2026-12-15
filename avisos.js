@@ -85,7 +85,20 @@
     </li>`;
   }
 
+  function fonteEmissor(evento) {
+    try {
+      const url = new URL(evento.fonteRi);
+      return url.protocol === 'https:' && !url.username && !url.password
+        ? url.href.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])
+        : null;
+    } catch { return null; }
+  }
+
   function linhaAgenda(evento, situacao = '', referencia = '') {
+    const fonte = fonteEmissor(evento);
+    const ex = evento.dataExRi;
+    const dataExConfirmada = fonte && /^\d{4}-\d{2}-\d{2}$/.test(ex) && ex > evento.dataCom && ex <= evento.pagamento &&
+      Number.isFinite(Date.parse(ex)) && new Date(ex).toISOString().slice(0,10) === ex;
     const retencao = irrfJcpEstimado(evento);
     const imposto = retencao != null
       ? '<small>IRRF estimado: ' + formatarCentavos(retencao) + ' (17,5%, fato gerador em 2026)</small>' +
@@ -95,10 +108,11 @@
       ${calendario(evento.pagamento)}
       <div class="av-ident"><strong>${evento.ticker}</strong>
         <small>${evento.tipo} · Data-com ${dataBR(evento.dataCom)}</small>
+        <small>${dataExConfirmada ? 'Data-ex ' + dataBR(ex) : 'Data-ex não confirmada na fonte consultada'}</small>
         <small>${evento.quantidadeElegivel} ações × ${moedaUnitario.format(evento.valorPorAcao)} por ação</small>
         ${evento.dataCom > referencia && referencia ? '<small>Projeção se mantiver a posição até a data-com</small>' : ''}
         ${imposto}
-        ${evento.fonteRi ? '<small>Confirmado no RI da empresa</small>' : ''}
+        ${fonte ? '<small><a href="' + fonte + '" target="_blank" rel="noopener noreferrer">Ver divulgação da empresa</a></small>' : ''}
         ${situacao ? `<small>${situacao}</small>` : ''}
       </div><div class="av-total"><small>Valor bruto</small><strong>${valorBruto(evento)}</strong></div>
     </li>`;
@@ -277,7 +291,7 @@
     };
   }
 
-  const api = { calcularAvisos, obterDireitos, totalBrutoCentavos, resumoAnual, resumoCreditos, montar, irrfJcpEstimado };
+  const api = { calcularAvisos, obterDireitos, totalBrutoCentavos, resumoAnual, resumoCreditos, montar, irrfJcpEstimado, linhaAgenda };
   globalThis.LicinAvisos = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

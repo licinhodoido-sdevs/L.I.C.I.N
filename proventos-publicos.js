@@ -82,8 +82,8 @@
   const fonteCaixa = 'https://www.ri.caixaseguridade.com.br/informacoes-aos-investidores/historico-de-dividendos-2/';
   const fonteTaesa = 'https://ri.taesa.com.br/wp-content/uploads/2018/11/2026.11.11-Aviso-Acionistas-Pagamento-de-dividendos.pdf';
   const confirmadosRi = [
-    {ticker:'CXSE3',tipo:'Dividendo',dataCom:'2027-01-04',pagamento:'2027-01-13',valorPorAcao:.36,aprovadoEm:null,fonteRi:fonteCaixa},
-    ...['TAEE3','TAEE4','TAEE11'].map(ticker=>({ticker,tipo:'Dividendo',dataCom:'2026-11-16',pagamento:'2027-01-27',valorPorAcao:ticker==='TAEE11'?1.05610815696:.35203605232,aprovadoEm:'2026-11-11',fonteRi:fonteTaesa})),
+    {ticker:'CXSE3',tipo:'Dividendo',dataCom:'2027-01-04',dataExRi:'2027-01-05',pagamento:'2027-01-13',valorPorAcao:.36,aprovadoEm:null,fonteRi:fonteCaixa},
+    ...['TAEE3','TAEE4','TAEE11'].map(ticker=>({ticker,tipo:'Dividendo',dataCom:'2026-11-16',dataExRi:'2026-11-17',pagamento:'2027-01-27',valorPorAcao:ticker==='TAEE11'?1.05610815696:.35203605232,aprovadoEm:'2026-11-11',fonteRi:fonteTaesa})),
   ].map(e=>Object.freeze({...e,oficial:true,id:'publico:'+chave(e)}));
 
   async function consultar(ativos) {
