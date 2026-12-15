@@ -272,3 +272,16 @@ dialog::backdrop { background: #120810b0; }
 .alocacao-detalhe { min-height: 1.2em; font-size: .86rem; margin: .4em 0 .8em; }
 
 .saldo-sob-meta { display: block; color: var(--muted); margin-top: .2em; }
+
+/* Os valores ficam no quadro do gráfico, antes das curvas, sem sobrepor a faixa arrastável. */
+.comparar-figura{position:relative;padding:.38rem .5rem 0;border:1px solid var(--line);border-radius:.7rem}
+.comparar-valores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem .7rem;font-size:.8rem;margin:0 .15rem .2rem}
+.comparar-valores>strong{grid-column:1/-1;font-size:.75rem;color:var(--muted)}
+.comparar-serie{display:flex;justify-content:space-between;gap:.35rem;flex-wrap:wrap;align-items:baseline}
+.comparar-serie span{white-space:nowrap}
+.comparar-serie i{display:inline-block;width:.65em;height:.65em;margin-right:.4em;border-radius:50%}
+.comparar-serie strong{white-space:nowrap}
+.comparar-teclado:not(:focus-within){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:460px){.comparar-valores{font-size:.73rem}.comparar-serie{justify-content:flex-start;line-height:1.24}}
+
+.comparar-datas{text-align:center;color:var(--muted);font-size:.78rem;padding:.1rem 0 .32rem;font-variant-numeric:tabular-nums}

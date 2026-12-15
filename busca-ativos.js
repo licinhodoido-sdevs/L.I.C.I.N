@@ -1,13 +1,18 @@
 (() => {
   'use strict';
 
-  const codigoValido = /^[A-Z]{4}[0-9]{1,2}$/;
+  const codigoValido = /^[A-Z][A-Z0-9]{3}[0-9]{1,2}$/;
   const normalizar = texto => texto.trim().normalize('NFD').replace(/\p{M}/gu, '').toUpperCase();
-  let catalogo;
-  let pedido;
+  const catalogos=new Map(), pedidos=new Map();
+  const fontes={acao:['stock',null],bdr:['bdr','bdr'],fii:['fund','fii'],etf:['fund','etf'],etf_rf:['fund','etf']};
+  const nomes={acao:'Ações e units da B3',bdr:'BDRs',fii:'FIIs',etf:'ETFs',etf_rf:'ETFs'};
 
-  async function carregarCatalogo() {
-    const resposta = await fetch('https://brapi.dev/api/quote/list?type=stock', {
+  async function carregarCatalogo(categoria) {
+    const [tipo,subtipo]=fontes[categoria];
+    const url=new URL('https://brapi.dev/api/quote/list');
+    url.searchParams.set('type',tipo);
+    if(subtipo)url.searchParams.set('subType',subtipo);
+    const resposta = await fetch(url, {
       cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
       signal: AbortSignal.timeout(10000),
     });
@@ -17,8 +22,8 @@
 
     const ativos = new Map();
     for (const ativo of stocks) {
-      const { stock: codigo, name: nome, type } = ativo ?? {};
-      if (type !== 'stock' || typeof codigo !== 'string' || !codigoValido.test(codigo) ||
+      const { stock: codigo, name: nome, type, subType } = ativo ?? {};
+      if (type !== tipo || (subtipo && subType !== subtipo) || typeof codigo !== 'string' || !codigoValido.test(codigo) ||
           typeof nome !== 'string' || !nome.trim() || ativos.has(codigo)) continue;
       ativos.set(codigo, { codigo, nome: nome.trim(), busca: normalizar(nome) });
     }
@@ -26,7 +31,7 @@
     return [...ativos.values()];
   }
 
-  function buscar(texto) {
+  function buscar(texto,catalogo) {
     const termo = normalizar(texto);
     const codigos = [], nomes = [];
     let exato;
@@ -44,6 +49,7 @@
     const estado = campo.querySelector('p');
     let ativo = -1;
     let aberto = false;
+    const categoria=()=>Object.hasOwn(fontes,campo.dataset.categoriaBusca)?campo.dataset.categoriaBusca:'acao';
 
     function status(mensagem) {
       estado.textContent = mensagem;
@@ -64,7 +70,9 @@
     }
 
     function renderizar() {
-      const opcoes = buscar(entrada.value).map(({ codigo, nome }, indice) => {
+      const cat=categoria();
+      lista.setAttribute('aria-label',nomes[cat]);
+      const opcoes = buscar(entrada.value,catalogos.get(cat)??[]).map(({ codigo, nome }, indice) => {
         const item = document.createElement('li');
         item.id = `${lista.id}-${indice}`;
         item.setAttribute('role', 'option');
@@ -85,17 +93,15 @@
     async function abrir() {
       if (entrada.matches(':disabled')) return;
       aberto = true;
-      if (catalogo) {
-        renderizar();
-        return;
-      }
+      const cat=categoria();
+      if (catalogos.has(cat)) {renderizar();return;}
       status('Carregando ativos…');
-      pedido ??= carregarCatalogo().then(dados => { catalogo = dados; }).finally(() => { pedido = undefined; });
+      if(!pedidos.has(cat))pedidos.set(cat,carregarCatalogo(cat).then(dados=>catalogos.set(cat,dados)).finally(()=>pedidos.delete(cat)));
       try {
-        await pedido;
-        if (aberto) renderizar();
+        await pedidos.get(cat);
+        if(aberto&&cat===categoria())renderizar();
       } catch {
-        if (aberto) status('Lista indisponível. Você pode digitar o código na B3.');
+        if(aberto&&cat===categoria())status('Lista indisponível. Você pode digitar o código na B3.');
       }
     }
 
@@ -109,6 +115,7 @@
     entrada.addEventListener('input', abrir);
     entrada.addEventListener('blur', fechar);
     entrada.closest('dialog').addEventListener('close', fechar);
+    entrada.closest('form')?.elements.classe?.addEventListener('change',fechar);
     lista.addEventListener('mousedown', evento => evento.preventDefault());
     lista.addEventListener('click', evento => {
       const item = evento.target.closest('[role="option"]');

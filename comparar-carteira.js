@@ -27,7 +27,7 @@
       {nome:'Ibovespa',pontos:ibov},
       {nome:'IFIX',pontos:juntar(fatia('ifix').map(([data,indice])=>({data,indice})))},
     ];
-    const padrao=/^[A-Z]{4}[0-9]{1,2}$/;
+    const padrao=/^[A-Z][A-Z0-9]{3}[0-9]{1,2}$/;
     const tickers=[...new Set(acoes.flatMap(op=>[op.ticker,op.destino]).filter(t=>padrao.test(t)))];
     const precos = new Map();
     const prefixos=[...new Set(tickers.map(t=>t[0]))];
@@ -62,7 +62,7 @@
     // Antes da primeira posição em aberto não há retorno da carteira.
     const inicio=serie.findIndex(p=>p.valor>0);
     const carteira=raiz.LicinRentabilidade.carteira(serie.map((p,i)=>inicio<0||i<inicio?{...p,valor:null}:p));
-    return [{nome:'Carteira de ações',pontos:carteira},...referencias];
+    return [{nome:'Minha carteira na B3',pontos:carteira},...referencias];
   }
   raiz.LicinCompararCarteira=Object.freeze({montar});
 })(globalThis);

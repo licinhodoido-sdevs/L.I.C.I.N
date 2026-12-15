@@ -112,7 +112,7 @@ function montar({painel,form,corpo,status,ler,salvar,emBitcoin}){
     for(const m of ativos)if(form.elements[m].readOnly)form.elements[m].value=efetivos[m];
     const linhas=posicoes(efetivos,precos);
     corpo.innerHTML=linhas.map(p=>`<tr><th scope="row">${p.moeda.toUpperCase()}</th><td>${p.quantidade==null?'Não informado':quant.format(p.quantidade)}</td><td class="cotacao-destaque">${p.preco==null?'—':brl.format(p.preco)}</td><td>${p.valor==null?'—':brl.format(p.valor)}</td></tr>`).join('');
-    emBitcoin(linhas[0].valor);
+    emBitcoin(linhas[0].valor,linhas.some(p=>p.quantidade>0&&p.valor==null)?null:linhas.reduce((t,p)=>t+(p.valor??0),0));
   }
   async function consultar(){
     if(!conta||!navigator.onLine||document.hidden||carregando||Date.now()-quando<55000)return;

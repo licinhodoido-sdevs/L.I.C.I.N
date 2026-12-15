@@ -34,7 +34,24 @@
     return valor;
   }
 
-  async function consultar(tickers, { url, chave, accessToken } = {}) {
+  const cacheFechamentos=new Map();
+  async function fechamentoPublico(ticker) {
+    const agora=Date.now(),salva=cacheFechamentos.get(ticker);
+    if(salva&&agora-salva.consultado<validade)return salva.valor;
+    const url=new URL("https://brapi.dev/api/quote/list");
+    url.searchParams.set("search",ticker);url.searchParams.set("limit","12");
+    const resposta=await fetch(url,{credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",signal:AbortSignal.timeout(6500)});
+    if(!resposta.ok)throw new Error("Fechamento indisponível.");
+    const {stocks}=await resposta.json();
+    const d=Array.isArray(stocks)?stocks.find(r=>r?.stock===ticker):null;
+    if(!d||!Number.isFinite(d.close)||d.close<=0)throw new Error("Fechamento indisponível.");
+    const valor={preco:d.close,data:null,fonte:"brapi",modalidade:"fechamento"};
+    if(Number.isFinite(d.change))valor.variacaoPercentual=d.change;
+    cacheFechamentos.set(ticker,{consultado:agora,valor});
+    return valor;
+  }
+
+  async function consultar(tickers, { url, chave, accessToken,fechamentos=[] } = {}) {
     const lista = normalizar(tickers);
     if (!lista.length) return {};
     const saida = {};
@@ -73,6 +90,9 @@
     resultados.forEach((item, i) => {
       if (item.status === "fulfilled") saida[disponiveis[i]] = { ...item.value };
     });
+    const extras=lista.filter(ticker=>fechamentos.includes(ticker)&&!Object.hasOwn(saida,ticker)).slice(0,20);
+    const ultimas=await Promise.allSettled(extras.map(fechamentoPublico));
+    ultimas.forEach((item,i)=>{if(item.status==="fulfilled")saida[extras[i]]={...item.value};});
     return saida;
   }
   globalThis.LicinMercado = Object.freeze({ consultar });
