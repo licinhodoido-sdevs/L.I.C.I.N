@@ -61,3 +61,9 @@ test('posição sem cotação do dia bloqueia o total em vez de sumir dele',()=>
  }});
  assert.deepEqual(r,{taxa:null,reais:null,parcial:true});
 });
+test('série em reais exige referência à meia-noite e preço recente',()=>{
+ const zero=A.janelaBrasilia(dia),agora=zero+10*60000;
+ assert.deepEqual(A.lerSerieMercado([[zero,100],[zero+300000,110]],dia,agora),{dia,abertura:100,preco:110});
+ assert.equal(A.lerSerieMercado([[zero+300000,110]],dia,agora),null);
+ assert.equal(A.lerSerieMercado([[zero,100]],dia,zero+16*60000),null);
+});

@@ -72,14 +72,34 @@
     const abertura=Number(linhas[0][1]),preco=Number(atual?.[4]);
     return valor(abertura)&&valor(preco)?{dia,abertura,preco}:null;
   }
+  const idsMercado = Object.freeze({BTC:'bitcoin',ETH:'ethereum',SOL:'solana',ADA:'cardano',
+    XRP:'ripple',BNB:'binancecoin',DOGE:'dogecoin',LINK:'chainlink',LTC:'litecoin',AVAX:'avalanche-2',DOT:'polkadot'});
+  function lerSerieMercado(pontos,dia,agora=Date.now()){
+    const ini=janelaBrasilia(dia);
+    if(!Array.isArray(pontos)||!Number.isFinite(ini)||bsb.format(new Date(agora))!==dia)return null;
+    const validos=pontos.filter(p=>Array.isArray(p)&&Number.isFinite(p[0])&&valor(p[1])&&p[0]>=ini&&p[0]<=agora);
+    const primeiro=validos.find(p=>p[0]===ini);
+    const ultimo=validos.reduce((a,p)=>!a||p[0]>a[0]?p:a,null);
+    return primeiro&&ultimo&&agora-ultimo[0]<=15*60000?{dia,abertura:primeiro[1],preco:ultimo[1]}:null;
+  }
   async function consultarCripto(moedas,dia){
     const abertura=janelaBrasilia(dia);
     if(!Number.isFinite(abertura))return {};
     const r=await Promise.all([...new Set(moedas)].filter(m=>/^[A-Z0-9]{1,15}$/.test(m)).map(async m=>{
+      const opcoes=()=>({credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(6500)});
+      if (Object.hasOwn(idsMercado,m)) {
+        try {
+          const url=new URL('https://api.coingecko.com/api/v3/coins/'+idsMercado[m]+'/market_chart');
+          url.search=new URLSearchParams({vs_currency:'brl',days:'1'});
+          const res=await fetch(url,opcoes());
+          const valor=res.ok?lerSerieMercado((await res.json()).prices,dia):null;
+          if(valor)return [m,valor];
+        }catch{/* A outra fonte ainda pode fornecer a base em reais. */}
+      }
       try{
         const url=new URL('https://data-api.binance.vision/api/v3/klines');
-        url.search=new URLSearchParams({symbol:m+'BRL',interval:'1h',startTime:String(abertura),limit:'24'}).toString();
-        const res=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(6500)});
+        url.search=new URLSearchParams({symbol:m+'BRL',interval:'1h',startTime:String(abertura),limit:'24'});
+        const res=await fetch(url,opcoes());
         return res.ok?[m,lerVelas(await res.json(),dia)]:null;
       }catch{return null;}
     }));
@@ -92,7 +112,7 @@
     const formato=new Intl.NumberFormat('pt-BR',{style:'percent',minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'});
     return {texto:formato.format(redonda),estado:redonda>0?'alta':redonda<0?'queda':'zero'};
   }
-  const api=Object.freeze({calcular,ativosCripto,consultarCripto,lerVelas,janelaBrasilia,exibir});
+  const api=Object.freeze({calcular,ativosCripto,consultarCripto,lerSerieMercado,lerVelas,janelaBrasilia,exibir});
   if(typeof module==='object'&&module.exports)module.exports=api;
   else raiz.LicinPatrimonioDia=api;
 })(globalThis);
