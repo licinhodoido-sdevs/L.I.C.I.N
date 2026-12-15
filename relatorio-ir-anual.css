@@ -1,0 +1,16 @@
+.ir-anual-controles { display:flex; align-items:end; gap:.75rem; flex-wrap:wrap; margin-block:.5rem; }
+.ir-anual-relatorio { margin-block:1rem; }
+.ir-anual-relatorio table { font-variant-numeric:tabular-nums; }
+.ir-anual-relatorio td, .ir-anual-relatorio th { white-space:normal; overflow-wrap:anywhere; }
+#ir-anual-impressao { display:none; }
+@media print {
+  body.ir-anual-imprimindo { display:block !important; background:#fff !important; color:#111 !important; font:10.5pt system-ui,sans-serif; }
+  body.ir-anual-imprimindo > :not(#ir-anual-impressao) { display:none !important; }
+  body.ir-anual-imprimindo > #ir-anual-impressao { display:block !important; margin:0; background:#fff; color:#111; }
+  #ir-anual-impressao h2, #ir-anual-impressao h3 { break-after:avoid; color:#111; }
+  #ir-anual-impressao p { orphans:3; widows:3; color:#111; margin:.6em 0; }
+  #ir-anual-impressao table { width:100%; margin:.5em 0 1em; border-collapse:collapse; table-layout:fixed; }
+  #ir-anual-impressao thead { display:table-header-group; }
+  #ir-anual-impressao tr { break-inside:avoid; }
+  #ir-anual-impressao th, #ir-anual-impressao td { padding:.3em; background:#fff; border:1px solid #aaa; color:#111; text-align:left; }
+}
