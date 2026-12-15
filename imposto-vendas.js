@@ -27,13 +27,17 @@ function cent(n){
 }
 function sugerir(operacoes,periodo,grupo){
  const recusar=motivo=>({motivo});
- if(!Array.isArray(operacoes)||!/^\d{4}-\d{2}$/.test(periodo??'')||!['fii','geral_tributavel'].includes(grupo))return recusar('Escolha FIIs ou BDRs/ETFs e entre na carteira para usar o histórico.');
+ if(!Array.isArray(operacoes)||!/^\d{4}-\d{2}$/.test(periodo??'')||!['acoes','fii','geral_tributavel'].includes(grupo))return recusar('Escolha um grupo e entre na carteira para usar o histórico.');
  const cate=op=>op.segmento??'acao', mes=op=>op.data.startsWith(periodo+'-');
- const inclui=op=>grupo==='fii'?cate(op)==='fii':['bdr','etf'].includes(cate(op));
+ const inclui=op=>grupo==='acoes'?cate(op)==='acao':grupo==='fii'?cate(op)==='fii':['bdr','etf'].includes(cate(op));
+ if(grupo==='acoes'&&operacoes.some(op=>mes(op)&&op.tipo==='venda'&&['bdr','etf'].includes(cate(op))))
+   return recusar('Há vendas de BDR ou ETF no mesmo mês. Confira a apuração no ReVar sem duplicar abatimentos.');
  if(grupo==='geral_tributavel'&&operacoes.some(op=>mes(op)&&op.tipo==='venda'&&cate(op)==='acao'))
    return recusar('Há vendas de ações no mesmo mês. Confira o grupo geral completo no ReVar, sem repetir abatimentos.');
  const vendidos=new Set(operacoes.filter(op=>mes(op)&&op.tipo==='venda'&&inclui(op)).map(op=>op.ticker));
  if(!vendidos.size)return recusar('Nenhuma venda registrada neste grupo e mês.');
+ if(grupo==='acoes'&&[...vendidos].some(t=>!(/^[A-Z]{4}[3-8]$/.test(t))))
+   return recusar('Este código de ação ou unit exige conferência no ReVar.');
  if(operacoes.some(op=>op.classe==='evento_acao'&&op.data<periodo+'-32'&&(vendidos.has(op.ticker)||vendidos.has(op.destino))))
    return recusar('Há evento no histórico de um ativo vendido. Confira o custo na corretora.');
  const saldos=new Map(), dias=new Map();
@@ -85,6 +89,22 @@ function calcular({periodo,escopo,vendas,custo,taxas,grupo='acoes',...extras}){
     {...extras,completa:true,somenteAcoes:true});
   return r.total==null?r:{...r,resultado,vencimento:vencimento(periodo)};
 }
+function grupoDaVenda(op){
+ if(op?.tipo!=='venda'||op.classe==='evento_acao')return null;
+ const classe=op.segmento??'acao';
+ return classe==='acao'?'acoes':classe==='fii'?'fii':['bdr','etf'].includes(classe)?'geral_tributavel':null;
+}
+function acompanhar(operacoes,periodo,grupo,extras={}){
+ if(!Array.isArray(operacoes))return {estado:'sem_conta'};
+ if(!operacoes.some(op=>op.data.startsWith(periodo+'-')&&grupoDaVenda(op)===grupo))return {estado:'sem_vendas'};
+ const valores=sugerir(operacoes,periodo,grupo);
+ if(valores.motivo)return {estado:'conferir',motivo:valores.motivo};
+ const previa=calcular({periodo,grupo,...valores,escopo:true,irrf:0,prejuizo:0,acumulado:0});
+ if(previa.total==null)return {estado:'conferir',motivo:previa.motivo,valores};
+ const resultado=calcular({periodo,grupo,...valores,...extras,escopo:extras.escopo===true});
+ if(resultado.total==null)return {estado:'conferir',motivo:resultado.motivo,valores,bruto:previa.imposto};
+ return {estado:resultado.recolher>0?'estimativa':resultado.total>0?'acumular':'zero',resultado,valores};
+}
 function montar(painel,hoje,obterOperacoes=()=>null){
   const form=painel.querySelector('[data-ir-simulador]');
   const saida=painel.querySelector('[data-ir-saida]');
@@ -98,21 +118,53 @@ function montar(painel,hoje,obterOperacoes=()=>null){
     fonte.href=v.fonte;
   };
   const botao=painel.querySelector('[data-usar-historico]'), estado=painel.querySelector('[data-ir-historico]');
-  const ajustar=()=>{if(botao)botao.disabled=!form.elements.grupo?.value||form.elements.grupo.value==='acoes';};
-  form.addEventListener('input',()=>{saida.replaceChildren();exibirPrazo();ajustar();});
-  for(const k of ['periodo','grupo'])form.elements[k]?.addEventListener('change',()=>{
-    if(!estado)return;
-    estado.textContent='';
-    for(const campo of ['vendas','custo','taxas','irrf','prejuizo','acumulado'])form.elements[campo].value='';
-    form.elements.escopo.checked=false;
+  const auto=painel.querySelector('[data-ir-auto]');
+  const campos=['vendas','custo','taxas'], abatimentos=['irrf','prejuizo','acumulado'];
+  const f=form.elements;
+  let ultimaBase=null;
+  const operacoes=()=>{const ops=obterOperacoes();return Array.isArray(ops)?ops.filter(o=>o.data<=hoje):null;};
+  const extras=()=>({escopo:f.escopo.checked,...Object.fromEntries(abatimentos.map(k=>[k,f[k].valueAsNumber]))});
+  function atualizarAviso(){
+    const mes=f.periodo.value;
+    const ops=operacoes(),base=acompanhar(ops,mes,f.grupo.value);
+    const confereHistorico=base.valores&&campos.every(k=>f[k].valueAsNumber===base.valores[k]);
+    const m=confereHistorico?acompanhar(ops,mes,f.grupo.value,extras()):base;
+    auto.hidden=['sem_conta','sem_vendas','zero'].includes(m.estado);
+    if(auto.hidden){auto.textContent='';return;}
+    const contexto=mes===hoje.slice(0,7)?' Mês em andamento.':'';
+    if(m.estado==='estimativa')auto.textContent='Estimativa a recolher: '+moeda.format(m.resultado.recolher)+'.'+contexto+' Confira no ReVar antes de pagar.';
+    else if(m.estado==='acumular')auto.textContent='Estimativa abaixo do mínimo da guia: '+moeda.format(m.resultado.total)+'. Confira o acúmulo no ReVar.';
+    else auto.textContent='Falta conferir. '+(m.bruto>0?'Imposto estimado antes de abatimentos: '+moeda.format(m.bruto)+'. ':'')+
+      (m.bruto!==undefined?'Confira as notas, o IRRF, o prejuízo anterior e o imposto acumulado.':m.motivo)+contexto;
+  }
+  function atualizar({forcar=false}={}){
+    const ops=operacoes();
+    const m=acompanhar(ops,f.periodo.value,f.grupo.value);
+    const chave=JSON.stringify([f.periodo.value,f.grupo.value,ops]);
+    if(forcar||chave!==ultimaBase){
+      ultimaBase=chave;
+      f.escopo.checked=false;
+      for(const k of campos)f[k].value=m.valores?m.valores[k].toFixed(2):'';
+      estado.textContent=m.valores?'Valores preenchidos pelo histórico. Confira com as notas da corretora.':
+        m.motivo??(m.estado==='sem_vendas'?'Nenhuma venda registrada neste grupo e mês.':'');
+      saida.replaceChildren();
+    }
+    botao.disabled=!ops;
+    exibirPrazo();
+    atualizarAviso();
+  }
+  function trocarFiltro(){
+    for(const k of abatimentos)f[k].value='';
+    atualizar({forcar:true});
+  }
+  form.addEventListener('input',e=>{
+    saida.replaceChildren();
+    if(campos.includes(e.target.name))f.escopo.checked=false;
+    if(!['periodo','grupo'].includes(e.target.name))atualizarAviso();
+    exibirPrazo();
   });
-  botao?.addEventListener('click',()=>{
-    const f=form.elements, p=sugerir(obterOperacoes(),f.periodo.value,f.grupo.value);
-    saida.replaceChildren();f.escopo.checked=false;
-    if(p.motivo){estado.textContent=p.motivo;return;}
-    for(const k of ['vendas','custo','taxas'])f[k].value=p[k].toFixed(2);
-    estado.textContent='Preenchi a partir do seu histórico. Confira com as notas e informe IRRF, prejuízos e imposto anterior separadamente.';
-  });
+  for(const k of ['periodo','grupo'])f[k].addEventListener('change',trocarFiltro);
+  botao?.addEventListener('click',()=>atualizar({forcar:true}));
   form.addEventListener('submit',e=>{
     e.preventDefault();
     const f=form.elements;
@@ -131,8 +183,16 @@ function montar(painel,hoje,obterOperacoes=()=>null){
       'Simulação com os valores informados. Confira no ReVar; não inclui multa ou juros.';
     saida.replaceChildren(lista,aviso);
   });
-  exibirPrazo();ajustar();
+  atualizar();
+  return {atualizar,apontarVenda(op){
+    const grupo=grupoDaVenda(op);
+    if(!grupo)return;
+    const mes=op.data.slice(0,7);
+    if(mes!==f.periodo.value||grupo!==f.grupo.value){
+      f.periodo.value=mes;f.grupo.value=grupo;trocarFiltro();
+    }else atualizar();
+  }};
 }
-const api=Object.freeze({calcular,vencimento,montar,sugerir});
+const api=Object.freeze({calcular,vencimento,montar,sugerir,acompanhar});
 if(typeof module==='object'&&module.exports)module.exports=api;else raiz.LicinImpostoVendas=api;
 })(globalThis);
