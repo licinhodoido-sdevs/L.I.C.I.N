@@ -1,9 +1,9 @@
 .oportunidades { padding: 16px; margin-bottom: 16px; }
 .oportunidades .cartao-topo { flex-wrap: wrap; }
-.oportunidades [data-revisar-caixa] { color: var(--destaque-vinho); font-size: .88rem; }
+.oportunidades [data-revisar-caixa] { color: var(--texto-vinho,var(--destaque-vinho)); font-size: .88rem; }
 .oportunidades-grade { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); gap: 9px; }
 .oportunidades-grade li { border: 1px solid var(--line); background: var(--subtle); border-radius: 9px; padding: 10px; min-width: 0; }
 .oportunidades-grade li > a { text-decoration: underline; text-underline-offset: .16em; }
 .oportunidades-grade dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 5px; font-size: .82rem; margin: 8px 0 0; }
-.oportunidades-grade dt { color: var(--muted); }
+.oportunidades-grade dt { color: var(--texto-secundario,var(--muted)); }
 .oportunidades-grade dd { margin: 0; overflow-wrap: anywhere; }

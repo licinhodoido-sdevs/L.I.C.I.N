@@ -2,7 +2,7 @@
 .fiscal-acoes :is(h2, h3, p, ul) { margin: 0; }
 .fiscal-acoes h2 { font-size: 1.16rem; }
 .fiscal-acoes h3 { font-size: .97rem; }
-.fiscal-acoes :is(p, label) { color: var(--muted); line-height: 1.45; font-size: .86rem; }
+.fiscal-acoes :is(p, label) { color: var(--texto-secundario,var(--muted)); line-height: 1.45; font-size: .86rem; }
 .fiscal-topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 .fiscal-acoes .tabela-area { border: 1px solid var(--line); border-radius: 8px; }
 .fiscal-acoes th[scope="row"] { text-align: left; }
