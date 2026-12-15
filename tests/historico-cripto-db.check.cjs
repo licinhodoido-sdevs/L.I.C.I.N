@@ -1,0 +1,36 @@
+// Run with PGLITE_PATH set to the installed @electric-sql/pglite package.
+const {PGlite}=require(process.env.PGLITE_PATH);
+const fs=require('node:fs'),assert=require('node:assert/strict');
+(async()=>{
+ const db=new PGlite();
+ const a='11111111-1111-4111-8111-111111111111', b='22222222-2222-4222-8222-222222222222';
+ await db.exec(`create role authenticated; create role anon; create role service_role;
+ create schema auth; create table auth.users(id uuid primary key);
+ insert into auth.users values ('${a}'),('${b}');
+ create function auth.uid() returns uuid language sql stable as 'select nullif(current_setting(''request.jwt.claim.sub'',true),'''')::uuid';
+ grant usage on schema auth to authenticated,anon;
+ create schema licin_privado; grant usage on schema licin_privado to authenticated;`);
+ await db.exec(fs.readFileSync('supabase/historico-cripto.sql','utf8'));
+ const who=async x=>db.exec(`reset role; set role authenticated; set "request.jwt.claim.sub"='${x}';`);
+ const d={moeda:'SOL',tipo:'compra',data:'2026-12-02',quantidade:'1.23456789',preco:'200.23',total:'247.19752861',taxas:null};
+ const id='33333333-3333-4333-8333-333333333333', venda='44444444-4444-4444-8444-444444444444';
+ const save=(id,o)=>db.query('select public.licin_registrar_cripto($1,$2)',[id,JSON.stringify(o)]);
+ const listar=async()=>(await db.query('select public.licin_listar_cripto() as ops')).rows[0].ops;
+ await who(a);
+ await save(id,d); await save(id,d);
+ assert.deepEqual((await listar()).map(o=>o.quantidade),['1.23456789']);
+ await assert.rejects(save(id,{...d,total:'248'}),/Identificador/);
+ await assert.rejects(save(venda,{...d,tipo:'venda',quantidade:'1.23456790'}),/Saldo insuficiente/);
+ await assert.rejects(save(venda,{...d,tipo:'venda',data:'2026-12-01'}),/Saldo insuficiente/);
+ await save(venda,{...d,tipo:'venda'});
+ assert.equal((await listar()).length,2);
+ assert.equal((await listar())[0].taxas,null);
+ assert.equal((await listar())[0].total,'247.19752861');
+ await assert.rejects(db.query('update licin_privado.operacoes_cripto set moeda=$1',['BTC']),/permission denied/);
+ await who(b);assert.deepEqual(await listar(),[]);
+ assert.equal((await db.query('select count(*)::int as n from licin_privado.operacoes_cripto')).rows[0].n,0);
+ await assert.rejects(db.query("insert into licin_privado.operacoes_cripto(usuario,id,moeda,tipo,data,quantidade,preco,total) values ($1,$2,'BTC','compra','2026-12-02',1,1,1)",[a,id]),/permission denied|row-level/);
+ await db.exec('reset role; set role anon;');
+ await assert.rejects(listar(),/permission denied/);
+ await db.close();console.log('Postgres: precisão, ordem, duplicação, venda total e isolamento verificados');
+})().catch(e=>{console.error(e);process.exitCode=1;});

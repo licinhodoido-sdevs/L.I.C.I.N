@@ -101,6 +101,7 @@
       }
       balanceamento.conectar(conectado);
       cripto.conectar(conectado);
+      historicoCripto.conectar(conectado);
       exportacaoAnual.atualizar();
       atualizarEstadoConexao();
       $('estado-dados').textContent = conectado
@@ -161,6 +162,10 @@
       const rendaFixa=dados.rendaFixa.reduce((total,op)=>total+LicinRendaFixa.calcular(op).bruto,0);
       balanceamento.atualizar({acoes:valor,renda_fixa:rendaFixa,btc:valorBitcoin});
     },
+  });
+
+  const historicoCripto = LicinCripto.montarHistorico({
+    painel:$('historico-cripto'),ler:nuvem.lerHistoricoCripto,salvar:nuvem.salvarOperacaoCripto,aoMudar:cripto.definirSaldos,
   });
 
   const agendaCarteira = LicinCalendarioCarteira.montar({painel:$('agenda-carteira')});

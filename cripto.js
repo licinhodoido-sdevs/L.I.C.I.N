@@ -22,11 +22,95 @@ function posicoes(quantidades,precos){
     return {moeda,quantidade,preco,valor:quantidade===0?0:quantidade==null||preco==null?null:Math.round(quantidade*preco*100)/100};
   });
 }
+function validarOperacao(d) {
+  const moeda=String(d.moeda??'').trim().toUpperCase(), tipo=d.tipo, data=d.data;
+  if(!/^[A-Z0-9][A-Z0-9.-]{0,14}$/.test(moeda)||!/[A-Z]/.test(moeda)||!['compra','venda'].includes(tipo))throw new Error('Confira o código da moeda e o tipo de operação.');
+  if(typeof data!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(data)||!Number.isFinite(Date.parse(data))||new Date(data).toISOString().slice(0,10)!==data||data<'1900-01-01')throw new Error('Informe uma data válida.');
+  function decimal(chave,zero=false){
+    const v=String(d[chave]??'').trim().replace(',','.');
+    if(zero&&v==='')return null;
+    if(!/^\d{1,12}(?:\.\d{1,8})?$/.test(v)||(!zero&&Number(v)<=0))throw new Error('Confira a quantidade, o preço, o total e a taxa. Use até oito casas decimais.');
+    return v;
+  }
+  return {moeda,tipo,data,quantidade:decimal('quantidade'),preco:decimal('preco'),total:decimal('total'),taxas:decimal('taxas',true)};
+}
+const escala=100000000n;
+const decimas=v=>{const [a,b='']=String(v).split('.');return BigInt(a)*escala+BigInt(b.padEnd(8,'0'));};
+function saldosHistorico(ops){
+  const saldos=new Map();
+  for(const {moeda,tipo,quantidade} of ops)saldos.set(moeda,(saldos.get(moeda)??0n)+(tipo==='compra'?1n:-1n)*decimas(quantidade));
+  return Object.fromEntries([...saldos].map(([m,v])=>{
+    const n=v<0n?-v:v;
+    return [m,(v<0n?'-':'')+(n/escala)+'.'+String(n%escala).padStart(8,'0')];
+  }));
+}
+function combinarSaldos(manuais,saldos){
+  return Object.fromEntries(ativos.map(m=>[m,Object.hasOwn(saldos,m.toUpperCase())?saldos[m.toUpperCase()]:manuais[m]]));
+}
+function montarHistorico({painel,ler,salvar,aoMudar}){
+  const form=painel.querySelector('form'),btn=form.querySelector('button'), tabela=painel.querySelector('tbody');
+  const status=painel.querySelector('[data-status]'), resumo=painel.querySelector('[data-resumo]');
+  const valor=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2,maximumFractionDigits:8});
+  let sessao=0,ativa=false,ocupado=false,pendente=null,carregado=false;
+  function mostrar(ops){
+    tabela.replaceChildren();
+    const saldos=saldosHistorico(ops);
+    resumo.textContent=ops.length?ops.length+' operações · '+Object.entries(saldos).sort().map(([m,v])=>m+' '+quant.format(Number(v))).join(' · '):'Nenhuma operação de cripto registrada.';
+    for(const o of [...ops].reverse()){
+      const t=tabela.insertRow();
+      for(const v of [o.data.split('-').reverse().join('/'),o.moeda,o.tipo==='venda'?'Venda':'Compra',quant.format(Number(o.quantidade)),valor.format(Number(o.preco)),valor.format(Number(o.total)),o.taxas==null?'Não informadas':valor.format(Number(o.taxas))])t.insertCell().textContent=v;
+    }
+    aoMudar(saldos);
+  }
+  async function atualizar(atual){
+    const ops=await ler();
+    if(atual!==sessao)return false;
+    mostrar(ops);
+    carregado=true;
+    return true;
+  }
+  async function conectar(conectada){
+    if(ativa===conectada)return;
+    ativa=conectada;
+    const atual=++sessao; carregado=false;ocupado=false;pendente=null;
+    painel.hidden=!ativa;btn.disabled=true;form.reset();mostrar([]);
+    if(!ativa){status.textContent='';return;}
+    status.textContent='Carregando seu histórico…';
+    try{if(await atualizar(atual)){status.textContent='';btn.disabled=false;}}
+    catch{if(atual===sessao)status.textContent='Não foi possível carregar o histórico de cripto. Recarregue para tentar de novo.';}
+  }
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();
+    if(!ativa||ocupado||!carregado)return;
+    let d;
+    try{d=validarOperacao(Object.fromEntries(new FormData(form)));}
+    catch(e){status.textContent=e.message;return;}
+    const chave=JSON.stringify(d);if(pendente?.chave!==chave)pendente={chave,id:crypto.randomUUID()};
+    ocupado=true;btn.disabled=true;const atual=sessao;
+    try{
+      await salvar(d,pendente.id);
+      if(await atualizar(atual)){pendente=null;form.reset();status.textContent='Operação salva.';}
+    }catch(e){if(atual===sessao)status.textContent=e.message?.includes('Saldo insuficiente')?'Saldo insuficiente no histórico para essa venda. Confira se as compras anteriores já estão registradas.':'Não foi possível confirmar a gravação. Tente novamente sem mudar os dados para evitar duplicação.';}
+    finally{if(atual===sessao){ocupado=false;btn.disabled=false;}}
+  });
+  return {conectar};
+}
 function montar({painel,form,corpo,status,ler,salvar,emBitcoin}){
   let conta=false,config={},precos={},sessao=0,consulta=0,quando=0,carregando=false;
   const enviar=form.querySelector('button');
+  let saldos={};
+  const indica=document.getElementById('origem-saldo-cripto');
+  function definirSaldos(novos){
+    saldos=novos;
+    for(const m of ativos)form.elements[m].readOnly=Object.hasOwn(saldos,m.toUpperCase());
+    const calculadas=ativos.filter(m=>form.elements[m].readOnly);
+    if(indica)indica.textContent=calculadas.length?'Calculado pelo histórico em Lançamentos: '+calculadas.map(m=>m.toUpperCase()).join(', ')+'.':'Sem histórico, você pode informar o saldo manualmente.';
+    tabela();
+  }
   function tabela(){
-    const linhas=posicoes(config,precos);
+    const efetivos=combinarSaldos(config,saldos);
+    for(const m of ativos)if(form.elements[m].readOnly)form.elements[m].value=efetivos[m];
+    const linhas=posicoes(efetivos,precos);
     corpo.innerHTML=linhas.map(p=>`<tr><th scope="row">${p.moeda.toUpperCase()}</th><td>${p.quantidade==null?'Não informado':quant.format(p.quantidade)}</td><td class="cotacao-destaque">${p.preco==null?'—':brl.format(p.preco)}</td><td>${p.valor==null?'—':brl.format(p.valor)}</td></tr>`).join('');
     emBitcoin(linhas[0].valor);
   }
@@ -70,15 +154,15 @@ function montar({painel,form,corpo,status,ler,salvar,emBitcoin}){
   form.addEventListener('submit',async e=>{
     e.preventDefault();if(!conta||enviar.disabled)return;
     const atual=sessao;
-    const nova=Object.fromEntries(ativos.map(m=>[m,form.elements[m].value||null]));
+    const nova=Object.fromEntries(ativos.map(m=>[m,form.elements[m].readOnly?(config[m]??null):(form.elements[m].value||null)]));
     if(ativos.some(m=>nova[m]!=null&&!/^\d{1,9}(?:\.\d{1,8})?$/.test(nova[m]))){status.textContent='Use até oito casas decimais.';return;}
     enviar.disabled=true;
     try{await salvar(nova);if(atual!==sessao)return;config=nova;tabela();status.textContent='Quantidades salvas.';consultar();}
     catch{if(atual===sessao)status.textContent='Não foi possível salvar suas quantidades.';}
     finally{if(atual===sessao)enviar.disabled=false;}
   });
-  return {conectar,consultar};
+  return {conectar,consultar,definirSaldos};
 }
-const api=Object.freeze({cotacoes,posicoes,montar});
+const api=Object.freeze({cotacoes,posicoes,montar,validarOperacao,saldosHistorico,combinarSaldos,montarHistorico});
 if(typeof module==='object'&&module.exports)module.exports=api;else raiz.LicinCripto=api;
 })(globalThis);
