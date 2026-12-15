@@ -3,7 +3,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 9px;
-  color: var(--muted);
+  color: var(--texto-secundario,var(--muted));
   font-size: .8rem;
 }
 .area > .lg-faixa {
@@ -15,13 +15,13 @@
   background: var(--bg);
 }
 .lg-faixa-titulo { color: var(--ink); font-weight: 600; }
-.lg-faixa-valor { color: var(--destaque-vinho); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lg-faixa-valor { color: var(--texto-vinho,var(--destaque-vinho)); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lg-faixa-status { font-size: .74rem; }
 .lg-painel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
 .lg-cartao { min-width: 0; padding: 18px; }
 .lg-topo, .lg-cotacao { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
 .lg-topo h3 { margin: 0; font-size: 1rem; }
-.lg-par, .lg-fonte, .lg-referencia, .lg-data { color: var(--muted); font-size: .8rem; }
+.lg-par, .lg-fonte, .lg-referencia, .lg-data { color: var(--texto-secundario,var(--muted)); font-size: .8rem; }
 .lg-cotacao { margin-top: 9px; }
 .lg-valor { font-size: clamp(1.2rem, 3vw, 1.75rem); font-variant-numeric: tabular-nums; }
 .lg-variacao { font-size: .81rem; font-weight: 600; }
@@ -29,17 +29,17 @@
 .lg-data { display: block; margin-top: 4px; }
 .lg-detalhes { display: flex; flex-wrap: wrap; gap: 8px 15px; margin: 13px 0; }
 .lg-detalhes:empty { display: none; }
-.lg-detalhes dt { color: var(--muted); font-size: .75rem; }
+.lg-detalhes dt { color: var(--texto-secundario,var(--muted)); font-size: .75rem; }
 .lg-detalhes dd { margin: 3px 0 0; font-size: .84rem; font-variant-numeric: tabular-nums; }
 .lg-fonte { margin-top: 10px; }
 .lg-fonte summary { cursor: pointer; width: fit-content; }
 .lg-fonte[open] summary { margin-bottom: 5px; }
-.lg-fonte a { color: var(--destaque-vinho); text-decoration: underline; text-underline-offset: 2px; }
+.lg-fonte a { color: var(--texto-vinho,var(--destaque-vinho)); text-decoration: underline; text-underline-offset: 2px; }
 .lg-grafico, .lg-agenda { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .lg-periodos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-.lg-periodos button { color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 7px 3px; font-size: .78rem; white-space: nowrap; }
-.lg-periodos button[aria-pressed="true"] { color: var(--destaque-vinho); border-color: var(--destaque-vinho); background: var(--subtle); font-weight: 600; }
-.lg-grafico-saida { margin-top: 9px; min-height: 110px; color: var(--muted); font-size: .83rem; }
+.lg-periodos button { color: var(--texto-secundario,var(--muted)); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 7px 3px; font-size: .78rem; white-space: nowrap; }
+.lg-periodos button[aria-pressed="true"] { color: var(--texto-vinho,var(--destaque-vinho)); border-color: var(--destaque-vinho); background: var(--subtle); font-weight: 600; }
+.lg-grafico-saida { margin-top: 9px; min-height: 110px; color: var(--texto-secundario,var(--muted)); font-size: .83rem; }
 .lg-grafico-saida svg, .lg-widget { display: block; width: 100%; }
 .lg-grafico-saida svg text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .lg-grade { stroke: var(--line); stroke-width: 1; }
@@ -48,7 +48,7 @@
 .lg-widget { height: 180px; border: 0; border-radius: 6px; }
 .lg-leitura, .lg-grafico-nota { margin: 6px 0 0; font-size: .76rem; }
 .lg-leitura { color: var(--ink); font-variant-numeric: tabular-nums; }
-.lg-grafico-nota { color: var(--muted); }
+.lg-grafico-nota { color: var(--texto-secundario,var(--muted)); }
 .lg-grafico-nota:empty { display: none; }
 .lg-agenda h4 { margin: 0; font-size: .9rem; }
 .lg-cenarios { display: grid; gap: 8px; list-style: none; margin: 9px 0; padding: 0; }
@@ -62,7 +62,7 @@
   background: linear-gradient(90deg, var(--gold) var(--probabilidade), var(--line) var(--probabilidade));
 }
 .lg-reunioes { display: grid; gap: 4px; margin: 7px 0; padding-inline-start: 17px; font-size: .82rem; }
-.lg-agenda-link { color: var(--destaque-vinho); font-size: .76rem; text-decoration: underline; text-underline-offset: 2px; }
+.lg-agenda-link { color: var(--texto-vinho,var(--destaque-vinho)); font-size: .76rem; text-decoration: underline; text-underline-offset: 2px; }
 @media (max-width: 690px) {
   .lg-painel { grid-template-columns: minmax(0, 1fr); }
 }

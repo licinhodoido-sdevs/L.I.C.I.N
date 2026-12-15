@@ -23,7 +23,7 @@
 }
 .av-data span {
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--texto-secundario,var(--muted));
   font: 650 9px/1.25 system-ui, sans-serif;
   letter-spacing: .1em;
 }
@@ -32,7 +32,7 @@
 .av-ident strong, .av-aviso-topo strong { font-size: .95rem; }
 .av-valor, .av-total { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
 .av-valor { font-weight: 620; white-space: nowrap; font-size: .93rem; }
-.av-ident small, .av-total small, .av-aviso small, .av-nota, .av-contexto, .av-vazio { color: var(--muted); }
+.av-ident small, .av-total small, .av-aviso small, .av-nota, .av-contexto, .av-vazio { color: var(--texto-secundario,var(--muted)); }
 .av-nota { display: block; margin-top: 9px; }
 .av-contexto, .av-vazio { font-size: .88rem; line-height: 1.5; }
 .av-agenda { padding: clamp(15px, 3vw, 28px); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
@@ -47,7 +47,7 @@
 .av-mensal tfoot :is(th, td) { color: var(--ink); font-weight: 650; border-top: 1px solid var(--line); }
 .av-detalhes { margin-top: 12px; }
 .av-detalhes summary { cursor: pointer; width: fit-content; color: var(--ink); padding: 6px 0; }
-.av-detalhes summary span { color: var(--muted); }
+.av-detalhes summary span { color: var(--texto-secundario,var(--muted)); }
 .av-painel { padding: 0; }
 .av-preferencias { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }
 .av-preferencias legend { padding: 0 5px; font-weight: 600; font-size: .91rem; }
@@ -67,7 +67,7 @@
 }
 .av-aviso { display: grid; gap: 5px; padding: 14px 0; }
 .av-aviso-topo { display: flex; align-items: baseline; justify-content: space-between; }
-.av-aviso-topo span { color: var(--muted); font-size: .82rem; }
+.av-aviso-topo span { color: var(--texto-secundario,var(--muted)); font-size: .82rem; }
 .av-leitura { margin-top: 4px; justify-self: start; font-size: .8rem; cursor: pointer; }
 .av-leitura:hover { border-color: var(--destaque-vinho); }
 @media (max-width: 500px) {
@@ -78,4 +78,4 @@
 .av-rendimento { background: var(--subtle); border: 1px solid var(--line); border-radius: 8px; padding: .7rem .9rem; }
 .av-rendimento strong { color: var(--verde-cotacao); font-size: 1.12em; }
 
-.av-codigos { display: block; color: var(--muted); font-size: .75em; }
+.av-codigos { display: block; color: var(--texto-secundario,var(--muted)); font-size: .75em; }
