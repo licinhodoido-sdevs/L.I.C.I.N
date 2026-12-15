@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest?v=0.0.34" crossorigin="use-credentials">
   <link rel="icon" href="icons/licin-192.png?v=0.1.1" type="image/png">
   <link rel="apple-touch-icon" href="icons/licin-apple-180.png?v=0.1.1" sizes="180x180">
-  <link rel="stylesheet" href="estilos.css?v=0.0.36">
+  <link rel="stylesheet" href="estilos.css?v=0.0.40">
   <link rel="stylesheet" href="avisos.css?v=0.0.39">
   <link rel="stylesheet" href="taca.css">
   <link rel="stylesheet" href="mercado-global.css?v=0.0.34">
@@ -62,7 +62,8 @@
   <script src="nuvem.js?v=0.0.34" defer></script>
   <script src="posicoes.js?v=0.0.37" defer></script>
   <script src="recuperar.js?v=0.0.34" defer></script>
-  <script src="app.js?v=0.0.38" defer></script>
+  <script src="concentracao.js?v=0.0.40" defer></script>
+  <script src="app.js?v=0.0.40" defer></script>
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -109,7 +110,7 @@
           <button type="button" class="icon-btn sino" id="sino" title="Notificações de proventos" aria-label="Notificações de proventos" aria-haspopup="dialog"><svg><use href="#i-bell"/></svg><span id="contador" hidden></span></button>
           <button type="button" class="btn principal" data-novo><svg><use href="#i-plus"/></svg>Novo lançamento</button>
         </div>
-        <span class="versao" aria-label="Versão 0.0.39">v0.0.39</span>
+        <span class="versao" aria-label="Versão 0.0.40">v0.0.40</span>
       </header>
       <main id="conteudo">
         <section id="carteira-entrada" aria-labelledby="titulo-entrada">
@@ -171,7 +172,10 @@
           </div>
 
           <article class="cartao alocacao-cartao">
-            <header class="cartao-topo"><div><h2>Alocação por ativo</h2><p>Participação no custo em carteira</p></div><a class="text-link" href="#ativos">Ver posições <svg><use href="#i-seta"/></svg></a></header>
+            <header class="cartao-topo"><div><h2>Alocação da carteira</h2><p id="alocacao-contexto">Participação no custo em carteira</p></div><a class="text-link" href="#ativos">Ver posições <svg><use href="#i-seta"/></svg></a></header>
+            <label class="alocacao-modo">Agrupar por <select id="alocacao-modo">
+              <option value="ativo">Ativo</option><option value="empresa">Empresa</option><option value="setor">Setor</option>
+            </select></label>
             <div id="alocacao"></div>
           </article>
         </section>

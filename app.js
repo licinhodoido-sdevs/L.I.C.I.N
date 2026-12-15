@@ -383,7 +383,82 @@
     $(id).className = classeSinal(n);
   }
 
+  let cadastroAlocacao=null, consultaAlocacao=null, ultimaAlocacao=null;
+  const seletorAlocacao=$('alocacao-modo');
+  const coresAlocacao=['#d4af37','#a8576a','#547e9e','#568974','#aa7656','#805989','#7e7d4c','#aa6865'];
+  seletorAlocacao.addEventListener('change',()=>{
+    if(ultimaAlocacao)apresentarAlocacao(...ultimaAlocacao);
+  });
+  function renderConcentracao(posicoes,modo) {
+    const raiz=$('alocacao');
+    raiz.replaceChildren();
+    if(!posicoes.length){raiz.textContent='Nenhuma posição na B3 em carteira.';return;}
+    if(!cadastroAlocacao){
+      raiz.textContent='Carregando o cadastro das empresas…';
+      if(!consultaAlocacao){
+        consultaAlocacao=fetch('dados/empresas.json',{credentials:'omit',signal:AbortSignal.timeout(8000)})
+          .then(r=>{if(!r.ok)throw Error('Cadastro indisponível.');return r.json();})
+          .then(base=>{
+            if(!base?.tickers||!base?.empresas)throw Error('Cadastro inválido.');
+            cadastroAlocacao=base;
+            if(ultimaAlocacao&&seletorAlocacao.value!=='ativo')apresentarAlocacao(...ultimaAlocacao);
+          })
+          .catch(()=>{if(seletorAlocacao.value!=='ativo')raiz.textContent='Não foi possível carregar o cadastro. Troque a visão para tentar de novo.';})
+          .finally(()=>{consultaAlocacao=null;});
+      }
+      return;
+    }
+    const {total,grupos,incompleto}=LicinConcentracao.agrupar(posicoes,cadastroAlocacao,modo);
+    if(incompleto){raiz.textContent='Aguardando cotações da B3 para calcular os pesos.';return;}
+    if(!(total>0)){raiz.textContent='Nenhuma posição na B3 em carteira.';return;}
+    const container=document.createElement('div');
+    container.className='concentracao-grade';
+    const figura=document.createElement('div');
+    figura.className='concentracao-anel';
+    figura.setAttribute('aria-hidden','true');
+    const centro=document.createElement('span');
+    centro.textContent=valor(total);
+    figura.append(centro);
+    const detalhe=document.createElement('p');
+    detalhe.className='alocacao-detalhe';
+    detalhe.setAttribute('aria-live','polite');
+    detalhe.textContent='Toque num item para ver quais ativos entram.';
+    const legenda=document.createElement('div');
+    legenda.className='concentracao-lista';
+    let soma=0;
+    const fatias=grupos.map((g,i)=>{
+      const cor=coresAlocacao[i%coresAlocacao.length],peso=g.valor/total,inicio=soma;
+      soma+=peso;
+      const botao=document.createElement('button');
+      botao.type='button';
+      botao.setAttribute('aria-pressed','false');
+      const marcador=document.createElement('i');
+      marcador.style.background=cor;
+      marcador.setAttribute('aria-hidden','true');
+      const nome=document.createElement('span');
+      nome.textContent=g.nome;
+      const cifras=document.createElement('strong');
+      const medidas=valor(g.valor)+' · '+percentual.format(peso);
+      cifras.textContent=medidas;
+      botao.append(marcador,nome,cifras);
+      botao.addEventListener('click',()=>{
+        for (const b of legenda.querySelectorAll('[aria-pressed="true"]')) b.setAttribute('aria-pressed','false');
+        botao.setAttribute('aria-pressed','true');
+        detalhe.textContent=g.nome+' · '+medidas+' · '+g.tickers.join(', ');
+      });
+      legenda.append(botao);
+      return cor+' '+(inicio*100)+'% '+(i===grupos.length-1?100:soma*100)+'%';
+    });
+    figura.style.background='conic-gradient('+fatias.join(',')+')';
+    container.append(figura,legenda);
+    raiz.append(container,detalhe);
+  }
+
   function apresentarAlocacao(posicoes, cdbs, custoTotal) {
+    ultimaAlocacao=[posicoes,cdbs,custoTotal];
+    const modo=seletorAlocacao.value;
+    $('alocacao-contexto').textContent=modo==='ativo'?'Participação no custo em carteira':'Peso pelo valor atual das posições na B3. Não inclui CDB, cripto nem caixa.';
+    if(modo!=='ativo'){renderConcentracao(posicoes,modo);return;}
     const grupos = new Map(posicoes.map(p => [p.ticker, p.custo]));
     for (const { operacao, calculo } of cdbs) {
       const chave = 'CDB · ' + operacao.emissor;
@@ -513,7 +588,11 @@
     const carteira = carteiraAtual();
     const posicoes = carteira.posicoes.filter(p => p.quantidade > 0);
     const cdbs = dados.rendaFixa.map(operacao => ({ operacao, calculo: LicinRendaFixa.calcular(operacao) }));
-    mostrarValores(carteira, posicoes, cdbs);
+    const custoTotal=mostrarValores(carteira, posicoes, cdbs);
+    const assinaturaAlocacao=p=>JSON.stringify(p.map(x=>[x.ticker,x.valor]).sort());
+    const mudou=!ultimaAlocacao||assinaturaAlocacao(ultimaAlocacao[0])!==assinaturaAlocacao(posicoes);
+    ultimaAlocacao=[posicoes,cdbs,custoTotal];
+    if(seletorAlocacao.value!=='ativo'&&mudou)apresentarAlocacao(...ultimaAlocacao);
     const porTicker = new Map(posicoes.map(p => [p.ticker, p]));
     for (const linha of $('posicoes').querySelectorAll('[data-ticker-posicao]')) {
       const p = porTicker.get(linha.dataset.tickerPosicao);

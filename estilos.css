@@ -324,3 +324,15 @@ dialog::backdrop { background: #120810b0; }
 .pat-dia-reais:not([hidden]) { font-size:.78rem; font-weight:700; line-height:1.1; color:#e8bfd1; }
 .pat-dia-reais[data-estado="alta"] { color:#b9edc7; }
 .pat-dia-reais[data-estado="queda"] { color:#ffbec9; }
+
+.alocacao-modo { display:flex; align-items:center; flex-wrap:wrap; gap:.65rem; margin-bottom:.75rem; }
+.alocacao-modo select { min-height:34px; padding:4px 9px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--ink); }
+.concentracao-grade { display:grid; grid-template-columns:150px minmax(0,1fr); gap:16px; align-items:start; }
+.concentracao-anel { display:grid; place-items:center; width:150px; aspect-ratio:1; border-radius:50%; margin:auto; }
+.concentracao-anel span { width:74%; aspect-ratio:1; display:grid; place-items:center; border-radius:50%; background:var(--panel); font-size:.82rem; font-weight:700; text-align:center; overflow-wrap:anywhere; }
+.concentracao-lista { display:grid; gap:4px; min-width:0; }
+.concentracao-lista button { display:grid; grid-template-columns:10px minmax(0,1fr) auto; align-items:center; gap:8px; padding:7px; border:1px solid transparent; border-radius:7px; color:var(--ink); background:transparent; text-align:left; overflow-wrap:anywhere; }
+.concentracao-lista button:hover, .concentracao-lista button[aria-pressed="true"] { border-color:var(--line); background:var(--subtle); }
+.concentracao-lista strong { font-size:.82rem; font-variant-numeric:tabular-nums; }
+.concentracao-lista i { width:9px; height:9px; border-radius:50%; }
+@media(max-width:560px){ .concentracao-grade { grid-template-columns:minmax(0,1fr); } }
