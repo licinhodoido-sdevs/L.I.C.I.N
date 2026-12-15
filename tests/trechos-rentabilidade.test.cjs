@@ -29,3 +29,12 @@ test('com um dia sem fechamento, plota antes e depois sem unir a lacuna',()=>{
  assert.match(G.caminhoTrechos(s.curvas[0],i=>i,v=>v,s.inicios),/^M0.*L1.*M3.*L4/);
 });
 function dados(pontos){return [{nome:'Minha carteira na B3',pontos},{nome:'CDI',pontos:datas.map((data,i)=>({data,indice:100+i}))}];}
+test('AMOB3 usa quantidade agrupada na primeira cotação pós-grupamento sem editar o lançamento',()=>{
+ const evento={classe:'evento_acao',tipo:'grupamento',ticker:'AMOB3',data:'2025-05-30',quantidadeAnterior:150,quantidadePosterior:3};
+ const efetivo=C.alinharEventosCotacao([evento])[0];
+ assert.equal(efetivo.data,'2025-05-29');assert.equal(evento.data,'2025-05-30');
+ assert.equal(C.alinharEventosCotacao([{...evento,ticker:'OUTR3'}])[0].data,'2025-05-30');
+ assert.equal(C.alinharEventosCotacao([{...evento,quantidadePosterior:2}])[0].data,'2025-05-30');
+ const anterior=150*.24,vDepois=efetivo.quantidadePosterior*12;
+ assert.equal(vDepois/anterior-1,0);
+});

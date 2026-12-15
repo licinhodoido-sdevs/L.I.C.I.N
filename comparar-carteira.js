@@ -6,6 +6,18 @@
   function tickerFechamento(ticker,data){
     return data>='2024-11-18'&&Object.hasOwn(isa,ticker)?isa[ticker]:ticker;
   }
+  // O aviso aos acionistas da Automob fixa 29/05/2025 como o primeiro
+  // pregão do grupamento 50:1. Uma baixa do dia seguinte pode ser a data
+  // operacional do extrato; alinhar apenas a quantidade usada no gráfico.
+  function alinharEventosCotacao(operacoes){
+    return operacoes.map(op=>{
+      if(op.classe==='evento_acao'&&op.tipo==='grupamento'&&op.ticker==='AMOB3'&&
+        op.data==='2025-05-30'&&Number.isFinite(op.quantidadeAnterior)&&op.quantidadeAnterior>0&&
+        Number.isFinite(op.quantidadePosterior)&&Math.abs(op.quantidadeAnterior/50-op.quantidadePosterior)<1e-8)
+        return {...op,data:'2025-05-29'};
+      return op;
+    });
+  }
   function indiceCarteira(serie){
     const inicio=serie.findIndex(p=>p.valor>0&&!p.situacao);
     const base=serie.map((p,i)=>i<inicio||inicio<0?{...p,valor:null}:p.situacao?{...p,valor:null}:p);
@@ -57,11 +69,12 @@
           precos.set(ticker+data,centavos/100);
       }).catch(()=>{});
     })));
+    const comDatasDeMercado=alinharEventosCotacao(acoes);
     const entradas=acoes.filter(op=>op.classe==='acao');
     const liquidos=proventos.filter(raiz.LicinRecebidos.valido);
     let anterior='',tinhaPosicao=false;
     const serie=datas.map(data=>{
-      const ops=acoes.filter(o=>o.data<=data);
+      const ops=comDatasDeMercado.filter(o=>o.data<=data);
       const saldos=raiz.LicinCarteira.calcular(ops,{}, {permitirSemCotacao:true}).posicoes.filter(p=>p.quantidade>0);
       const incompleta=saldos.some(p=>!precos.has(tickerFechamento(p.ticker,data)+data));
       const valor=incompleta?null:saldos.reduce((s,p)=>s+p.quantidade*precos.get(tickerFechamento(p.ticker,data)+data),0);
@@ -76,5 +89,5 @@
     const carteira=indiceCarteira(serie);
     return [{nome:'Minha carteira na B3',pontos:carteira},...referencias];
   }
-  raiz.LicinCompararCarteira=Object.freeze({montar,tickerFechamento,indiceCarteira});
+  raiz.LicinCompararCarteira=Object.freeze({montar,tickerFechamento,indiceCarteira,alinharEventosCotacao});
 })(globalThis);
