@@ -55,6 +55,7 @@
 .av-tipos label, .av-filtro { display: flex; align-items: center; gap: .5rem; font-size: .9rem; }
 .av-tipos input { width: 16px; height: 16px; margin: 0; accent-color: var(--wine); }
 .av-filtro { flex-wrap: wrap; }
+.av-agenda-filtros { display: flex; flex-wrap: wrap; column-gap: 16px; }
 .av-agenda .av-filtro { margin: 0 0 12px; }
 .av-filtro select, .av-leitura {
   min-height: 34px;
