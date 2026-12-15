@@ -68,3 +68,10 @@ Para rodar os testes locais, execute `node --test`.
 | Infraestrutura | App web instalável no GitHub Pages, Supabase Auth e acesso por proprietário | Next.js e garantia de disponibilidade do plano Supabase |
 
 O [briefing original](docs/briefing-original.md) contém as fases completas.
+
+
+### Comparar rentabilidade por categoria
+
+No gráfico de comparação, use os seletores perto de **Ano** para mostrar a carteira inteira, uma classe de ativos e incluir ou retirar os proventos creditados. O modo com proventos mede o retorno econômico; ele não lança reinvestimentos no seu extrato. Compras, aplicações e vendas são descontadas como fluxos.
+
+Criptomoedas são agrupadas e valorizadas por fechamentos diários em reais; os comparativos continuam nas datas de referência dos índices. CDB usa os valores de aplicação e os saldos nas datas registradas, sem projetar rendimento diário. Se faltarem preços ou saldos, a leitura parcial agrega somente os componentes observados nas duas pontas de cada trecho; tanto a composição quanto a cobertura podem variar. Caixa tático não entra no gráfico.

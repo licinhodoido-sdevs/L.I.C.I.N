@@ -90,7 +90,7 @@
     if(!linhaVisivel||ativos>1||marco&&marco!==datas[0]){
       cobertura.hidden=false;
       cobertura.textContent=!linhaVisivel
-        ? (series[0].pontos.every(p=>p.situacao==='sem-posicao')?'Sem posição na B3 neste período.':'Minha carteira: histórico insuficiente para desenhar a linha neste período.')
+        ? (series[0].pontos.every(p=>p.situacao==='sem-posicao')?'Sem posição nessa categoria neste período.':'Minha carteira: histórico insuficiente para desenhar a linha neste período.')
         : ativos>1?'A carteira recomeça em 0% depois de ficar sem posição ou sem dados; os trechos anteriores continuam visíveis.'
         :'Comparação da carteira a partir de '+dia.format(new Date(marco+'T12:00:00Z'))+', primeira data com histórico comum.';
     }
@@ -118,7 +118,7 @@
         const valor = document.createElement('strong');
         valor.className = v > 0 ? 'positivo' : v < 0 ? 'negativo' : '';
         const a=s.pontos.find(p=>p.data===datas[i]), b=s.pontos.find(p=>p.data===datas[j]);
-        const delta = v==null ? '' : s.nome==='Minha carteira na B3' && Number.isFinite(a?.resultadoAcumulado) && Number.isFinite(b?.resultadoAcumulado)
+        const delta = v==null ? '' : indice===0 && Number.isFinite(a?.resultadoAcumulado) && Number.isFinite(b?.resultadoAcumulado)
           ? reais.format(b.resultadoAcumulado-a.resultadoAcumulado)+' · ' :
           ['Ibovespa','IFIX'].includes(s.nome) && Number.isFinite(a?.indice) && Number.isFinite(b?.indice)
           ? pontos.format(b.indice-a.indice)+' pts · ' : '';

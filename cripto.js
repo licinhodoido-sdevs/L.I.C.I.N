@@ -52,7 +52,9 @@ function montarHistorico({painel,ler,salvar,aoMudar}){
   const status=painel.querySelector('[data-status]'), resumo=painel.querySelector('[data-resumo]');
   const valor=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2,maximumFractionDigits:8});
   let sessao=0,ativa=false,ocupado=false,pendente=null,carregado=false;
+  let operacoes=[];
   function mostrar(ops){
+    operacoes=ops;
     tabela.replaceChildren();
     const saldos=saldosHistorico(ops);
     resumo.textContent=ops.length?ops.length+' operações · '+Object.entries(saldos).sort().map(([m,v])=>m+' '+quant.format(Number(v))).join(' · '):'Nenhuma operação de cripto registrada.';
@@ -65,8 +67,8 @@ function montarHistorico({painel,ler,salvar,aoMudar}){
   async function atualizar(atual){
     const ops=await ler();
     if(atual!==sessao)return false;
-    mostrar(ops);
     carregado=true;
+    mostrar(ops);
     return true;
   }
   async function conectar(conectada){
@@ -93,7 +95,7 @@ function montarHistorico({painel,ler,salvar,aoMudar}){
     }catch(e){if(atual===sessao)status.textContent=e.message?.includes('Saldo insuficiente')?'Saldo insuficiente no histórico para essa venda. Confira se as compras anteriores já estão registradas.':'Não foi possível confirmar a gravação. Tente novamente sem mudar os dados para evitar duplicação.';}
     finally{if(atual===sessao){ocupado=false;btn.disabled=false;}}
   });
-  return {conectar};
+  return {conectar,operacoes:()=>carregado?operacoes.slice():null};
 }
 function montar({painel,form,corpo,status,ler,salvar,emBitcoin}){
   let conta=false,config={},precos={},sessao=0,consulta=0,quando=0,carregando=false;
