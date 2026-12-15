@@ -58,7 +58,7 @@ jobs:
       - name: Atualizar anúncios de proventos no RI
         if: github.event_name == 'schedule' || inputs.atualizar_dados
         run: |
-          python tests/proventos-ri.test.py
+          for teste in tests/proventos-ri*.test.py; do python "$teste" || exit 1; done
           python scripts/atualizar-proventos-ri.py
           git diff --check -- dados/proventos-oficiais.json
 

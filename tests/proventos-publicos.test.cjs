@@ -99,3 +99,20 @@ test('integra apenas linhas válidas do RI, diferencia parcelas e mantém cobert
   assert.ok(r.eventos.every(e=>e.oficial));
   assert.deepEqual(r.fontes.ISAE4,fonte);
 });
+
+test('prazo da Cemig não vira data de pagamento em Próximos ou no sininho',()=>{
+  const { interpretarRi }=require('../proventos-publicos.js');
+  const url='https://ri.cemig.com.br/docs/Aviso.pdf';
+  const prazo={ticker:'CMIG4',tipo:'JCP',dataCom:'2026-12-22',dataEx:'2026-12-23',limites:['2027-06-30','2027-12-30'],valorPorAcao:0.11359686721,url};
+  const r=interpretarRi({fontes:{CMIG4:{estado:'parcial',consultadoEm:'2026-12-14',url:'https://ri.cemig.com.br/divulgacao-e-resultados/avisos-comunicados-e-fatos-relevantes'}},eventos:[],prazos:[prazo,{...prazo,url:'https://exemplo.com/docs/Aviso.pdf'},{...prazo,limites:['2026-12-21']}]});
+  assert.deepEqual(r.eventos,[]);
+  assert.deepEqual(r.prazos,[prazo]);
+});
+
+test('aviso IPE do Banco do Brasil usa o PDF oficial e retém aprovação explícita',()=>{
+  const { interpretarRi }=require('../proventos-publicos.js');
+  const evento={ticker:'BBAS3',tipo:'JCP',dataCom:'2027-02-10',dataExRi:'2027-02-11',pagamento:'2027-03-10',valorPorAcao:.3,aprovadoEm:'2027-01-20',fonteRi:'https://www.rad.cvm.gov.br/ENET/frmDownloadDocumento.aspx?descTipo=IPE&numProtocolo=1580000'};
+  const r=interpretarRi({fontes:{BBAS3:{estado:'ok',consultadoEm:'2027-02-01',url:'https://ri.bb.com.br/'}},eventos:[evento,{...evento,fonteRi:'https://www.rad.cvm.gov.br/outra-pagina?descTipo=IPE',valorPorAcao:.4}]});
+  assert.equal(r.eventos.length,1);
+  assert.equal(r.eventos[0].aprovadoEm,'2027-01-20');
+});

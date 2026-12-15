@@ -77,6 +77,12 @@
   const fonteCemigPrazo = 'https://ri.cemig.com.br/docs/Aviso-aos-Acionistas-Cemig-2026-12-10-Wcwk7QGf.pdf';
   const fontesRi = Object.freeze({
     CXSE3: fonteCaixa,
+    BBAS3: 'https://ri.bb.com.br/',
+    TAEE3: 'https://ri.taesa.com.br/informacoes-financeiras/dividendos/',
+    TAEE4: 'https://ri.taesa.com.br/informacoes-financeiras/dividendos/',
+    TAEE11: 'https://ri.taesa.com.br/informacoes-financeiras/dividendos/',
+    CMIG4: 'https://ri.cemig.com.br/divulgacao-e-resultados/avisos-comunicados-e-fatos-relevantes',
+    CMIG3: 'https://ri.cemig.com.br/divulgacao-e-resultados/avisos-comunicados-e-fatos-relevantes',
     BBSE3: 'https://www.bbseguridaderi.com.br/servicos-aos-acionistas/dividendos-e-recompras',
     ISAE4: 'https://ri.isaenergiabrasil.com.br/pt/informacoes-financeiras/remuneracao-aos-acionistas',
     ITUB4: 'https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/',
@@ -86,21 +92,37 @@
     if (!Array.isArray(base?.eventos) || typeof base.fontes !== 'object' || !base.fontes) throw Error('Base de RI inválida.');
     const fontes = {}, eventos = new Map();
     for (const [ticker, f] of Object.entries(base.fontes)) {
-      if (!Object.hasOwn(fontesRi,ticker) || f?.url !== fontesRi[ticker] || !['ok','indisponivel'].includes(f.estado)) continue;
+      if (!Object.hasOwn(fontesRi,ticker) || f?.url !== fontesRi[ticker] || !['ok','indisponivel','parcial'].includes(f.estado)) continue;
       fontes[ticker] = {estado:f.estado,consultadoEm:dia(f.consultadoEm),url:f.url};
     }
+    const documentoEmissor = (ticker,url) => {
+      try {
+        const u=new URL(url);
+        if (u.protocol!=='https:' || u.username || u.password || u.port) return false;
+        if (ticker==='BBAS3') return ['www.rad.cvm.gov.br','rad.cvm.gov.br'].includes(u.hostname) &&
+          /^\/enet(?:consulta)?\/frmdownloaddocumento\.aspx$/i.test(u.pathname) && /[?&]descTipo=IPE(?:&|$)/i.test(u.search);
+        if (['TAEE3','TAEE4','TAEE11'].includes(ticker)) return u.hostname==='ri.taesa.com.br' && /^\/wp-content\/uploads\/.+\.pdf$/i.test(u.pathname);
+        if (ticker==='CMIG3' || ticker==='CMIG4') return u.hostname==='ri.cemig.com.br' && /^\/docs\/.+\.pdf$/i.test(u.pathname);
+      } catch {}
+      return false;
+    };
     for (const e of base.eventos) {
-      if (!e || !Object.hasOwn(fontes,e.ticker) || e.fonteRi !== fontes[e.ticker].url ||
+      if (!e || !Object.hasOwn(fontes,e.ticker) || (e.fonteRi !== fontes[e.ticker].url && !documentoEmissor(e.ticker,e.fonteRi)) ||
           !['Dividendo','JCP'].includes(e.tipo) || !dia(e.dataCom) || dia(e.dataCom)!==e.dataCom ||
           !dia(e.pagamento) || dia(e.pagamento)!==e.pagamento || e.pagamento < e.dataCom ||
           !Number.isFinite(e.valorPorAcao) || e.valorPorAcao <= 0 || e.valorPorAcao > 1000000) continue;
       if (e.dataExRi && (dia(e.dataExRi)!==e.dataExRi || e.dataExRi<=e.dataCom || e.dataExRi>e.pagamento)) continue;
       const evento = {ticker:e.ticker,tipo:e.tipo,dataCom:e.dataCom,pagamento:e.pagamento,valorPorAcao:e.valorPorAcao,
-        fonteRi:e.fonteRi,dataExRi:e.dataExRi??null,aprovadoEm:null,oficial:true,
-        avisoValor:e.avisoValor==='A fonte também informa valor atualizado por ação.'?e.avisoValor:null};
+        fonteRi:e.fonteRi,dataExRi:e.dataExRi??null,aprovadoEm:dia(e.aprovadoEm),oficial:true,
+        avisoValor:['A fonte também informa valor atualizado por ação.','Valor nominal; a companhia informa atualização pela Selic.'].includes(e.avisoValor)?e.avisoValor:null};
       eventos.set(chave(evento),{...evento,id:'publico:'+chave(evento)});
     }
-    return {fontes,eventos:[...eventos.values()]};
+    const prazos = (Array.isArray(base.prazos)?base.prazos:[]).filter(e => e && Object.hasOwn(fontes,e.ticker) &&
+      documentoEmissor(e.ticker,e.url) && ['JCP','Dividendo'].includes(e.tipo) && dia(e.dataCom)===e.dataCom &&
+      dia(e.dataEx)===e.dataEx && e.dataEx>e.dataCom && Array.isArray(e.limites) && e.limites.length &&
+      e.limites.every(d=>dia(d)===d && d>=e.dataEx) &&
+      Number.isFinite(e.valorPorAcao) && e.valorPorAcao>0 && e.valorPorAcao<=1000000);
+    return {fontes,eventos:[...eventos.values()],prazos};
   }
 
   async function baixarRi() {
@@ -127,10 +149,11 @@
         Date.parse(hoje)-Date.parse(f.consultadoEm)>2*86400000) ? 'indisponivel' : f.estado}]));
     const eventos = new Map((resposta?.eventos ?? []).filter(e=>tickers.has(e.ticker)).map(e=>[chave(e),e]));
     for (const e of confirmadosRi.filter(e=>tickers.has(e.ticker) && !fontes[e.ticker])) eventos.set(chave(e),e);
-    const prazos = ['CMIG3','CMIG4'].some(t=>tickers.has(t)) && hoje<='2027-12-30' ? [{
-      ticker:tickers.has('CMIG4')?'CMIG4':'CMIG3',dataCom:'2026-12-22',dataEx:'2026-12-23',
+    const prazos = (resposta?.prazos ?? []).filter(e=>tickers.has(e.ticker)).map(e=>({...e,limites:e.limites.filter(d=>d>=hoje)})).filter(e=>e.limites.length);
+    if (['CMIG3','CMIG4'].some(t=>tickers.has(t) && !fontes[t]) && hoje<='2027-12-30') prazos.push({
+      ticker:tickers.has('CMIG4')?'CMIG4':'CMIG3',tipo:'JCP',dataCom:'2026-12-22',dataEx:'2026-12-23',
       valorPorAcao:0.11359686721,limites:['2027-06-30','2027-12-30'].filter(d=>d>=hoje),url:fonteCemigPrazo,
-    }] : [];
+    });
     return {eventos:[...eventos.values()],fontes,prazos,ativos:[...tickers],
       cobertos:Object.keys(fontes).filter(t=>fontes[t].estado==='ok'),desatualizado};
   }

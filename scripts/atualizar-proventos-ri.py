@@ -4,10 +4,11 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 from html.parser import HTMLParser
 import json
+import runpy
 from pathlib import Path
 import re
 from urllib.parse import urlsplit
-from urllib.request import urlopen, Request
+from urllib.request import urlopen, Request, HTTPRedirectHandler, build_opener
 from zoneinfo import ZoneInfo
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -125,6 +126,69 @@ FONTES = {
     "ITUB4":(FONTE_ITAU,parse_itau),
 }
 
+def coletar_banco_do_brasil(hoje):
+    from proventos_ri_bbas import coletar_bbas
+    fonte = "https://ri.bb.com.br/"
+    cvm = json.loads((RAIZ/"dados"/"comunicados"/"1023.json").read_text())
+    ler_pdf = runpy.run_path(str(RAIZ/"scripts"/"atualizar-comunicados.py"))["ler_pdf"]
+    resultado = coletar_bbas(cvm.get("fatos",[]), lambda url: ler_pdf(url,"fatos")[0], hoje)
+    atual = cvm.get("dadosAte")
+    leitura_ok = bool(atual and (date.fromisoformat(hoje)-date.fromisoformat(atual)).days<=5)
+    estado = "ok" if leitura_ok and not (resultado["revisao"] or resultado["erros"]) else "parcial"
+    return {"fontes":{"BBAS3":{"estado":estado,"consultadoEm":hoje if leitura_ok else None,"url":fonte}},
+            "eventos":[e for e in resultado["eventos"] if e["pagamento"]>=hoje] if leitura_ok else [],"prazos":[]}
+
+class ApenasHost(HTTPRedirectHandler):
+    def redirect_request(self,req,fp,code,msg,headers,newurl):
+        alvo=urlsplit(newurl)
+        if alvo.scheme!="https" or alvo.netloc!=urlsplit(req.full_url).netloc:
+            raise ValueError("redirecionamento fora do RI")
+        return super().redirect_request(req,fp,code,msg,headers,newurl)
+
+def baixar_bytes(url, host):
+    u=urlsplit(url)
+    if u.scheme!="https" or u.netloc!=host:
+        raise ValueError("origem de RI não permitida")
+    req=Request(url,headers={"User-Agent":"Mozilla/5.0 (LICIN public investor-relations reader)"})
+    with build_opener(ApenasHost()).open(req,timeout=10) as r:
+        dados=r.read(1500001)
+    if len(dados)>1500000:
+        raise ValueError("comunicado maior que o limite")
+    return dados
+
+def coletar_taesa_ri(hoje):
+    from proventos_ri_taesa import coletar_taesa, FONTE_TAESA
+    eventos=coletar_taesa(lambda url:baixar_bytes(url,"ri.taesa.com.br"),hoje)
+    return {"fontes":{t:{"estado":"parcial" if eventos is not None else "indisponivel",
+                         "consultadoEm":hoje if eventos is not None else None,"url":FONTE_TAESA}
+                      for t in ("TAEE3","TAEE4","TAEE11")},
+            "eventos":eventos or []}
+
+
+def coletar_cemig_ri(hoje):
+    from proventos_ri_cemig import coletar_cemig
+    resultado=coletar_cemig(hoje)
+    fontes={t:resultado["fonte"] for t in ("CMIG3","CMIG4")}
+    eventos=[{**e,"ticker":t} for e in resultado["eventos"] for t in fontes]
+    prazos=[]
+    if resultado["fonte"]["estado"]!="indisponivel":
+        agrupados={}
+        for e in resultado["prazos"]:
+            chave=(e["tipo"],e["dataCom"],e["dataExRi"],e["valorPorAcao"],e["fonteRi"])
+            agrupados.setdefault(chave,set()).add(e["limite"])
+        for (tipo,base,ex,valor,origem),limites in agrupados.items():
+            for t in fontes:
+                prazos.append(dict(ticker=t,tipo=tipo,dataCom=base,dataEx=ex,valorPorAcao=valor,url=origem,limites=sorted(limites)))
+    return {"fontes":fontes,"eventos":eventos,"prazos":prazos}
+
+
+def adicionar(resultado, suplementos):
+    for fonte in suplementos:
+        resultado["fontes"].update(fonte.get("fontes",{}))
+        resultado["eventos"].extend(fonte.get("eventos",[]))
+        resultado.setdefault("prazos",[]).extend(fonte.get("prazos",[]))
+
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--saida",type=Path,default=RAIZ/"dados"/"proventos-oficiais.json")
@@ -133,6 +197,18 @@ def main():
     date.fromisoformat(args.data)
     anterior=json.loads(args.saida.read_text()) if args.saida.exists() else {}
     resultado=coletar(FONTES,anterior,args.data,baixar)
+    def executar(par):
+        funcao,origens=par
+        try:
+            return funcao(args.data)
+        except Exception as erro:
+            print(f"{', '.join(origens)}: {erro}")
+            return {"fontes":{t:{"estado":"indisponivel","consultadoEm":None,"url":u} for t,u in origens.items()}}
+    extras=[(coletar_banco_do_brasil,{"BBAS3":"https://ri.bb.com.br/"}),
+            (coletar_cemig_ri,{t:"https://ri.cemig.com.br/divulgacao-e-resultados/avisos-comunicados-e-fatos-relevantes" for t in ("CMIG3","CMIG4")}),
+            (coletar_taesa_ri,{t:"https://ri.taesa.com.br/informacoes-financeiras/dividendos/" for t in ("TAEE3","TAEE4","TAEE11")})]
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        adicionar(resultado,pool.map(executar,extras))
     tmp=args.saida.with_suffix(".tmp")
     tmp.write_text(json.dumps(resultado,ensure_ascii=False,sort_keys=True,indent=2)+"\n")
     tmp.replace(args.saida)
