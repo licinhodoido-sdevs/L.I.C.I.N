@@ -259,29 +259,15 @@
       detalhes(link(CVM_DOCUMENTOS, 'Consultar todos os documentos na CVM')) + '</section>';
   }
 
-  function dadosGraham(base, ticker, empresa) {
-    const classe = base?.classes?.[ticker];
-    const valoracao = empresa?.valoracao;
-    const composicao = base?.composicoes?.[ticker];
-    if (classe === 'ON' || classe === 'PN') return { lpa: valoracao?.lpa12m?.[classe], vpa: valoracao?.vpa, fim: valoracao?.fim };
-    if (classe !== 'UNIT' || !composicao) return {};
-    const partes = Object.entries(composicao).filter(([tipo, qtd]) => ['ON', 'PN'].includes(tipo) && Number.isInteger(qtd) && qtd > 0);
-    if (!partes.length || partes.length !== Object.keys(composicao).length ||
-        !partes.every(([tipo]) => Number.isFinite(valoracao?.lpa12m?.[tipo]))) return {};
-    const acoes = partes.reduce((soma, [, qtd]) => soma + qtd, 0);
-    return {
-      fim: valoracao?.fim, vpa: Number.isFinite(valoracao?.vpa) ? valoracao.vpa * acoes : null,
-      lpa: partes.reduce((soma, [tipo, qtd]) => soma + qtd * valoracao.lpa12m[tipo], 0),
-    };
-  }
-
   function valorar(graham, bazin, config, cotacao, ticker) {
     const numGraham = LicinValuation.graham(graham.lpa, graham.vpa);
     const dadosAuto = bazin?.soma;
     const valorInput = config?.proventos ?? (Number.isFinite(dadosAuto) ? String(Number(dadosAuto.toFixed(8))) : '');
     const taxa = config?.taxa ?? '6';
     const etiqueta = config?.proventos != null ? 'Proventos informados nesta sessão.' :
-      bazin ? bazin.pagamentos + ' pagamentos confirmados de ' + dataBR(bazin.limite) + ' a ' + dataBR(bazin.fim) + '.' :
+      bazin ? (bazin.fonte ? 'Histórico do RI: ' + bazin.pagamentos + (bazin.grupos?' grupos de pagamentos':' pagamentos') +
+        ' nos 12 meses até ' + dataBR(bazin.fim) + (bazin.tipoTotal ? ' · '+bazin.tipoTotal : '') + '.' :
+        bazin.pagamentos + ' pagamentos confirmados de ' + dataBR(bazin.limite) + ' a ' + dataBR(bazin.fim) + '.') :
         PUBLICOS.includes(ticker) ? 'Sem série comparável confirmada. Você pode informar os valores do RI.' :
           'Sem série automática para este ativo. Você pode informar os valores do RI.';
     const valor = Number(taxa) >= 0.01 && Number(taxa) <= 100 ? LicinValuation.bazin(Number(valorInput), Number(taxa)) : null;
@@ -291,12 +277,16 @@
       '</strong><p>√(22,5 × lucro por ação em 12 meses × valor patrimonial por ação)</p>' +
       (numGraham ? '<p>LPA ' + html(unitario.format(graham.lpa)) + ' · VPA médio aproximado ' + html(unitario.format(graham.vpa)) +
         ' · balanço de ' + dataBR(graham.fim) + '</p>' : '<p>Exige LPA e VPA positivos, com dados compatíveis com o ativo.</p>') +
+      (graham.criterio ? '<p>'+html(graham.criterio)+'</p>' : '') +
+      detalhes(link(graham.fonte,'Fonte do lucro por ação') + link(graham.fonteAnterior,'Demonstração anual usada')) +
       '</article><article><h3>Preço teto · Bazin</h3><strong data-preco-bazin class="analise-preco">' + html(fecha(valor)) +
       '</strong><p>Proventos brutos por ação em 12 meses ÷ taxa alvo</p><div class="analise-bazin">' +
       '<label>Dividendos + JCP (R$)<input data-bazin="proventos" type="number" min="0" step="any" inputmode="decimal" value="' + html(valorInput) +
       '"></label><label>Taxa alvo (%)<input data-bazin="taxa" type="number" min="0.01" max="100" step="any" inputmode="decimal" value="' +
       html(taxa) + '"></label></div><p data-bazin-fonte>' + html(etiqueta) + '</p>' +
-      (PUBLICOS.includes(ticker) ? detalhes(link(BRAPI, 'Fonte dos proventos')) : '') + '</article></div>' +
+      (bazin?.fonte ? detalhes(link(bazin.fonte,'Histórico de proventos no RI') +
+        (bazin.links??[]).filter(u=>u!==bazin.fonte).slice(0,10).map((u,i)=>link(u,'Aviso oficial '+(i+1))).join('')) :
+        (PUBLICOS.includes(ticker) ? detalhes(link(BRAPI,'Fonte dos proventos')) : '')) + '</article></div>' +
       '<p class="analise-nota">Os modelos usam dados históricos. Compare a qualidade do lucro, a dívida e os riscos do negócio antes de usar o valor como referência.</p></section>';
   }
 
@@ -320,6 +310,7 @@
     let estado = '';
     let dividendos;
     let dadosRi = {};
+    let bazinRi = {}, grahamRi = {};
     let historicoAnual = {};
     let pedidoHistorico;
     let pedidoDividendos;
@@ -356,7 +347,7 @@
         secao('linha-tempo',linhaTempo(linhaTempoPosicao,antigosAbertos),true) +
         secao('resultado',resultado(periodos, periodo)) + secao('setor',secaoSetor(empresa, periodos[periodo])) +
         secao('documentos',documentos(comunicados, estado, empresa, escolhida, hoje),true) +
-        secao('valor',valorar(dadosGraham(base, escolhida, empresa), dividendos?.[escolhida], configuracoes.get(escolhida), cotacoes[escolhida], escolhida),true) + '</div>';
+        secao('valor',valorar(LicinValuation.dadosGraham(base,escolhida,empresa,grahamRi), LicinValuation.pagamentosOficiais12m(bazinRi,escolhida,hoje) ?? dividendos?.[escolhida], configuracoes.get(escolhida), cotacoes[escolhida], escolhida),true) + '</div>';
       renderizada = escolhida;
       if (focoBazin === 'taxa' || focoBazin === 'proventos') saida.querySelector('[data-bazin="' + focoBazin + '"]')?.focus({ preventScroll: true });
     }
@@ -408,9 +399,13 @@
           if (base && !saida.contains(document.activeElement)) render();
         }).catch(() => { pedidoHistorico = null; });
       }
-      pedidoBase = Promise.all([obterJSON('dados/empresas.json'),obterJSON('dados/ri-resumos.json').catch(()=>({}))]).then(([dados,ri]) => {
+      pedidoBase = Promise.all([obterJSON('dados/empresas.json'),obterJSON('dados/ri-resumos.json').catch(()=>({})),
+        obterJSON('dados/bazin-ri.json').catch(()=>({})), obterJSON('dados/graham-ri.json').catch(()=>({}))
+      ]).then(([dados,ri,dividendosRi,lucrosRi]) => {
         base = dados;
         dadosRi = ri;
+        bazinRi = dividendosRi ?? {};
+        grahamRi = lucrosRi ?? {};
         selecionar(escolhida);
       }).catch(() => { erroBase = true; render(); }).finally(() => { pedidoBase = null; });
     }

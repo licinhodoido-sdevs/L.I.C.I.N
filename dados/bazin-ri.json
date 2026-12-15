@@ -1,0 +1,557 @@
+{
+  "BBAS3": {
+    "fonte": "https://ri.bb.com.br/servicos-para-investidores/historico-de-remuneracao-ao-acionista/",
+    "itens": [
+      {
+        "data": "2026-03-05",
+        "id": "1",
+        "url": "https://api.mziq.com/mzfilemanager/v2/d/5760dff3-15e1-4962-9e81-322a0b3d0bbd/14581997-4233-3b2e-1d82-0d9c766cb7ec?origin=2",
+        "valorPorAcao": 0.21630429188
+      },
+      {
+        "data": "2026-03-11",
+        "id": "2",
+        "url": "https://api.mziq.com/mzfilemanager/v2/d/5760dff3-15e1-4962-9e81-322a0b3d0bbd/14581997-4233-3b2e-1d82-0d9c766cb7ec?origin=2",
+        "valorPorAcao": 0.07014190105
+      },
+      {
+        "data": "2026-06-11",
+        "id": "3",
+        "url": "https://api.mziq.com/mzfilemanager/v2/d/5760dff3-15e1-4962-9e81-322a0b3d0bbd/14581997-4233-3b2e-1d82-0d9c766cb7ec?origin=2",
+        "valorPorAcao": 0.08157785203
+      },
+      {
+        "data": "2026-06-11",
+        "id": "4",
+        "url": "https://api.mziq.com/mzfilemanager/v2/d/5760dff3-15e1-4962-9e81-322a0b3d0bbd/14581997-4233-3b2e-1d82-0d9c766cb7ec?origin=2",
+        "valorPorAcao": 0.05968401166
+      },
+      {
+        "data": "2026-09-11",
+        "id": "5",
+        "url": "https://api.mziq.com/mzfilemanager/v2/d/5760dff3-15e1-4962-9e81-322a0b3d0bbd/14581997-4233-3b2e-1d82-0d9c766cb7ec?origin=2",
+        "valorPorAcao": 0.10245643978
+      },
+      {
+        "data": "2026-09-11",
+        "id": "6",
+        "url": "https://www.rad.cvm.gov.br/ENETCONSULTA/frmDownloadDocumento.aspx?CodigoInstituicao=1&Tela=99&descTipo=IPE&numProtocolo=1559643&numSequencia=1084349&numVersao=1",
+        "valorPorAcao": 0.03450628312
+      }
+    ],
+    "tipoTotal": "valor nominal bruto, sem atualização monetária",
+    "verificadoAte": "2026-12-15"
+  },
+  "BBSE3": {
+    "fonte": "https://www.bbseguridaderi.com.br/servicos-aos-acionistas/dividendos-e-recompras",
+    "itens": [
+      {
+        "data": "2026-03-02",
+        "id": "1",
+        "url": "https://www.bbseguridaderi.com.br/servicos-aos-acionistas/dividendos-e-recompras",
+        "valorPorAcao": 2.549965016
+      },
+      {
+        "data": "2026-09-03",
+        "id": "2",
+        "url": "https://www.bbseguridaderi.com.br/servicos-aos-acionistas/dividendos-e-recompras",
+        "valorPorAcao": 1.98328467
+      }
+    ],
+    "tipoTotal": "valor nominal bruto, sem atualização monetária",
+    "verificadoAte": "2026-12-15"
+  },
+  "CMIG3": {
+    "fonte": "https://ri.cemig.com.br/informacoes-financeiras/dividendos",
+    "grupos": true,
+    "itens": [
+      {
+        "data": "2025-12-30",
+        "url": "https://ri.cemig.com.br/docs/Aviso-aos-Acionistas-Cemig-2025-12-12-gkqzrNBL.pdf",
+        "valorPorAcao": 0.672799748
+      },
+      {
+        "data": "2025-12-30",
+        "url": "https://ri.cemig.com.br/docs/Aviso-aos-Acionistas-Cemig-2025-12-17-PmggnJzw.pdf",
+        "valorPorAcao": 0.1458748316
+      },
+      {
+        "data": "2026-06-30",
+        "url": "https://ri.cemig.com.br/docs/Aviso-aos-Acionistas-Cemig-2026-06-10-T87rTDQR.pdf",
+        "valorPorAcao": 0.541139687
+      }
+    ],
+    "verificadoAte": "2026-12-15"
+  },
+  "CMIG4": {
+    "fonte": "https://ri.cemig.com.br/informacoes-financeiras/dividendos",
+    "grupos": true,
+    "itens": [
+      {
+        "data": "2025-12-30",
+        "url": "https://ri.cemig.com.br/docs/Aviso-aos-Acionistas-Cemig-2025-12-12-gkqzrNBL.pdf",
+        "valorPorAcao": 0.672799748
+      },
+      {
+        "data": "2025-12-30",
+        "url": "https://ri.cemig.com.br/docs/Aviso-aos-Acionistas-Cemig-2025-12-17-PmggnJzw.pdf",
+        "valorPorAcao": 0.1458748316
+      },
+      {
+        "data": "2026-06-30",
+        "url": "https://ri.cemig.com.br/docs/Aviso-aos-Acionistas-Cemig-2026-06-10-T87rTDQR.pdf",
+        "valorPorAcao": 0.541139687
+      }
+    ],
+    "verificadoAte": "2026-12-15"
+  },
+  "CXSE3": {
+    "fonte": "https://www.ri.caixaseguridade.com.br/informacoes-aos-investidores/historico-de-dividendos-2/",
+    "itens": [
+      {
+        "data": "2026-01-16",
+        "id": "1",
+        "url": "https://www.ri.caixaseguridade.com.br/informacoes-aos-investidores/historico-de-dividendos-2/",
+        "valorPorAcao": 0.35
+      },
+      {
+        "data": "2026-05-15",
+        "id": "2",
+        "url": "https://www.ri.caixaseguridade.com.br/informacoes-aos-investidores/historico-de-dividendos-2/",
+        "valorPorAcao": 0.33
+      },
+      {
+        "data": "2026-08-17",
+        "id": "3",
+        "url": "https://www.ri.caixaseguridade.com.br/informacoes-aos-investidores/historico-de-dividendos-2/",
+        "valorPorAcao": 0.35
+      },
+      {
+        "data": "2026-11-17",
+        "id": "4",
+        "url": "https://www.ri.caixaseguridade.com.br/informacoes-aos-investidores/historico-de-dividendos-2/",
+        "valorPorAcao": 0.35
+      }
+    ],
+    "verificadoAte": "2026-12-15"
+  },
+  "ISAE3": {
+    "fonte": "https://ri.isaenergiabrasil.com.br/pt/informacoes-financeiras/remuneracao-aos-acionistas",
+    "itens": [
+      {
+        "data": "2025-12-30",
+        "id": "1",
+        "url": "https://ri.isaenergiabrasil.com.br/pt/documentos/6429-DF25-ISA-ENERGIA-BRASIL-31.12.2025-com-parecer-assinado.pdf#page=94",
+        "valorPorAcao": 0.224999
+      },
+      {
+        "data": "2026-01-28",
+        "id": "2",
+        "url": "https://ri.isaenergiabrasil.com.br/pt/documentos/6429-DF25-ISA-ENERGIA-BRASIL-31.12.2025-com-parecer-assinado.pdf#page=94",
+        "valorPorAcao": 0.250553
+      },
+      {
+        "data": "2026-02-25",
+        "id": "3",
+        "url": "https://ri.isaenergiabrasil.com.br/pt/documentos/6429-DF25-ISA-ENERGIA-BRASIL-31.12.2025-com-parecer-assinado.pdf#page=94",
+        "valorPorAcao": 0.250553
+      },
+      {
+        "data": "2026-03-31",
+        "id": "4",
+        "url": "https://ri.isaenergiabrasil.com.br/pt/documentos/6429-DF25-ISA-ENERGIA-BRASIL-31.12.2025-com-parecer-assinado.pdf#page=94",
+        "valorPorAcao": 0.250553
+      },
+      {
+        "data": "2026-04-29",
+        "id": "5",
+        "url": "https://ri.isaenergiabrasil.com.br/pt/documentos/6808-3ITR26-ISA-ENERGIA-BRASIL-30.06.2026-com-parecer-assinado.pdf#page=95",
+        "valorPorAcao": 0.423933
+      },
+      {
+        "data": "2026-12-07",
+        "id": "6",
+        "url": "https://ri.isaenergiabrasil.com.br/pt/documentos/6808-3ITR26-ISA-ENERGIA-BRASIL-30.06.2026-com-parecer-assinado.pdf#page=95",
+        "valorPorAcao": 0.566877
+      }
+    ],
+    "verificadoAte": "2026-12-15"
+  },
+  "ISAE4": {
+    "fonte": "https://ri.isaenergiabrasil.com.br/pt/informacoes-financeiras/remuneracao-aos-acionistas",
+    "itens": [
+      {
+        "data": "2025-12-30",
+        "id": "1",
+        "url": "https://ri.isaenergiabrasil.com.br/pt/documentos/6429-DF25-ISA-ENERGIA-BRASIL-31.12.2025-com-parecer-assinado.pdf#page=94",
+        "valorPorAcao": 0.224999
+      },
+      {
+        "data": "2026-01-28",
+        "id": "2",
+        "url": "https://ri.isaenergiabrasil.com.br/pt/documentos/6429-DF25-ISA-ENERGIA-BRASIL-31.12.2025-com-parecer-assinado.pdf#page=94",
+        "valorPorAcao": 0.250553
+      },
+      {
+        "data": "2026-02-25",
+        "id": "3",
+        "url": "https://ri.isaenergiabrasil.com.br/pt/documentos/6429-DF25-ISA-ENERGIA-BRASIL-31.12.2025-com-parecer-assinado.pdf#page=94",
+        "valorPorAcao": 0.250553
+      },
+      {
+        "data": "2026-03-31",
+        "id": "4",
+        "url": "https://ri.isaenergiabrasil.com.br/pt/documentos/6429-DF25-ISA-ENERGIA-BRASIL-31.12.2025-com-parecer-assinado.pdf#page=94",
+        "valorPorAcao": 0.250553
+      },
+      {
+        "data": "2026-04-29",
+        "id": "5",
+        "url": "https://ri.isaenergiabrasil.com.br/pt/documentos/6808-3ITR26-ISA-ENERGIA-BRASIL-30.06.2026-com-parecer-assinado.pdf#page=95",
+        "valorPorAcao": 0.423933
+      },
+      {
+        "data": "2026-12-07",
+        "id": "6",
+        "url": "https://ri.isaenergiabrasil.com.br/pt/documentos/6808-3ITR26-ISA-ENERGIA-BRASIL-30.06.2026-com-parecer-assinado.pdf#page=95",
+        "valorPorAcao": 0.566877
+      }
+    ],
+    "verificadoAte": "2026-12-15"
+  },
+  "ITUB3": {
+    "fonte": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+    "itens": [
+      {
+        "data": "2025-12-19",
+        "id": "1",
+        "url": "https://www.itau.com.br/download-file/v2/d/42787847-4cf6-4461-94a5-40ed237dca33/6464d72a-fd65-a82c-e32d-f4e7667f9f27?origin=2#page=2",
+        "valorPorAcao": 1.8138087378640775
+      },
+      {
+        "data": "2026-01-02",
+        "id": "2",
+        "url": "https://www.itau.com.br/download-file/v2/d/42787847-4cf6-4461-94a5-40ed237dca33/65814730-4a7c-0498-3ad1-1979ab10bf90?origin=1#page=1",
+        "valorPorAcao": 0.017135922330097086
+      },
+      {
+        "data": "2026-03-06",
+        "id": "3",
+        "url": "https://www.itau.com.br/download-file/v2/d/42787847-4cf6-4461-94a5-40ed237dca33/6464d72a-fd65-a82c-e32d-f4e7667f9f27?origin=2#page=2",
+        "valorPorAcao": 0.35898058252427184
+      },
+      {
+        "data": "2026-08-28",
+        "id": "4",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.34888
+      },
+      {
+        "data": "2026-08-28",
+        "id": "5",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.36188
+      },
+      {
+        "data": "2026-02-02",
+        "id": "6",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.018182
+      },
+      {
+        "data": "2026-03-02",
+        "id": "7",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.018182
+      },
+      {
+        "data": "2026-04-01",
+        "id": "8",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.018182
+      },
+      {
+        "data": "2026-05-04",
+        "id": "9",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.018182
+      },
+      {
+        "data": "2026-06-01",
+        "id": "10",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.018182
+      },
+      {
+        "data": "2026-07-01",
+        "id": "11",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.018182
+      },
+      {
+        "data": "2026-08-03",
+        "id": "12",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.018182
+      },
+      {
+        "data": "2026-09-01",
+        "id": "13",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.018182
+      },
+      {
+        "data": "2026-10-01",
+        "id": "14",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.018182
+      },
+      {
+        "data": "2026-11-03",
+        "id": "15",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.018182
+      },
+      {
+        "data": "2026-12-01",
+        "id": "16",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.018182
+      }
+    ],
+    "tipoTotal": "bruto por ação, com valores anteriores à bonificação de 3% ajustados à base atual",
+    "verificadoAte": "2026-12-15"
+  },
+  "ITUB4": {
+    "fonte": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+    "itens": [
+      {
+        "data": "2025-12-19",
+        "id": "1",
+        "url": "https://www.itau.com.br/download-file/v2/d/42787847-4cf6-4461-94a5-40ed237dca33/6464d72a-fd65-a82c-e32d-f4e7667f9f27?origin=2#page=2",
+        "valorPorAcao": 1.8138087378640775
+      },
+      {
+        "data": "2026-01-02",
+        "id": "2",
+        "url": "https://www.itau.com.br/download-file/v2/d/42787847-4cf6-4461-94a5-40ed237dca33/65814730-4a7c-0498-3ad1-1979ab10bf90?origin=1#page=1",
+        "valorPorAcao": 0.017135922330097086
+      },
+      {
+        "data": "2026-03-06",
+        "id": "3",
+        "url": "https://www.itau.com.br/download-file/v2/d/42787847-4cf6-4461-94a5-40ed237dca33/6464d72a-fd65-a82c-e32d-f4e7667f9f27?origin=2#page=2",
+        "valorPorAcao": 0.35898058252427184
+      },
+      {
+        "data": "2026-08-28",
+        "id": "4",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.34888
+      },
+      {
+        "data": "2026-08-28",
+        "id": "5",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.36188
+      },
+      {
+        "data": "2026-02-02",
+        "id": "6",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.018182
+      },
+      {
+        "data": "2026-03-02",
+        "id": "7",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.018182
+      },
+      {
+        "data": "2026-04-01",
+        "id": "8",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.018182
+      },
+      {
+        "data": "2026-05-04",
+        "id": "9",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.018182
+      },
+      {
+        "data": "2026-06-01",
+        "id": "10",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.018182
+      },
+      {
+        "data": "2026-07-01",
+        "id": "11",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.018182
+      },
+      {
+        "data": "2026-08-03",
+        "id": "12",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.018182
+      },
+      {
+        "data": "2026-09-01",
+        "id": "13",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.018182
+      },
+      {
+        "data": "2026-10-01",
+        "id": "14",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.018182
+      },
+      {
+        "data": "2026-11-03",
+        "id": "15",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.018182
+      },
+      {
+        "data": "2026-12-01",
+        "id": "16",
+        "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+        "valorPorAcao": 0.018182
+      }
+    ],
+    "tipoTotal": "bruto por ação, com valores anteriores à bonificação de 3% ajustados à base atual",
+    "verificadoAte": "2026-12-15"
+  },
+  "TAEE11": {
+    "fonte": "https://ri.taesa.com.br/informacoes-financeiras/dividendos/",
+    "itens": [
+      {
+        "data": "2026-01-28",
+        "id": "1",
+        "url": "https://ri.taesa.com.br/wp-content/uploads/2026/11/Dividendos_2026-site.xlsx",
+        "valorPorAcao": 0.41940723351
+      },
+      {
+        "data": "2026-01-28",
+        "id": "2",
+        "url": "https://ri.taesa.com.br/wp-content/uploads/2026/11/Dividendos_2026-site.xlsx",
+        "valorPorAcao": 0.51895321314
+      },
+      {
+        "data": "2026-05-27",
+        "id": "3",
+        "url": "https://ri.taesa.com.br/wp-content/uploads/2026/11/Dividendos_2026-site.xlsx",
+        "valorPorAcao": 0.90886028463
+      },
+      {
+        "data": "2026-08-26",
+        "id": "4",
+        "url": "https://ri.taesa.com.br/wp-content/uploads/2026/11/Dividendos_2026-site.xlsx",
+        "valorPorAcao": 0.55899676356
+      },
+      {
+        "data": "2026-11-26",
+        "id": "5",
+        "url": "https://ri.taesa.com.br/wp-content/uploads/2026/11/Dividendos_2026-site.xlsx",
+        "valorPorAcao": 0.35947457952
+      },
+      {
+        "data": "2026-11-26",
+        "id": "6",
+        "url": "https://ri.taesa.com.br/wp-content/uploads/2026/11/Dividendos_2026-site.xlsx",
+        "valorPorAcao": 0.2407637544
+      }
+    ],
+    "tipoTotal": "por unit",
+    "verificadoAte": "2026-12-15"
+  },
+  "TAEE3": {
+    "fonte": "https://ri.taesa.com.br/informacoes-financeiras/dividendos/",
+    "itens": [
+      {
+        "data": "2026-01-28",
+        "id": "1",
+        "url": "https://ri.taesa.com.br/wp-content/uploads/2026/11/Dividendos_2026-site.xlsx",
+        "valorPorAcao": 0.13980241117
+      },
+      {
+        "data": "2026-01-28",
+        "id": "2",
+        "url": "https://ri.taesa.com.br/wp-content/uploads/2026/11/Dividendos_2026-site.xlsx",
+        "valorPorAcao": 0.17298440438
+      },
+      {
+        "data": "2026-05-27",
+        "id": "3",
+        "url": "https://ri.taesa.com.br/wp-content/uploads/2026/11/Dividendos_2026-site.xlsx",
+        "valorPorAcao": 0.30295342821
+      },
+      {
+        "data": "2026-08-26",
+        "id": "4",
+        "url": "https://ri.taesa.com.br/wp-content/uploads/2026/11/Dividendos_2026-site.xlsx",
+        "valorPorAcao": 0.18633225452
+      },
+      {
+        "data": "2026-11-26",
+        "id": "5",
+        "url": "https://ri.taesa.com.br/wp-content/uploads/2026/11/Dividendos_2026-site.xlsx",
+        "valorPorAcao": 0.11982485984
+      },
+      {
+        "data": "2026-11-26",
+        "id": "6",
+        "url": "https://ri.taesa.com.br/wp-content/uploads/2026/11/Dividendos_2026-site.xlsx",
+        "valorPorAcao": 0.0802545848
+      }
+    ],
+    "tipoTotal": "por ação",
+    "verificadoAte": "2026-12-15"
+  },
+  "TAEE4": {
+    "fonte": "https://ri.taesa.com.br/informacoes-financeiras/dividendos/",
+    "itens": [
+      {
+        "data": "2026-01-28",
+        "id": "1",
+        "url": "https://ri.taesa.com.br/wp-content/uploads/2026/11/Dividendos_2026-site.xlsx",
+        "valorPorAcao": 0.13980241117
+      },
+      {
+        "data": "2026-01-28",
+        "id": "2",
+        "url": "https://ri.taesa.com.br/wp-content/uploads/2026/11/Dividendos_2026-site.xlsx",
+        "valorPorAcao": 0.17298440438
+      },
+      {
+        "data": "2026-05-27",
+        "id": "3",
+        "url": "https://ri.taesa.com.br/wp-content/uploads/2026/11/Dividendos_2026-site.xlsx",
+        "valorPorAcao": 0.30295342821
+      },
+      {
+        "data": "2026-08-26",
+        "id": "4",
+        "url": "https://ri.taesa.com.br/wp-content/uploads/2026/11/Dividendos_2026-site.xlsx",
+        "valorPorAcao": 0.18633225452
+      },
+      {
+        "data": "2026-11-26",
+        "id": "5",
+        "url": "https://ri.taesa.com.br/wp-content/uploads/2026/11/Dividendos_2026-site.xlsx",
+        "valorPorAcao": 0.11982485984
+      },
+      {
+        "data": "2026-11-26",
+        "id": "6",
+        "url": "https://ri.taesa.com.br/wp-content/uploads/2026/11/Dividendos_2026-site.xlsx",
+        "valorPorAcao": 0.0802545848
+      }
+    ],
+    "tipoTotal": "por ação",
+    "verificadoAte": "2026-12-15"
+  }
+}

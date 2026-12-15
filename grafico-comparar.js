@@ -47,6 +47,11 @@
       vazio=false;return p;
     }).join(' ');
   }
+  function intervaloEfetivo(a,b,primeiraBase){
+    const [i,j]=[a,b].sort((x,y)=>x-y);
+    const de=primeiraBase>=0&&i<primeiraBase&&primeiraBase<j?primeiraBase:i;
+    return {i,j,de,ajustado:de!==i};
+  }
   let desenho=0;
   function montar(elemento, entradas) {
     const datas = [...new Set(entradas.flatMap(s=>s.pontos.map(p=>p.data)))].sort();
@@ -89,8 +94,10 @@
         : ativos>1?'A carteira recomeça em 0% depois de ficar sem posição ou sem dados; os trechos anteriores continuam visíveis.'
         :'Comparação da carteira a partir de '+dia.format(new Date(marco+'T12:00:00Z'))+', primeira data com histórico comum.';
     }
+    const basesValidas=new Set(series[0].pontos.filter(p=>Number.isFinite(p.indice)&&p.indice>0).map(p=>p.data));
+    const primeiraBase=datas.findIndex(d=>basesValidas.has(d));
     function mostrar(a,b) {
-      const [i,j]=[a,b].sort((x,y)=>x-y);
+      const {i:inicioSelecionado,j,de:i,ajustado}=intervaloEfetivo(a,b,primeiraBase);
       const variacaoCarteira=i===j?0:raiz.LicinRentabilidade.variacao(series[0].pontos,datas[i],datas[j]);
       const cor=corIntervalo(variacaoCarteira);
       faixa.toggleAttribute('hidden',i===j);
@@ -100,7 +107,7 @@
       const data=i=>dia.format(new Date(datas[i]+'T12:00:00Z'));
       const dataTxt=document.createElement('strong');
       dataTxt.textContent='Rentabilidade no intervalo';
-      datasIntervalo.textContent=i===j?data(i):data(i)+' a '+data(j);
+      datasIntervalo.textContent=ajustado ? 'Seleção: '+data(inicioSelecionado)+' a '+data(j)+' · Cálculo desde '+data(i)+' (primeira data da carteira)' : i===j?data(i):data(i)+' a '+data(j);
       saida.replaceChildren(dataTxt,...series.map((s,indice)=>{
         const linha=document.createElement('div');
         linha.className='comparar-serie'+(indice===0?' comparar-carteira-destaque':'');
@@ -131,5 +138,5 @@
     de.value=marco?datas.indexOf(marco):0;
     mostrar(+de.value,datas.length-1);
   }
-  raiz.LicinGraficoComparar=Object.freeze({montar,corIntervalo,estiloLinha,inicioComum,trechos,caminhoTrechos});
+  raiz.LicinGraficoComparar=Object.freeze({montar,corIntervalo,estiloLinha,inicioComum,trechos,caminhoTrechos,intervaloEfetivo});
 })(globalThis);
