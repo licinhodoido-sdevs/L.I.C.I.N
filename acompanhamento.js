@@ -66,7 +66,7 @@
     const dica = p.tipo==='4T'?'O 4T foi calculado a partir do anual menos nove meses. Não há comparação direta nesta ficha.':
       'Sem números comparáveis para este período. Veja o relatório original.';
     const acoes=[
-      ['resumo','Lucro e proventos'],['resultado','Balanço'],['setor','Indicadores'],['documentos','Comunicados'],['valor','Modelos de valor'],
+      ['resumo','Lucro e proventos'],['historico','Histórico anual'],['resultado','Balanço'],['setor','Indicadores'],['documentos','Comunicados'],['valor','Modelos de valor'],
     ].map(([id,r])=>'<button type="button" class="btn" data-secao-empresa="'+id+'">'+r+'</button>').join('');
     return '<section class="cartao analise-cartao analise-ampla analise-destaques"><header class="analise-topo"><h2>'+
       titulo+'</h2><span>'+html(LicinResumoRi.rotulo(p))+'</span></header>'+
@@ -93,6 +93,21 @@
       campo('Proventos pagos pela empresa',r.proventosPagos)+'</dl>'+
       '<p>Pagamentos classificados no fluxo de financiamento. Não são os proventos da sua conta nem os valores só anunciados.'+
       (financeiro?' Em bancos e seguradoras, o caixa operacional não mede sozinho a capacidade de distribuir.':'')+'</p>'+fonte+'</section>';
+  }
+
+  function historicoRi(serie, periodos) {
+    // Enquanto uma coleta antiga ainda não tem a série expandida, reutiliza somente o DFP anual.
+    const linhas = Array.isArray(serie) ? serie : periodos.filter(p => p.tipo === 'DFP' && p.ri && p.ri.inicio===p.inicio)
+      .map(p => ({ ...p.ri, ano:p.fim.slice(0,4), escopo:p.escopo, documento:p.documento }));
+    const conteudo = linhas.map(p => '<tr><th scope="row">'+html(p.ano) +
+      '<br><small>' + html(dataBR(p.inicio))+' a '+html(dataBR(p.fim))+' · '+html(p.escopo)+'</small></th>' +
+      '<td>'+celula(p.lucro)+'</td><td>'+celula(p.proventosPagos)+'</td><td>'+
+      (link(p.documento,'DFP na CVM')||'—')+'</td></tr>').join('');
+    return '<section class="cartao analise-cartao"><h2>Histórico anual da empresa</h2>'+
+      '<p>Lucro líquido e dividendos e JCP pagos pela empresa, não os recebimentos da sua carteira. “—” significa que o dado não foi identificado, não zero.</p>'+
+      (conteudo?'<div class="tabela-area" role="region" aria-label="Histórico anual da empresa" tabindex="0"><table>'+
+      '<thead><tr><th scope="col">Ano</th><th scope="col">Lucro líquido</th><th scope="col">Proventos pagos</th><th scope="col">Fonte</th></tr></thead><tbody>'+
+      conteudo+'</tbody></table></div>':'<p>Sem dados anuais disponíveis para esta empresa.</p>')+'</section>';
   }
 
   function resultado(periodos, indice) {
@@ -236,6 +251,8 @@
     let estado = '';
     let dividendos;
     let dadosRi = {};
+    let historicoAnual = {};
+    let pedidoHistorico;
     let pedidoDividendos;
     const configuracoes = new Map();
     const documentosCarregados = new Map();
@@ -260,6 +277,7 @@
           '<p role="status">' + (erroBase ? 'Dados de balanços indisponíveis agora.' : 'Carregando balanços da CVM…') + '</p>') +
         '</div><div class="analise-grade">' + destaquesRi(periodos[periodo],empresa) +
         secao('resumo',resumoRi(periodos[periodo],empresa),true) +
+        secao('historico',historicoRi(historicoAnual[base?.tickers?.[escolhida]], periodos),true) +
         secao('resultado',resultado(periodos, periodo)) + secao('setor',secaoSetor(empresa, periodos[periodo])) +
         secao('documentos',documentos(comunicados, estado, empresa, escolhida, hoje),true) +
         secao('valor',valorar(dadosGraham(base, escolhida, empresa), dividendos?.[escolhida], configuracoes.get(escolhida), cotacoes[escolhida], escolhida),true) + '</div>';
@@ -307,6 +325,12 @@
 
     function carregarBase() {
       if (base || pedidoBase || !conectado || !tickers.length || !navigator.onLine) return;
+      if (!pedidoHistorico) {
+        pedidoHistorico = obterJSON('dados/ri-historico-anual.json').then(dados => {
+          historicoAnual = dados || {};
+          if (base && !saida.contains(document.activeElement)) render();
+        }).catch(() => { pedidoHistorico = null; });
+      }
       pedidoBase = Promise.all([obterJSON('dados/empresas.json'),obterJSON('dados/ri-resumos.json').catch(()=>({}))]).then(([dados,ri]) => {
         base = dados;
         dadosRi = ri;
@@ -346,7 +370,7 @@
     saida.addEventListener('click', evento => {
       if (evento.target.closest('[data-analise-conta]')) abrirConta();
       const id=evento.target.closest('button[data-secao-empresa]')?.dataset.secaoEmpresa;
-      if (!['resumo','resultado','setor','documentos','valor'].includes(id)) return;
+      if (!['resumo','historico','resultado','setor','documentos','valor'].includes(id)) return;
       const bloco=saida.querySelector('[data-bloco-empresa="'+id+'"]');
       if (!bloco) return;
       bloco.focus({preventScroll:true});
