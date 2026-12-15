@@ -9,6 +9,7 @@
   --muted: #ded9db;
   --gold: #e0bb61;
   --destaque-vinho: #edb0c6;
+  --linha-carteira: #ffd1e2;
   --botao-vinho: #893b56;
   --botao-vinho-hover: #a04766;
   --texto-botao-vinho: #fff7fa;
@@ -36,6 +37,7 @@
   --muted: #73445b;
   --gold: #805b14;
   --destaque-vinho: #78364d;
+  --linha-carteira: #781b46;
   --up: #28643a;
   --down: #982c3b;
   --verde-cotacao: #00662e;
@@ -285,3 +287,8 @@ dialog::backdrop { background: #120810b0; }
 @media(max-width:460px){.comparar-valores{font-size:.73rem}.comparar-serie{justify-content:flex-start;line-height:1.24}}
 
 .comparar-datas{text-align:center;color:var(--muted);font-size:.78rem;padding:.1rem 0 .32rem;font-variant-numeric:tabular-nums}
+
+.comparar-carteira-destaque{padding-inline-start:.45rem;border-inline-start:3px solid var(--linha-carteira);font-weight:750}
+.comparar-carteira-destaque span{white-space:normal}
+
+.comparar-cobertura{margin:.35rem .15rem;font-size:.74rem;color:var(--muted)}
