@@ -71,3 +71,20 @@ test('estima JCP com fatos no recorte de 2026 e não presume retenção de outro
   assert.equal(irrfJcpEstimado({ ...direito, aprovadoEm: '2025-11-12' }), null);
   assert.equal(irrfJcpEstimado({ ...direito, pagamento: '2027-01-02' }), null);
 });
+
+test('exibe data-ex confirmada somente com a divulgação original', async () => {
+  const { consultar } = require('../proventos-publicos.js');
+  const { linhaAgenda } = require('../avisos.js');
+  const { eventos } = await consultar(['TAEE3', 'CXSE3']);
+  const caixa = eventos.find(e => e.ticker === 'CXSE3');
+  const taesa = eventos.find(e => e.ticker === 'TAEE3');
+  assert.deepEqual([caixa.dataCom, caixa.dataExRi, caixa.pagamento], ['2027-01-04','2027-01-05','2027-01-13']);
+  assert.deepEqual([taesa.dataCom, taesa.dataExRi, taesa.pagamento], ['2026-11-16','2026-11-17','2027-01-27']);
+  const html = linhaAgenda({...caixa, quantidadeElegivel:10});
+  assert.match(html, /Data-com 04\/01\/2027/);
+  assert.match(html, /Data-ex 05\/01\/2027/);
+  assert.match(html, /Ver divulgação da empresa/);
+  assert.match(linhaAgenda({...caixa, fonteRi:undefined, quantidadeElegivel:10}), /Data-ex não confirmada/);
+  const [provedor] = interpretar(fonte([{...evento, exDate:'2026-08-24'}])).eventos;
+  assert.equal(provedor.dataExRi, undefined);
+});
