@@ -1,0 +1,20 @@
+{
+  "BBSE3": {
+    "cnpj": "17344597000194",
+    "classe": "ON",
+    "fim": "2026-09-30",
+    "lpa": 4.74,
+    "criterio": "LPA aproximado por períodos publicados pela BB Seguridade: 9M26 + 2025 − 9M25.",
+    "fonte": "https://www.bbseguridaderi.com.br/docs/bb-seguridade-2026-09-30-cCnFFgbk.pdf#page=4",
+    "fonteAnterior": "https://www.bbseguridaderi.com.br/docs/bb-seguridade-2026-02-09-TqBbrCKF.pdf#page=9"
+  },
+  "ISAE4": {
+    "cnpj": "02998611000104",
+    "classe": "PN",
+    "fim": "2026-09-30",
+    "lpa": 4.41906,
+    "criterio": "LPA aproximado por períodos publicados: 9M26 + 2025 − 9M25. A ISA informa o mesmo lucro básico por ação ON e PN. Não é lucro recorrente.",
+    "fonte": "https://ri.isaenergiabrasil.com.br/pt/documentos/6808-3ITR26-ISA-ENERGIA-BRASIL-30.06.2026-com-parecer-assinado.pdf#page=23",
+    "fonteAnterior": "https://ri.isaenergiabrasil.com.br/pt/documentos/6429-DF25-ISA-ENERGIA-BRASIL-31.12.2025-com-parecer-assinado.pdf#page=98"
+  }
+}
