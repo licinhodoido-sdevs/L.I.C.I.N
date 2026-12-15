@@ -18,7 +18,7 @@ test('aporte de hoje não vira lucro e negociação ou fechamento antigo reduzem
 test('CDB sem medição intradiária e cripto sem base não inventam rendimento zero',()=>{
  const r=calcular({rendaFixa:[{data:'2026-01-01',principal:100}],criptos:[cripto('ETH')],acoes:[acao('TEST3')],
  cotacoesB3:{TEST3:{data,preco:100,fechamentoAnterior:100}}});
- assert.deepEqual(r,{taxa:0,reais:0,parcial:true});
+ assert.deepEqual(r,{taxa:null,reais:null,parcial:true});
 });
 test('quando não consegue carregar o histórico de cripto, sinaliza parcial',()=>{
  assert.deepEqual(calcular({criptos:null}),{taxa:null,reais:null,parcial:true});
@@ -34,4 +34,36 @@ test('zero arredondado é neutro; positivo e negativo usam sinal próprio',()=>{
  assert.deepEqual(A.exibir(-0.00001),{texto:'0,00%',estado:'zero'});
  assert.deepEqual(A.exibir(0.0042),{texto:'+0,42%',estado:'alta'});
  assert.deepEqual(A.exibir(-0.0031),{texto:'-0,31%',estado:'queda'});
+});
+test('compra e venda passam a contar sem transformar dinheiro movimentado em ganho',()=>{
+ const r=calcular({acoes:[acao('ALFA3'),{...acao('ALFA3',dia,'venda'),preco:110},acao('BETA3',dia)],
+   cotacoesB3:{ALFA3:{data,fechamentoAnterior:100},BETA3:{data,preco:105}}});
+ assert.deepEqual(r,{taxa:.075,reais:15,parcial:false});
+});
+test('o novo ticker de cripto entra na conta e moeda vendida no passado não exige preço',()=>{
+ const r=calcular({criptos:[cripto('SOL'),cripto('ADA'),{...cripto('ADA'),tipo:'venda'}],
+  cotacoesCripto:{SOL:{dia,abertura:50,preco:55}}});
+ assert.deepEqual(r,{taxa:.1,reais:5,parcial:false});
+});
+test('uma moeda nova comprada hoje conta apenas a variação depois da compra',()=>{
+ const r=calcular({criptos:[{...cripto('SOL',dia),total:'50.00'}],
+  cotacoesCripto:{SOL:{dia,abertura:47,preco:55}}});
+ assert.deepEqual(r,{taxa:.1,reais:5,parcial:false});
+});
+test('um CDB novo não transforma o principal em lucro nem exige rendimentos inventados',()=>{
+ const r=calcular({rendaFixa:[{data:dia,dataValor:dia,principal:100,valorBruto:100}]});
+ assert.deepEqual(r,{taxa:0,reais:0,parcial:false});
+});
+test('posição sem cotação do dia bloqueia o total em vez de sumir dele',()=>{
+ const r=calcular({acoes:[acao('ALFA3'),acao('BETA3')],cotacoesB3:{
+  ALFA3:{data,preco:120,fechamentoAnterior:100},
+  BETA3:{data:'2026-12-14T19:00:00Z',preco:100,fechamentoAnterior:100}
+ }});
+ assert.deepEqual(r,{taxa:null,reais:null,parcial:true});
+});
+test('série em reais exige referência à meia-noite e preço recente',()=>{
+ const zero=A.janelaBrasilia(dia),agora=zero+10*60000;
+ assert.deepEqual(A.lerSerieMercado([[zero,100],[zero+300000,110]],dia,agora),{dia,abertura:100,preco:110});
+ assert.equal(A.lerSerieMercado([[zero+300000,110]],dia,agora),null);
+ assert.equal(A.lerSerieMercado([[zero,100]],dia,zero+16*60000),null);
 });
