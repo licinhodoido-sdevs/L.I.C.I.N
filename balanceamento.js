@@ -127,21 +127,22 @@
         mensagem = 'Patrimônio considerado: ' + brl(total) + '. Os ajustes usam esse total como referência.';
         if (acoesInformadas) mensagem += ' Ações pelo saldo informado.';
       }
+      const numero=(el,texto)=>globalThis.LicinNumerosVivos?globalThis.LicinNumerosVivos.mostrar(el,texto):el.textContent=texto;
       for (const linha of linhas) {
         const saldo = saldosMeta.get(linha.chave);
-        if (saldo) saldo.textContent = !pronto ? 'Saldo: —' : linha.valor == null ? 'Saldo não informado' : 'Saldo: ' + brl(linha.valor);
+        if (saldo) numero(saldo,!pronto ? 'Saldo: —' : linha.valor == null ? 'Saldo não informado' : 'Saldo: ' + brl(linha.valor));
       }
       for (const painel of elementos) {
-        painel.informe.textContent = mensagem;
+        numero(painel.informe,mensagem);
         linhas.forEach((linha, i) => {
           const [valor, atual, meta, alvo, ajuste] = painel.linhas[i];
-          valor.textContent = brl(linha.valor);
-          atual.textContent = linha.atual == null ? '—' : percentual.format(linha.atual);
+          numero(valor,brl(linha.valor));
+          numero(atual,linha.atual == null ? '—' : percentual.format(linha.atual));
           meta.textContent = percentual.format(linha.meta / 10000);
-          alvo.textContent = brl(linha.alvo);
-          ajuste.textContent = linha.diferenca == null ? '—' : linha.diferenca > 0
+          numero(alvo,brl(linha.alvo));
+          numero(ajuste,linha.diferenca == null ? '—' : linha.diferenca > 0
             ? 'Alocar ' + brl(linha.diferenca)
-            : linha.diferenca < 0 ? 'Acima em ' + brl(-linha.diferenca) : 'Equilibrado';
+            : linha.diferenca < 0 ? 'Acima em ' + brl(-linha.diferenca) : 'Equilibrado');
           ajuste.className = linha.diferenca > 0 ? 'positivo' : linha.diferenca < 0 ? 'negativo' : '';
         });
       }

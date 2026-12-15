@@ -113,7 +113,20 @@ function montar({painel,form,corpo,status,ler,salvar,emBitcoin}){
     const efetivos=combinarSaldos(config,saldos);
     for(const m of ativos)if(form.elements[m].readOnly)form.elements[m].value=efetivos[m];
     const linhas=posicoes(efetivos,precos);
-    corpo.innerHTML=linhas.map(p=>`<tr><th scope="row">${p.moeda.toUpperCase()}</th><td>${p.quantidade==null?'Não informado':quant.format(p.quantidade)}</td><td class="cotacao-destaque">${p.preco==null?'—':brl.format(p.preco)}</td><td>${p.valor==null?'—':brl.format(p.valor)}</td></tr>`).join('');
+    for(const p of linhas){
+      let row=corpo.querySelector('tr[data-moeda="'+p.moeda+'"]');
+      if(!row){
+        row=corpo.insertRow();row.dataset.moeda=p.moeda;
+        const cab=corpo.ownerDocument.createElement('th');cab.scope='row';cab.textContent=p.moeda.toUpperCase();row.append(cab);
+        row.insertCell();row.insertCell().className='cotacao-destaque';row.insertCell();
+      }
+      row.cells[1].textContent=p.quantidade==null?'Não informado':quant.format(p.quantidade);
+      const valores=[p.preco==null?'—':brl.format(p.preco),p.valor==null?'—':brl.format(p.valor)];
+      for(let n=0;n<valores.length;n++){
+        if(raiz.LicinNumerosVivos)raiz.LicinNumerosVivos.mostrar(row.cells[n+2],valores[n]);
+        else row.cells[n+2].textContent=valores[n];
+      }
+    }
     emBitcoin(linhas[0].valor,linhas.some(p=>p.quantidade>0&&p.valor==null)?null:linhas.reduce((t,p)=>t+(p.valor??0),0));
   }
   async function consultar(){
@@ -163,7 +176,10 @@ function montar({painel,form,corpo,status,ler,salvar,emBitcoin}){
     catch{if(atual===sessao)status.textContent='Não foi possível salvar suas quantidades.';}
     finally{if(atual===sessao)enviar.disabled=false;}
   });
-  return {conectar,consultar,definirSaldos};
+  function saldosManuaisSemHistorico(){
+    return ativos.some(m=>!Object.hasOwn(saldos,m.toUpperCase())&&Number(config[m])>0);
+  }
+  return {conectar,consultar,definirSaldos,saldosManuaisSemHistorico};
 }
 const api=Object.freeze({cotacoes,posicoes,montar,validarOperacao,saldosHistorico,combinarSaldos,montarHistorico});
 if(typeof module==='object'&&module.exports)module.exports=api;else raiz.LicinCripto=api;

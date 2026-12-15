@@ -140,6 +140,11 @@
     return el;
   }
 
+  function numeroDeMercado(elemento,texto){
+    if(globalThis.LicinNumerosVivos)globalThis.LicinNumerosVivos.mostrar(elemento,texto);
+    else elemento.textContent=texto;
+  }
+
   function montarFaixa(raiz) {
     const titulo = elemento('span', 'lg-faixa-titulo', 'Dólar');
     const preco = elemento('strong', 'lg-faixa-valor', '—');
@@ -148,7 +153,7 @@
     raiz.setAttribute('role', 'status');
     raiz.replaceChildren(titulo, preco, status);
     return (dado, estado, consultaEm) => {
-      preco.textContent = dado ? real.format(dado.preco) : '—';
+      numeroDeMercado(preco,dado ? real.format(dado.preco) : '—');
       if (!dado) {
         status.textContent = estado === 'offline' ? 'Sem conexão' :
           estado === 'erro' ? 'Cotação indisponível' : 'Buscando USD/BRL…';
@@ -189,22 +194,25 @@
           estado === 'erro' ? 'Cotação indisponível agora.' : 'Buscando cotação…';
         return;
       }
-      valor.textContent = formato.format(dado.preco);
+      numeroDeMercado(valor,formato.format(dado.preco));
       variacao.hidden = dado.variacao === null;
       if (!variacao.hidden) {
-        variacao.textContent = `${percentual.format(dado.variacao)} ${dado.rotuloVariacao}`;
+        numeroDeMercado(variacao,`${percentual.format(dado.variacao)} ${dado.rotuloVariacao}`);
         variacao.classList.toggle('positivo', dado.variacao > 0);
         variacao.classList.toggle('negativo', dado.variacao < 0);
       }
       const antiga = Date.now() - dado.data.getTime() > (dado.diaria ? 4 * 86400000 : 15 * 60000);
       const aviso = estado === 'offline' ? ' · sem conexão' : estado === 'erro' || antiga ? ' · última leitura' : '';
       referencia.textContent = dado.referencia + aviso;
-      const medidas = dado.detalhes.filter(([, numero]) => numero !== null).map(([rotulo, numero]) => {
-        const medida = elemento('div');
-        medida.append(elemento('dt', '', rotulo), elemento('dd', '', formato.format(numero)));
-        return medida;
-      });
-      detalhes.replaceChildren(...medidas);
+      const leituras=dado.detalhes.filter(([, numero])=>numero!==null);
+      const linhas=[...detalhes.children];
+      if(linhas.length!==leituras.length||leituras.some(([rotulo],i)=>linhas[i]?.firstElementChild?.textContent!==rotulo)){
+        detalhes.replaceChildren(...leituras.map(([rotulo,numero])=>{
+          const medida=elemento('div');
+          medida.append(elemento('dt','',rotulo),elemento('dd','',formato.format(numero)));
+          return medida;
+        }));
+      }else leituras.forEach(([,numero],i)=>numeroDeMercado(linhas[i].lastElementChild,formato.format(numero)));
       fonte.textContent = dado.fonte.nome;
       fonte.href = dado.fonte.url;
       if (relogioConsulta && consultaEm) {

@@ -31,6 +31,7 @@
   let focoFichaEmpresa = false;
   let valorBitcoin = null;
   let saldoCriptoTotal = 0;
+  let cotacoesDiaCripto={}, consultaDiaCripto={chave:'',quando:0,pendente:false};
 
   let informesNovidades = [], proventosNovidades = [], novidadesParciais = false;
   let consultaNovidades = 0;
@@ -82,6 +83,7 @@
         dados = vazia();
         cotacoes = {};
         detalhesCotacoes = {};
+        cotacoesDiaCripto={};consultaDiaCripto={chave:'',quando:0,pendente:false};
         consultaPrecos = undefined;
         pedidoPrecos++;
         aguardaOperacao = false;
@@ -164,6 +166,7 @@
       const rendaFixa=dados.rendaFixa.reduce((total,op)=>total+LicinRendaFixa.calcular(op).bruto,0);
       balanceamento.atualizar({acoes:valor,renda_fixa:rendaFixa,btc:valorBitcoin});
       atualizarPatrimonio(valor,rendaFixa,posicoes.filter(p=>p.quantidade>0).length,dados.rendaFixa.length);
+      consultarDiaCripto();
     },
   });
 
@@ -375,7 +378,8 @@
   for(const id of ['categoria-grafico','proventos-grafico'])$(id).addEventListener('change',atualizarGrafico);
 
   function preencherResultado(id, n) {
-    $(id).textContent = valor(n, moedaSinal);
+    if(id==='res-aberto')LicinNumerosVivos.mostrar($(id),valor(n,moedaSinal));
+    else $(id).textContent = valor(n, moedaSinal);
     $(id).className = classeSinal(n);
   }
 
@@ -428,9 +432,44 @@
     $('alocacao').append(barra, detalhe, legenda);
   }
 
+  function mostrarDiaPatrimonio() {
+    const dia=diaLocal.format(new Date());
+    const medida=LicinPatrimonioDia.calcular({dia,...dados,criptos:historicoCripto.operacoes(),
+      cotacoesB3:detalhesCotacoes,cotacoesCripto:cotacoesDiaCripto,criptoManual:cripto.saldosManuaisSemHistorico()});
+    const {texto,estado}=LicinPatrimonioDia.exibir(medida.taxa);
+    $('pat-dia').dataset.estado=estado;
+    const reais=$('pat-dia-reais');
+    reais.hidden=medida.reais===null;
+    const reaisDia=medida.reais===null?null:Math.round(Math.abs(medida.reais)*100)*Math.sign(medida.reais)/100;
+    reais.dataset.estado=reaisDia>0?'alta':reaisDia<0?'queda':'zero';
+    LicinNumerosVivos.mostrar(reais,valor(reaisDia,moedaSinal));
+    $('pat-dia-parcial').hidden=!(medida.parcial&&medida.taxa!==null);
+    $('pat-dia').setAttribute('aria-describedby','pat-dia-ajuda');
+    $('pat-dia-ajuda').textContent=medida.taxa===null?'Sem dados suficientes pra calcular a variação de hoje.':
+      medida.parcial?'Parcial: só posições comparáveis desde o começo do dia. Sem aportes, proventos e dados indisponíveis.':
+      'Variação de mercado desde o começo do dia, sem aportes ou proventos.';
+    LicinNumerosVivos.mostrar($('pat-dia-numero'),texto);
+  }
+  async function consultarDiaCripto(){
+    if(!nuvem.conectado||document.hidden||!navigator.onLine)return;
+    const dia=diaLocal.format(new Date());
+    const ops=historicoCripto.operacoes();
+    if(!ops)return;
+    const saldos=LicinCripto.saldosHistorico(ops.filter(o=>o.data<dia));
+    const moedas=['BTC','ETH'].filter(m=>Number(saldos[m])>0&&!ops.some(o=>o.moeda===m&&o.data===dia));
+    const chave=[dia,...moedas].join('|'), agora=Date.now();
+    if(consultaDiaCripto.chave===chave&&(consultaDiaCripto.pendente||agora-consultaDiaCripto.quando<55000))return;
+    const q={chave,quando:agora,pendente:true};consultaDiaCripto=q;
+    const precos=moedas.length?await LicinPatrimonioDia.consultarCripto(moedas,dia):{};
+    if(consultaDiaCripto!==q||!nuvem.conectado)return;
+    q.pendente=false;
+    cotacoesDiaCripto=precos;
+    mostrarDiaPatrimonio();
+  }
   function atualizarPatrimonio(b3,cdb,nB3,nCdb) {
     const patrimonio=b3==null||saldoCriptoTotal==null?null:b3+cdb+saldoCriptoTotal;
-    $('pat-valor').textContent=valor(patrimonio);
+    LicinNumerosVivos.mostrar($('pat-valor'),valor(patrimonio));
+    mostrarDiaPatrimonio();
     $('pat-ativos').textContent=patrimonio==null?'Aguardando cotações para apurar o total.':
        `${nB3} ${nB3===1?'ativo':'ativos'} da B3 · ${nCdb} ${nCdb===1?'aplicação':'aplicações'}${saldoCriptoTotal>0?' · inclui BTC/ETH':''}`;
     LicinTaca.render($('taca-marca'),patrimonio??0);
@@ -485,21 +524,19 @@
       const celula = linha.querySelector('[data-preco-posicao]');
       const numero = celula.querySelector('[data-numero-cotacao]');
       const preco = valor(cotacoes[p.ticker]);
-      if (numero.textContent !== preco) numero.textContent = preco;
+      LicinNumerosVivos.mostrar(numero,preco);
       numero.classList.toggle('cotacao-destaque', cotacoes[p.ticker] != null);
       celula.title = cotacao?.data ? 'Cotação da fonte: ' + momentoCotacao.format(new Date(cotacao.data)) : '';
       const fonte = celula.querySelector('[data-modalidade-cotacao]');
       fonte.hidden = cotacao?.modalidade !== 'fechamento';
-      linha.querySelector('[data-valor-posicao]').textContent = valor(p.valor);
-      linha.querySelector('[data-coluna=dia]').textContent = textoVariacao(cotacao, p.quantidade);
+      LicinNumerosVivos.mostrar(linha.querySelector('[data-valor-posicao]'),valor(p.valor));
+      LicinNumerosVivos.mostrar(linha.querySelector('[data-coluna=dia]'),textoVariacao(cotacao,p.quantidade));
       const resultado = linha.querySelector('[data-resultado-posicao]');
       resultado.className = classeSinal(p.naoRealizado);
-      resultado.textContent = valor(p.naoRealizado, moedaSinal);
-      if (p.naoRealizado != null && p.custo > 0) {
-        const margem = document.createElement('small');
-        margem.textContent = percentual.format(p.naoRealizado / p.custo);
-        resultado.append(margem);
-      }
+      LicinNumerosVivos.mostrar(resultado.querySelector('[data-resultado-numero]'),valor(p.naoRealizado,moedaSinal));
+      const margem=resultado.querySelector('[data-resultado-margem]');
+      margem.hidden=p.naoRealizado==null||p.custo<=0;
+      LicinNumerosVivos.mostrar(margem,margem.hidden?'':percentual.format(p.naoRealizado/p.custo));
     }
     analise.atualizarPrecos(detalhesCotacoes);
   }
@@ -515,7 +552,7 @@
       <td data-coluna="quantidade">${inteiro.format(p.quantidade)}</td>
       <td data-coluna="medio">${valor(p.precoMedio)}</td><td data-coluna="cotacao" data-preco-posicao><span data-numero-cotacao${cotacoes[p.ticker] != null ? ' class="cotacao-destaque"' : ''}>${valor(cotacoes[p.ticker])}</span><small data-modalidade-cotacao${detalhesCotacoes[p.ticker]?.modalidade !== 'fechamento' ? ' hidden' : ''}>Fechamento</small></td>
       <td data-coluna="saldo" data-valor-posicao>${valor(p.valor)}</td><td data-coluna="dia">${textoVariacao(detalhesCotacoes[p.ticker], p.quantidade)}</td>
-      <td data-coluna="aberto" data-resultado-posicao class="${classeSinal(p.naoRealizado)}">${valor(p.naoRealizado, moedaSinal)}${p.naoRealizado != null && p.custo > 0 ? ` <small>${percentual.format(p.naoRealizado / p.custo)}</small>` : ''}</td>
+      <td data-coluna="aberto" data-resultado-posicao class="${classeSinal(p.naoRealizado)}"><span data-resultado-numero>${valor(p.naoRealizado, moedaSinal)}</span> <small data-resultado-margem${p.naoRealizado==null||p.custo<=0?' hidden':''}>${p.naoRealizado!=null&&p.custo>0?percentual.format(p.naoRealizado/p.custo):''}</small></td>
       <td data-coluna="realizado" class="${classeSinal(p.realizado)}">${valor(p.realizado, moedaSinal)}</td>
     </tr>`);
     $('posicoes').innerHTML = abertas.join('') || '<tr><td data-posicoes-vazias colspan="8">Nenhuma posição em aberto.</td></tr>';
