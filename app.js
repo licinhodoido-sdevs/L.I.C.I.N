@@ -130,6 +130,8 @@
     abrirConta: () => $('conta-dialog').showModal(),
   });
   LicinRecuperar.montar();
+  LicinImpostoVendas.montar($('imposto-vendas'),hoje);
+  const irAnual = LicinRelatorioIRAnual.montar($('ir-anual'));
 
   const oportunidades = LicinOportunidades.montar({
     painel: $('oportunidades-revisar'), hoje,
@@ -236,8 +238,10 @@
   }
 
   function mostrarFiscal() {
+    irAnual.atualizar(nuvem.conectado ? {acoes:dados.acoes,proventos:dados.proventos,hoje,custosIncompletos:temCustosPendentes()} : null);
     if (temCustosPendentes()) {
-      $('fiscal-acoes').textContent = 'Estimativa fiscal indisponível: o histórico importado contém eventos ou custos ainda não conferidos.';
+      $('fiscal-acoes').innerHTML = '<article class="cartao fiscal-acoes"><h2>Apuração pelo histórico</h2>' +
+        '<p>Estimativa automática indisponível: há compras ou vendas sem taxas informadas, ou eventos societários no histórico. Não trate esses valores como zero. Confira as notas e os custos fiscais no ReVar ou use acima a simulação com valores conferidos.</p></article>';
       return;
     }
     LicinFiscalAcoes.mostrar($('fiscal-acoes'), { operacoes: dados.acoes, hoje, conectado: nuvem.conectado });

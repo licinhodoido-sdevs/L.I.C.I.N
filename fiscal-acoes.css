@@ -21,3 +21,8 @@
   .fiscal-acoes form { grid-template-columns: minmax(0, 1fr); }
   .fiscal-acoes input[type="number"] { font-size: 16px; }
 }
+
+#imposto-vendas ol { margin: 0; padding-left: 1.25rem; line-height: 1.55; }
+.ir-saida dl { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .35rem .75rem; margin: 0 0 .5rem; }
+.ir-saida dd { margin: 0; font-weight: 600; }
+#imposto-vendas input[type="month"] { max-width: 100%; }
