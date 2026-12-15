@@ -145,6 +145,19 @@
       <td>${formatarCentavos(recebido.JCP)}</td><td><strong>${formatarCentavos(recebido.Dividendo + recebido.JCP)}</strong></td></tr>`;
   }
 
+  function filtrarAgenda(pagamentos,prazos,referencia,{ano='',tipo=''}={}){
+    const futuros=pagamentos.filter(e=>e.pagamento>=referencia);
+    const abertos=prazos.map(e=>({...e,limites:e.limites.filter(d=>d>=referencia)})).filter(e=>e.limites.length);
+    const hoje=Number(referencia.slice(0,4));
+    const anos=[...new Set([hoje,hoje+1,hoje+2].map(String)
+      .concat(futuros.map(e=>e.pagamento.slice(0,4)),abertos.flatMap(e=>e.limites.map(d=>d.slice(0,4)))))].sort();
+    const doTipo=e=>!tipo||e.tipo===tipo;
+    const doAno=d=>!ano||d.slice(0,4)===ano;
+    return {anos,
+      pagamentos:futuros.filter(e=>doTipo(e)&&doAno(e.pagamento)),
+      prazos:abertos.filter(doTipo).map(e=>({...e,limites:e.limites.filter(doAno)})).filter(e=>e.limites.length),
+    };
+  }
   function montar({ agenda, painel, contador, resumo, dataReferencia, quantidadeNaData, obterAnuncios, obterRecebidos = () => [], obterOperacoes = () => [] }) {
     const lidos = new Set();
     let oficiais = null;
@@ -180,9 +193,12 @@
     </section><section class="av-agenda">
       <h2>Próximos pagamentos</h2>
       <p class="av-contexto">Pagamentos previstos a partir de ${dataBR(dataReferencia)}</p>
-      <label class="av-filtro">Tipo de provento
-        <select name="av-agenda-tipo"><option value="">Todos</option><option value="Dividendo">Dividendos</option><option value="JCP">JCP</option></select>
-      </label><div data-agenda-lista></div><div data-av-prazos></div>
+      <div class="av-agenda-filtros">
+        <label class="av-filtro">Ano <select name="av-agenda-ano"><option value="">Todos os anos</option></select></label>
+        <label class="av-filtro">Tipo de provento
+          <select name="av-agenda-tipo"><option value="">Todos</option><option value="Dividendo">Dividendos</option><option value="JCP">JCP</option></select>
+        </label>
+      </div><div data-agenda-lista aria-live="polite"></div><div data-av-prazos></div>
       <details class="av-detalhes"><summary>Detalhes dos dados</summary>
         <p data-av-auto class="av-contexto"></p>
         <p class="av-contexto">As previsões são brutas. Confirme datas, IRRF e valores no informe do emissor. <a href="https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp224.htm" target="_blank" rel="noopener">Regra do JCP</a> · <a href="https://www.planalto.gov.br/ccivil_03/leis/l9250compilado.htm" target="_blank" rel="noopener">Regra dos dividendos</a></p>
@@ -204,6 +220,7 @@
 
     const seletorAno = agenda.querySelector('[name="av-ano"]');
     const filtroAgenda = agenda.querySelector('[name="av-agenda-tipo"]');
+    const anoAgenda = agenda.querySelector('[name="av-agenda-ano"]');
     const listaAgenda = agenda.querySelector('[data-agenda-lista]');
     const status = painel.querySelector('[data-status]');
     const prazo = painel.querySelector('select');
@@ -274,12 +291,21 @@
       if (sino) sino.setAttribute('aria-label', 'Notificações de proventos · ' + descricao);
       status.textContent = descricao + ' · ' + dataBR(dataReferencia);
       listaPainel.innerHTML = lista(avisos, linhaAviso, 'Nenhum aviso para os tipos e a antecedência selecionados.');
-      const filtrados = previstos.filter(evento => !filtroAgenda.value || evento.tipo === filtroAgenda.value);
-      listaAgenda.innerHTML = lista(filtrados, evento => linhaAgenda(evento, '', dataReferencia), 'Nenhum pagamento previsto para este filtro.');
+      const prazosBase=oficiais?.prazos??[];
+      const {anos}=filtrarAgenda(previstos,prazosBase,dataReferencia);
+      const ano=anos.includes(anoAgenda.value)?anoAgenda.value:'';
+      if(anoAgenda.dataset.anos!==anos.join(',')){
+        anoAgenda.replaceChildren(new Option('Todos os anos',''),...anos.map(a=>new Option(a,a)));
+        anoAgenda.dataset.anos=anos.join(',');
+        anoAgenda.value=ano;
+      }
+      const visiveis=filtrarAgenda(previstos,prazosBase,dataReferencia,{ano,tipo:filtroAgenda.value});
+      listaAgenda.innerHTML = lista(visiveis.pagamentos, evento => linhaAgenda(evento, '', dataReferencia),
+        'Nenhum pagamento com data confirmada para '+(ano||'este filtro')+'.');
       resumo.innerHTML = lista(previstos.slice(0, 3), resumoEvento, 'Nenhum pagamento previsto para esta carteira.');
       if (previstos.length) resumo.insertAdjacentHTML('beforeend', '<small class="av-nota">Valores brutos previstos</small>');
-      agenda.querySelector('[data-av-prazos]').innerHTML = oficiais?.prazos?.length
-        ? oficiais.prazos.filter(e=>!filtroAgenda.value || e.tipo===filtroAgenda.value).map(e=>'<p class="av-contexto"><strong>'+e.ticker+' · '+e.tipo+' com prazo, sem dia confirmado</strong><br>Data-com '+dataBR(e.dataCom)+
+      agenda.querySelector('[data-av-prazos]').innerHTML = visiveis.prazos.length
+        ? visiveis.prazos.map(e=>'<p class="av-contexto"><strong>'+e.ticker+' · '+e.tipo+' com prazo, sem dia confirmado</strong><br>Data-com '+dataBR(e.dataCom)+
           ' · Data-ex '+dataBR(e.dataEx)+' · '+moedaUnitario.format(e.valorPorAcao)+' por ação, por parcela. '+e.limites.map(d=>'Até '+dataBR(d)).join(' · ')+
           '. <a href="'+fonteEmissor({fonteRi:e.url})+'" target="_blank" rel="noopener noreferrer">Ver divulgação da empresa</a></p>').join('') : '';
       const situacoes = (oficiais?.ativos ?? []).map(t => {
@@ -299,6 +325,7 @@
     painel.addEventListener('change', atualizar);
     seletorAno.addEventListener('change', atualizar);
     filtroAgenda.addEventListener('change', atualizar);
+    anoAgenda.addEventListener('change', atualizar);
     listaPainel.addEventListener('click', evento => {
       const botao = evento.target.closest('button[data-leitura]');
       if (!botao) return;
@@ -319,7 +346,7 @@
     };
   }
 
-  const api = { calcularAvisos, obterDireitos, totalBrutoCentavos, resumoAnual, resumoCreditos, montar, irrfJcpEstimado, linhaAgenda };
+  const api = { calcularAvisos, obterDireitos, totalBrutoCentavos, resumoAnual, resumoCreditos, montar, irrfJcpEstimado, linhaAgenda, filtrarAgenda };
   globalThis.LicinAvisos = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

@@ -99,3 +99,23 @@ test('resumo anual mostra créditos de anos antigos separados dos anúncios', ()
   assert.deepEqual(resumoCreditos(entradas,2023).meses[2], {JCP:1245n,Dividendo:15n});
   assert.deepEqual(resumoCreditos(entradas,2026).totais, {JCP:855n,Dividendo:0n});
 });
+
+test('separa próximos pagamentos pelo ano da data e prazos pelo ano de cada parcela',()=>{
+  const { filtrarAgenda }=require('../avisos.js');
+  const pagamentos=[exemplo('um','2026-12-05'),exemplo('dois','2028-01-04','JCP'),exemplo('velho','2026-11-02')];
+  const prazos=[{ticker:'CMIG4',tipo:'JCP',limites:['2025-12-31','2027-12-31','2028-12-31']}];
+  const a=filtrarAgenda(pagamentos,prazos,referencia,{ano:'2028',tipo:'JCP'});
+  assert.deepEqual(a.anos,['2026','2027','2028']);
+  assert.deepEqual(a.pagamentos.map(e=>e.id),['dois']);
+  assert.deepEqual(a.prazos.map(e=>e.limites),[['2028-12-31']]);
+  assert.equal(prazos[0].limites.length,3);
+  const b=filtrarAgenda(pagamentos,prazos,referencia,{ano:'2027',tipo:'Dividendo'});
+  assert.deepEqual([b.pagamentos,b.prazos],[[],[]]);
+});
+
+test('anos disponíveis não dependem do filtro por tipo nem de existir valor confirmado',()=>{
+  const {filtrarAgenda}=require('../avisos.js');
+  const a=filtrarAgenda([exemplo('longe','2030-01-04','JCP')],[],referencia,{ano:'',tipo:'Dividendo'});
+  assert.deepEqual(a.anos,['2026','2027','2028','2030']);
+  assert.deepEqual(a.pagamentos,[]);
+});
