@@ -16,3 +16,11 @@ test('lê da direita para a esquerda e lida com moeda, sinal, agrupamento e casa
  assert.ok(rolos.at(-1).espera+rolos.at(-1).duracao<=4200);
  for(const [a,b] of [['—','R$ 10'],['R$ 12,40','R$ 12,40']])assert.equal(A.planejar(a,b).some(x=>x.duracao),false);
 });
+test('a direção vem do valor inteiro de cada número e não da troca de cada dígito',()=>{
+ const direcoes=(a,b)=>[...new Set(A.planejar(a,b).filter(p=>p.duracao).map(p=>p.direcao))];
+ assert.deepEqual(direcoes('R$ 19,99','R$ 20,00'),['cima']);
+ assert.deepEqual(direcoes('R$ 20,00','R$ 19,99'),['baixo']);
+ assert.deepEqual(direcoes('+0,42%','−0,31%'),['baixo']);
+ assert.deepEqual(direcoes('−0,42%','−0,31%'),['cima']);
+ assert.deepEqual(direcoes('+R$ 10,00 · 2,4%','+R$ 11,00 · 2,3%'),['cima','baixo']);
+});
