@@ -2,20 +2,31 @@
   'use strict';
   const digito=/^[0-9]$/;
   const estado=new WeakMap();
+  function numeros(texto){
+    return Array.from(texto.matchAll(/\d[\d.,]*/g),m=>{
+      const sinal=texto.slice(0,m.index).match(/([+−-])\s*(?:R\$\s*)?$/)?.[1];
+      const v=Number(m[0].replace(/\./g,'').replace(',','.'));
+      return {digitos:m[0].replace(/\D/g,''),numero:sinal==='−'||sinal==='-'?-v:v};
+    });
+  }
   function planejar(de,para){
-    const anterior=String(de).match(/\d[\d.,]*/g)??[];
+    const antes=String(de),depois=String(para);
+    const anterior=numeros(antes), seguinte=numeros(depois);
     let n=0;
     const fim=[];
-    for(const trecho of String(para).split(/(\d[\d.,]*)/)){
+    for(const trecho of depois.split(/(\d[\d.,]*)/)){
       if(!trecho)continue;
       if(!/^\d/.test(trecho)){fim.push({valor:trecho});continue;}
-      const original=anterior[n++]?.replace(/\D/g,'')??'';
-      const novos=trecho.replace(/\D/g,'');
+      const velho=anterior[n];
+      const novo=seguinte[n++];
+      const original=velho?.digitos??'';
+      const novos=novo.digitos;
+      const direcao=novo.numero<velho?.numero?'baixo':'cima';
       let i=0;
       for(const letra of trecho){
         if(!digito.test(letra)){fim.push({valor:letra});continue;}
         const a=original[original.length-novos.length+i++]??' ';
-        fim.push({valor:letra,anterior:a});
+        fim.push({valor:letra,anterior:a,direcao});
       }
     }
     if(anterior.length!==n||!n)return fim;
@@ -52,11 +63,13 @@
       if(!p.duracao){visual.append(p.valor);continue;}
       const janela=doc.createElement('span');janela.className='nv-janela';
       const faixa=doc.createElement('span');faixa.className='nv-faixa';
-      for(const valor of [p.anterior,p.valor]){
+      const cai=p.direcao==='baixo';
+      for(const valor of cai?[p.valor,p.anterior]:[p.anterior,p.valor]){
         const dig=doc.createElement('span');dig.textContent=valor===' '?'\u00a0':valor;faixa.append(dig);
       }
       janela.append(faixa);visual.append(janela);
-      item.rolos.push(faixa.animate([{transform:'translateY(0)'},{transform:'translateY(-50%)'}],
+      const quadros=[{transform:'translateY(0)'},{transform:'translateY(-50%)'}];
+      item.rolos.push(faixa.animate(cai?quadros.reverse():quadros,
         {duration:p.duracao,delay:p.espera,easing:'cubic-bezier(.45,0,.55,1)',fill:'both'}));
       total=Math.max(total,p.espera+p.duracao);
     }
