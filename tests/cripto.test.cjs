@@ -9,3 +9,8 @@ test('valor separado por moeda, sem confundir saldo vazio com zero',()=>{
 test('usa somente o par BRL correto e não presume cotação ausente',()=>{
  assert.deepEqual(C().cotacoes([{pair:'BTC-BRL',last:'100001'},{pair:'ETH-USD',last:'50'},{pair:'ETH-BRL',last:'0'}]),{btc:100001});
 });
+test('moedas novas com posição aberta entram na tabela e no total, sem as encerradas',()=>{
+  const saldo=C().combinarSaldos({btc:0,eth:0},{SOL:'2.00000000',ADA:'0.00000000'});
+  assert.deepEqual(C().posicoes(saldo,C().cotacoes([{pair:'SOL-BRL',last:'50'}])).map(x=>[x.moeda,x.valor]),
+    [['btc',0],['eth',0],['sol',100]]);
+});

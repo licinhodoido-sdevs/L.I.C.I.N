@@ -4,21 +4,23 @@ const ativos=['btc','eth'];
 const brl=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const quant=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:8});
 const fonte='https://api.coinbase.com/v2/prices/';
+function simbolo(x){return /^[a-z0-9][a-z0-9.-]{0,14}$/.test(x)&&/[a-z]/.test(x);}
+function moedasEmTela(quantidades){
+  return [...new Set([...ativos,...Object.keys(quantidades).filter(m=>simbolo(m)&&Number(quantidades[m])>0)])];
+}
 function cotacoes(lista) {
-  const r={};
-  if(!Array.isArray(lista))return r;
-  for(const moeda of ativos){
-    const item=lista.find(l=>l?.pair===moeda.toUpperCase()+'-BRL');
-    const valor=Number(item?.last);
-    if(Number.isFinite(valor)&&valor>0)r[moeda]=valor;
-  }
-  return r;
+  if(!Array.isArray(lista))return {};
+  return Object.fromEntries(lista.flatMap(item=>{
+    if(typeof item?.pair!=='string'||!item.pair.endsWith('-BRL'))return [];
+    const moeda=item.pair.slice(0,-4).toLowerCase(),valor=Number(item.last);
+    return simbolo(moeda)&&Number.isFinite(valor)&&valor>0?[[moeda,valor]]:[];
+  }));
 }
 function posicoes(quantidades,precos){
-  return ativos.map(moeda=>{
+  return moedasEmTela(quantidades).map(moeda=>{
     const r=quantidades[moeda], n=r==null||r===''? null:Number(r);
     const quantidade=Number.isFinite(n)&&n>=0?n:null;
-    const preco=precos[moeda]??null;
+    const preco=Object.hasOwn(precos,moeda)?precos[moeda]:null;
     return {moeda,quantidade,preco,valor:quantidade===0?0:quantidade==null||preco==null?null:Math.round(quantidade*preco*100)/100};
   });
 }
@@ -45,7 +47,10 @@ function saldosHistorico(ops){
   }));
 }
 function combinarSaldos(manuais,saldos){
-  return Object.fromEntries(ativos.map(m=>[m,Object.hasOwn(saldos,m.toUpperCase())?saldos[m.toUpperCase()]:manuais[m]]));
+  return Object.fromEntries([
+    ...ativos.map(m=>[m,manuais[m]]),
+    ...Object.entries(saldos).map(([m,q])=>[m.toLowerCase(),q]).filter(([m,q])=>simbolo(m)&&(ativos.includes(m)||Number(q)>0)),
+  ]);
 }
 function montarHistorico({painel,ler,salvar,aoMudar}){
   const form=painel.querySelector('form'),btn=form.querySelector('button'), tabela=painel.querySelector('tbody');
@@ -98,7 +103,7 @@ function montarHistorico({painel,ler,salvar,aoMudar}){
   return {conectar,operacoes:()=>carregado?operacoes.slice():null};
 }
 function montar({painel,form,corpo,status,ler,salvar,emBitcoin}){
-  let conta=false,config={},precos={},sessao=0,consulta=0,quando=0,carregando=false;
+  let conta=false,config={},precos={},precosDia={},sessao=0,consulta=0,quando=0,carregando=false;
   const enviar=form.querySelector('button');
   let saldos={};
   const indica=document.getElementById('origem-saldo-cripto');
@@ -112,7 +117,9 @@ function montar({painel,form,corpo,status,ler,salvar,emBitcoin}){
   function tabela(){
     const efetivos=combinarSaldos(config,saldos);
     for(const m of ativos)if(form.elements[m].readOnly)form.elements[m].value=efetivos[m];
-    const linhas=posicoes(efetivos,precos);
+    const linhas=posicoes(efetivos,{...precos,...precosDia});
+    const codigos=new Set(linhas.map(p=>p.moeda));
+    for(const linha of corpo.querySelectorAll('tr[data-moeda]'))if(!codigos.has(linha.dataset.moeda))linha.remove();
     for(const p of linhas){
       let row=corpo.querySelector('tr[data-moeda="'+p.moeda+'"]');
       if(!row){
@@ -133,7 +140,8 @@ function montar({painel,form,corpo,status,ler,salvar,emBitcoin}){
     if(!conta||!navigator.onLine||document.hidden||carregando||Date.now()-quando<55000)return;
     const atual=sessao, pedido=++consulta;carregando=true;quando=Date.now();
     try{
-      const leituras=await Promise.all(ativos.map(async moeda=>{
+      const moedas=moedasEmTela(combinarSaldos(config,saldos));
+      const leituras=await Promise.all(moedas.map(async moeda=>{
         const base=moeda.toUpperCase(), pair=base+'-BRL';
         try{
           const r=await fetch(fonte+pair+'/spot',{credentials:'omit',signal:AbortSignal.timeout(8000),referrerPolicy:'no-referrer'});
@@ -146,7 +154,7 @@ function montar({painel,form,corpo,status,ler,salvar,emBitcoin}){
       if(atual!==sessao||pedido!==consulta)return;
       if(!Object.keys(nova).length)throw new Error();
       precos=nova;tabela();
-      status.textContent=Object.keys(precos).length===2?'Cotação em reais via Coinbase.':'Cotação parcial: ativos sem preço ficam em branco.';
+      status.textContent=moedas.every(m=>Object.hasOwn(precos,m)||Object.hasOwn(precosDia,m))?'Cotações em reais.':'Cotação parcial: ativos sem preço ficam em branco.';
     }catch{
       if(atual!==sessao||pedido!==consulta)return;
       precos={};tabela();status.textContent='Não foi possível consultar as cotações.';
@@ -156,7 +164,7 @@ function montar({painel,form,corpo,status,ler,salvar,emBitcoin}){
     if(ativa===conta)return;
     conta=ativa;painel.hidden=!ativa;enviar.disabled=true;
     const atual=++sessao;
-    if(!ativa){config={};precos={};quando=0;carregando=false;tabela();return;}
+    if(!ativa){config={};precos={};precosDia={};quando=0;carregando=false;tabela();return;}
     status.textContent='Carregando suas quantidades…';
     try{
       const r=await ler();
@@ -179,7 +187,12 @@ function montar({painel,form,corpo,status,ler,salvar,emBitcoin}){
   function saldosManuaisSemHistorico(){
     return ativos.some(m=>!Object.hasOwn(saldos,m.toUpperCase())&&Number(config[m])>0);
   }
-  return {conectar,consultar,definirSaldos,saldosManuaisSemHistorico};
+  function definirCotacoesDia(novas){
+    precosDia=Object.fromEntries(Object.entries(novas).map(([m,q])=>[m.toLowerCase(),q.preco])
+      .filter(([m,p])=>simbolo(m)&&Number.isFinite(p)&&p>0));
+    tabela();
+  }
+  return {conectar,consultar,definirSaldos,definirCotacoesDia,saldosManuaisSemHistorico};
 }
 const api=Object.freeze({cotacoes,posicoes,montar,validarOperacao,saldosHistorico,combinarSaldos,montarHistorico});
 if(typeof module==='object'&&module.exports)module.exports=api;else raiz.LicinCripto=api;

@@ -15,6 +15,7 @@ test('o fechamento acompanha a cotação tanto da fonte quanto do cache', async 
       assert.match(url.searchParams.get('select'), /fechamento_anterior/);
       return Response.json([{ticker: 'PETR4', preco: 11, data_mercado: data, fechamento_anterior: 10}]);
     }
+    if (url.pathname.endsWith('/licin_reservar_cotacoes')) return Response.json(['VALE3']);
     if (url.pathname.endsWith('/VALE3')) return Response.json({ results: [{symbol:'VALE3', currency:'BRL', regularMarketPrice:7, regularMarketTime:data, regularMarketPreviousClose:8}] });
     if (url.pathname.endsWith('/licin_guardar_cotacoes')) {
       gravados = JSON.parse(opcoes.body).registros;

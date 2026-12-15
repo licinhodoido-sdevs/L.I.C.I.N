@@ -1,5 +1,5 @@
 const projeto = "ypvixkrrtivrgeilzjff";
-const tickerValido = /^[A-Z]{4}[0-9]{1,2}$/;
+const tickerValido = /^[A-Z][A-Z0-9]{3}[0-9]{1,2}$/;
 const publicos = new Set(["PETR4", "VALE3", "MGLU3", "ITUB4"]);
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -19,7 +19,7 @@ async function buscar(ticker: string, token?: string): Promise<LinhaCache | null
     const r = await fetch("https://brapi.dev/api/quote/" + ticker, {
       headers: token ? { Authorization: "Bearer " + token } : {},
       redirect: "error",
-      signal: AbortSignal.timeout(5500),
+      signal: AbortSignal.timeout(2200),
     });
     if (!r.ok) return null;
     const { results } = await r.json();
@@ -98,7 +98,6 @@ Deno.serve(async requisicao => {
     const cache = new URL(url + "/rest/v1/cotacoes_cache");
     cache.searchParams.set("ticker", "in.(" + lista.join(",") + ")");
     cache.searchParams.set("select", "ticker,preco,data_mercado,fechamento_anterior");
-    cache.searchParams.set("consultado_em", "gte." + new Date(Date.now() - 50_000).toISOString());
     const headers = { apikey: legado, Authorization: "Bearer " + legado };
     const resposta = await fetch(cache, { headers, signal: AbortSignal.timeout(8000) });
     if (!resposta.ok) return responder({ erro: "Cache indisponível." }, 503);
@@ -110,18 +109,36 @@ Deno.serve(async requisicao => {
         ...(typeof fechamento === "number" && Number.isFinite(fechamento) && fechamento > 0 ? { fechamentoAnterior: fechamento } : {}) };
     };
     linhas.forEach(adicionar);
-    const faltantes = lista.filter(ticker => !Object.hasOwn(cotacoes, ticker));
     const token = Deno.env.get("BRAPI_TOKEN");
-    const novos = (await Promise.all(faltantes.map(ticker => buscar(ticker, token))))
-      .filter((valor): valor is LinhaCache => valor !== null);
+    const elegiveis = token ? lista : lista.filter(ticker => publicos.has(ticker));
+    const novos: LinhaCache[] = [];
+    if (elegiveis.length) {
+      const reserva = await fetch(url + "/rest/v1/rpc/licin_reservar_cotacoes", {
+        method: "POST", headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ codigos_pedidos: elegiveis }), signal: AbortSignal.timeout(2500),
+      }).catch(() => null);
+      if (reserva?.ok) {
+        const lote = await reserva.json();
+        if (Array.isArray(lote)) {
+          for (const ticker of lote.slice(0, 7)) {
+            if (!elegiveis.includes(ticker)) continue;
+            const q = await buscar(ticker, publicos.has(ticker) ? undefined : token);
+            if (q) novos.push(q);
+          }
+        }
+      }
+    }
     if (novos.length) {
-      novos.forEach(adicionar);
+      for (const q of novos) {
+        const anterior = cotacoes[q.ticker];
+        if (!anterior?.data || Date.parse(q.data_mercado) >= Date.parse(anterior.data)) adicionar(q);
+      }
       try {
         await fetch(url + "/rest/v1/rpc/licin_guardar_cotacoes", {
           method: "POST",
           headers: { ...headers, "Content-Type": "application/json" },
           body: JSON.stringify({ registros: novos }),
-          signal: AbortSignal.timeout(8000),
+          signal: AbortSignal.timeout(2500),
         });
       } catch { /* A cotação da fonte segue válida quando o cache falha. */ }
     }

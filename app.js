@@ -443,11 +443,10 @@
     const reaisDia=medida.reais===null?null:Math.round(Math.abs(medida.reais)*100)*Math.sign(medida.reais)/100;
     reais.dataset.estado=reaisDia>0?'alta':reaisDia<0?'queda':'zero';
     LicinNumerosVivos.mostrar(reais,valor(reaisDia,moedaSinal));
-    $('pat-dia-parcial').hidden=!(medida.parcial&&medida.taxa!==null);
+    $('pat-dia-parcial').hidden=true;
     $('pat-dia').setAttribute('aria-describedby','pat-dia-ajuda');
-    $('pat-dia-ajuda').textContent=medida.taxa===null?'Sem dados suficientes pra calcular a variação de hoje.':
-      medida.parcial?'Parcial: só posições comparáveis desde o começo do dia. Sem aportes, proventos e dados indisponíveis.':
-      'Variação de mercado desde o começo do dia, sem aportes ou proventos.';
+    $('pat-dia-ajuda').textContent=medida.taxa===null?(medida.parcial?'Aguardando os dados do dia para calcular o total.':'Sem posição para calcular a variação do dia.'):
+      'Variação em relação ao fechamento anterior na B3 e à meia-noite nas criptos, sem contar aportes ou proventos como lucro.';
     LicinNumerosVivos.mostrar($('pat-dia-numero'),texto);
   }
   async function consultarDiaCripto(){
@@ -455,8 +454,7 @@
     const dia=diaLocal.format(new Date());
     const ops=historicoCripto.operacoes();
     if(!ops)return;
-    const saldos=LicinCripto.saldosHistorico(ops.filter(o=>o.data<dia));
-    const moedas=['BTC','ETH'].filter(m=>Number(saldos[m])>0&&!ops.some(o=>o.moeda===m&&o.data===dia));
+    const moedas=LicinPatrimonioDia.ativosCripto(ops,dia);
     const chave=[dia,...moedas].join('|'), agora=Date.now();
     if(consultaDiaCripto.chave===chave&&(consultaDiaCripto.pendente||agora-consultaDiaCripto.quando<55000))return;
     const q={chave,quando:agora,pendente:true};consultaDiaCripto=q;
@@ -464,14 +462,14 @@
     if(consultaDiaCripto!==q||!nuvem.conectado)return;
     q.pendente=false;
     cotacoesDiaCripto=precos;
-    mostrarDiaPatrimonio();
+    cripto.definirCotacoesDia(precos);
   }
   function atualizarPatrimonio(b3,cdb,nB3,nCdb) {
     const patrimonio=b3==null||saldoCriptoTotal==null?null:b3+cdb+saldoCriptoTotal;
     LicinNumerosVivos.mostrar($('pat-valor'),valor(patrimonio));
     mostrarDiaPatrimonio();
     $('pat-ativos').textContent=patrimonio==null?'Aguardando cotações para apurar o total.':
-       `${nB3} ${nB3===1?'ativo':'ativos'} da B3 · ${nCdb} ${nCdb===1?'aplicação':'aplicações'}${saldoCriptoTotal>0?' · inclui BTC/ETH':''}`;
+       `${nB3} ${nB3===1?'ativo':'ativos'} da B3 · ${nCdb} ${nCdb===1?'aplicação':'aplicações'}${saldoCriptoTotal>0?' · inclui criptomoedas':''}`;
     LicinTaca.render($('taca-marca'),patrimonio??0);
   }
   function mostrarValores(carteira, posicoes, cdbs) {
@@ -604,9 +602,14 @@
     mostrarFiscal();
   }
 
+  function tickersParaCotacao(abertas){
+    const dia=diaLocal.format(new Date());
+    return [...new Set([...abertas.map(p=>p.ticker),...dados.acoes
+      .filter(o=>o.data===dia&&o.tipo==='venda'&&o.classe!=='evento_acao').map(o=>o.ticker)])].sort();
+  }
   async function atualizarCotacoes() {
     const abertas=nuvem.conectado?carteiraAtual().posicoes.filter(p=>p.quantidade>0):[];
-    const ativos=abertas.map(p=>p.ticker).sort();
+    const ativos=nuvem.conectado?tickersParaCotacao(abertas):[];
     const fechamentos=abertas.filter(p=>p.segmento).map(p=>p.ticker);
     const status = $('estado-cotacoes');
     if (!ativos.length) {
@@ -641,7 +644,7 @@
       if (pedido === pedidoPrecos) consultaPrecos = undefined;
     }
     if (pedido !== pedidoPrecos || !nuvem.conectado) return;
-    const posicoesAtuais = carteiraAtual().posicoes.filter(p => p.quantidade > 0).map(p => p.ticker).sort();
+    const posicoesAtuais = tickersParaCotacao(carteiraAtual().posicoes.filter(p => p.quantidade > 0));
     if (posicoesAtuais.join(',') !== assinatura) return;
     const atualizadas = new Set();
     detalhesCotacoes = Object.fromEntries(ativos.flatMap(ticker => {
