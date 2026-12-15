@@ -5,8 +5,6 @@
   const isins = Object.freeze({
     PETR4: 'BRPETRACNPR6', VALE3: 'BRVALEACNOR0', MGLU3: 'BRMGLUACNOR2', ITUB4: 'BRITUBACNPR1',
   });
-  const simbolos = Object.keys(isins);
-  const url = 'https://brapi.dev/api/v2/stocks/dividends?symbols=' + simbolos.join(',');
   const validade = 60_000;
   let resposta;
   let pendente;
@@ -69,16 +67,6 @@
     return { cobertos: [...cobertos], eventos: [...eventos.values()] };
   }
 
-  async function baixar() {
-    const http = await fetch(url, {
-      credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer',
-      signal: AbortSignal.timeout(12_000),
-    });
-    if (!http.ok) throw new Error('Proventos automáticos indisponíveis.');
-    resposta = { ...interpretar(await http.json()), atualizadoEm: new Date().toISOString() };
-    return resposta;
-  }
-
   const fonteCaixa = 'https://www.ri.caixaseguridade.com.br/informacoes-aos-investidores/historico-de-dividendos-2/';
   const fonteTaesa = 'https://ri.taesa.com.br/wp-content/uploads/2018/11/2026.11.11-Aviso-Acionistas-Pagamento-de-dividendos.pdf';
   const confirmadosRi = [
@@ -86,23 +74,65 @@
     ...['TAEE3','TAEE4','TAEE11'].map(ticker=>({ticker,tipo:'Dividendo',dataCom:'2026-11-16',dataExRi:'2026-11-17',pagamento:'2027-01-27',valorPorAcao:ticker==='TAEE11'?1.05610815696:.35203605232,aprovadoEm:'2026-11-11',fonteRi:fonteTaesa})),
   ].map(e=>Object.freeze({...e,oficial:true,id:'publico:'+chave(e)}));
 
+  const fonteCemigPrazo = 'https://ri.cemig.com.br/docs/Aviso-aos-Acionistas-Cemig-2026-12-10-Wcwk7QGf.pdf';
+  const fontesRi = Object.freeze({
+    CXSE3: fonteCaixa,
+    BBSE3: 'https://www.bbseguridaderi.com.br/servicos-aos-acionistas/dividendos-e-recompras',
+    ISAE4: 'https://ri.isaenergiabrasil.com.br/pt/informacoes-financeiras/remuneracao-aos-acionistas',
+    ITUB4: 'https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/',
+  });
+
+  function interpretarRi(base) {
+    if (!Array.isArray(base?.eventos) || typeof base.fontes !== 'object' || !base.fontes) throw Error('Base de RI inválida.');
+    const fontes = {}, eventos = new Map();
+    for (const [ticker, f] of Object.entries(base.fontes)) {
+      if (!Object.hasOwn(fontesRi,ticker) || f?.url !== fontesRi[ticker] || !['ok','indisponivel'].includes(f.estado)) continue;
+      fontes[ticker] = {estado:f.estado,consultadoEm:dia(f.consultadoEm),url:f.url};
+    }
+    for (const e of base.eventos) {
+      if (!e || !Object.hasOwn(fontes,e.ticker) || e.fonteRi !== fontes[e.ticker].url ||
+          !['Dividendo','JCP'].includes(e.tipo) || !dia(e.dataCom) || dia(e.dataCom)!==e.dataCom ||
+          !dia(e.pagamento) || dia(e.pagamento)!==e.pagamento || e.pagamento < e.dataCom ||
+          !Number.isFinite(e.valorPorAcao) || e.valorPorAcao <= 0 || e.valorPorAcao > 1000000) continue;
+      if (e.dataExRi && (dia(e.dataExRi)!==e.dataExRi || e.dataExRi<=e.dataCom || e.dataExRi>e.pagamento)) continue;
+      const evento = {ticker:e.ticker,tipo:e.tipo,dataCom:e.dataCom,pagamento:e.pagamento,valorPorAcao:e.valorPorAcao,
+        fonteRi:e.fonteRi,dataExRi:e.dataExRi??null,aprovadoEm:null,oficial:true,
+        avisoValor:e.avisoValor==='A fonte também informa valor atualizado por ação.'?e.avisoValor:null};
+      eventos.set(chave(evento),{...evento,id:'publico:'+chave(evento)});
+    }
+    return {fontes,eventos:[...eventos.values()]};
+  }
+
+  async function baixarRi() {
+    const http = await fetch('dados/proventos-oficiais.json',{
+      credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
+      signal:AbortSignal.timeout(12000),
+    });
+    if (!http.ok) throw Error('Proventos oficiais indisponíveis.');
+    resposta = {...interpretarRi(await http.json()), lidoEm:Date.now()};
+  }
+
   async function consultar(ativos) {
     const tickers = new Set(ativos);
-    const oficiais = confirmadosRi.filter(e=>tickers.has(e.ticker));
-    const temConsulta = ativos.some(ticker=>Object.hasOwn(isins,ticker));
-    if (!temConsulta) return {eventos:oficiais,cobertos:[],atualizadoEm:null,desatualizado:false};
-    let desatualizado=false;
-    if (!resposta || Date.now()-Date.parse(resposta.atualizadoEm)>=validade) {
+    let desatualizado = false;
+    if (ativos.some(t=>Object.hasOwn(fontesRi,t)) && (!resposta || Date.now()-resposta.lidoEm>=validade)) {
       try {
-        pendente ??= baixar().finally(()=>{pendente=null;});
+        pendente ??= baixarRi().finally(()=>{pendente=null;});
         await pendente;
-      } catch {desatualizado=true;}
+      } catch { desatualizado = true; }
     }
-    const eventos = new Map((resposta?.eventos ?? []).filter(e=>tickers.has(e.ticker))
-      .map(e=>[[e.ticker,e.tipo,e.dataCom,e.pagamento].join('|'),e]));
-    for(const e of oficiais) eventos.set([e.ticker,e.tipo,e.dataCom,e.pagamento].join('|'),e);
-    return {eventos:[...eventos.values()],cobertos:(resposta?.cobertos ?? []).filter(t=>tickers.has(t)),
-      atualizadoEm:resposta?.atualizadoEm ?? null,desatualizado};
+    const hoje = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date());
+    const fontes = Object.fromEntries(Object.entries(resposta?.fontes ?? {}).filter(([ticker])=>tickers.has(ticker))
+      .map(([ticker,f])=>[ticker,{...f,estado:f.estado==='ok' && (!f.consultadoEm ||
+        Date.parse(hoje)-Date.parse(f.consultadoEm)>2*86400000) ? 'indisponivel' : f.estado}]));
+    const eventos = new Map((resposta?.eventos ?? []).filter(e=>tickers.has(e.ticker)).map(e=>[chave(e),e]));
+    for (const e of confirmadosRi.filter(e=>tickers.has(e.ticker) && !fontes[e.ticker])) eventos.set(chave(e),e);
+    const prazos = ['CMIG3','CMIG4'].some(t=>tickers.has(t)) && hoje<='2027-12-30' ? [{
+      ticker:tickers.has('CMIG4')?'CMIG4':'CMIG3',dataCom:'2026-12-22',dataEx:'2026-12-23',
+      valorPorAcao:0.11359686721,limites:['2027-06-30','2027-12-30'].filter(d=>d>=hoje),url:fonteCemigPrazo,
+    }] : [];
+    return {eventos:[...eventos.values()],fontes,prazos,ativos:[...tickers],
+      cobertos:Object.keys(fontes).filter(t=>fontes[t].estado==='ok'),desatualizado};
   }
 
   function combinar(manuais, oficiais) {
@@ -114,7 +144,7 @@
     }), ...oficiais.filter(evento => !chavesManuais.has(chave(evento)))];
   }
 
-  const api = Object.freeze({ consultar, combinar, interpretar });
+  const api = Object.freeze({ consultar, combinar, interpretar, interpretarRi });
   globalThis.LicinProventosPublicos = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

@@ -88,3 +88,14 @@ test('exibe data-ex confirmada somente com a divulgação original', async () =>
   const [provedor] = interpretar(fonte([{...evento, exDate:'2026-08-24'}])).eventos;
   assert.equal(provedor.dataExRi, undefined);
 });
+
+test('integra apenas linhas válidas do RI, diferencia parcelas e mantém cobertura por fonte', () => {
+  const { interpretarRi } = require('../proventos-publicos.js');
+  const item={ticker:'ISAE4',tipo:'JCP',dataCom:'2027-01-28',dataExRi:'2027-01-29',pagamento:'2027-04-30',valorPorAcao:0.100858,fonteRi:'https://ri.isaenergiabrasil.com.br/pt/informacoes-financeiras/remuneracao-aos-acionistas'};
+  const fonte={estado:'ok',consultadoEm:'2026-12-14',url:item.fonteRi};
+  const r=interpretarRi({fontes:{ISAE4:fonte},eventos:[item,item,{...item,dataCom:'2027-02-25',dataExRi:'2027-02-26'},
+    {...item,pagamento:'até 30/04/2027'}, {...item,fonteRi:'https://exemplo.com/'}]});
+  assert.deepEqual(r.eventos.map(e=>e.dataCom),['2027-01-28','2027-02-25']);
+  assert.ok(r.eventos.every(e=>e.oficial));
+  assert.deepEqual(r.fontes.ISAE4,fonte);
+});
