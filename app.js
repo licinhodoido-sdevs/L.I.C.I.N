@@ -43,6 +43,7 @@
   const { calcular } = LicinCarteira;
   const carteiraAtual = () => calcular(dados.acoes, cotacoes, { permitirSemCotacao: true });
   const eventosAcoes = new Set(['troca_codigo','grupamento','fracao','bonificacao']);
+  const eventosVisuais = LicinEventosVisuais.montar($('historico-mudancas'));
   const temCustosPendentes = () => dados.acoes.some(op => op.taxas === null || op.classe === 'evento_acao');
   const fracionario = new Intl.NumberFormat('pt-BR', {maximumFractionDigits: 8});
 
@@ -658,6 +659,7 @@
       <td>${op.quantidade ? fracionario.format(op.quantidade) : '—'}</td><td>${op.preco}</td><td>${op.taxas === null ? 'Não informada' : valor(op.taxas)}</td>
       <td>${op.classe === 'acao' && op.id ? '<button type="button" class="btn" data-editar="' + escapeHTML(op.id) + '" aria-label="Editar ' + escapeHTML(op.tipo) + ' de ' + escapeHTML(op.ticker) + '">Editar</button>' : '—'}</td>
     </tr>`).join('') || '<tr><td colspan="7">Nenhum lançamento registrado.</td></tr>';
+    eventosVisuais.atualizar(dados.acoes);
     LicinFluxoMensal.mostrar($('fluxo-mensal'), dados.acoes.filter(op => !eventosAcoes.has(op.tipo)), hoje);
   }
 

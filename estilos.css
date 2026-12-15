@@ -336,3 +336,13 @@ dialog::backdrop { background: #120810b0; }
 .concentracao-lista strong { font-size:.82rem; font-variant-numeric:tabular-nums; }
 .concentracao-lista i { width:9px; height:9px; border-radius:50%; }
 @media(max-width:560px){ .concentracao-grade { grid-template-columns:minmax(0,1fr); } }
+
+.historico-mudancas { padding:16px; margin-bottom:14px; }
+.historico-mudancas-filtros { display:flex; gap:8px 16px; flex-wrap:wrap; margin:12px 0 7px; }
+.historico-mudancas-filtros label { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.historico-mudancas-filtros select { min-height:34px; padding:3px 7px; border-radius:6px; border:1px solid var(--line); background:var(--panel); color:var(--ink); }
+.historico-mudancas-lista { margin:0; padding:0; list-style:none; }
+.historico-mudancas-lista li { border-top:1px solid var(--line); padding:10px 0; }
+.historico-mudancas-lista li > div { display:flex; justify-content:space-between; gap:4px 12px; flex-wrap:wrap; }
+.historico-mudancas-lista time,.historico-mudancas-lista p { font-size:.85rem; color:var(--texto-secundario,var(--muted)); }
+.historico-mudancas-lista p { margin:4px 0 0; }

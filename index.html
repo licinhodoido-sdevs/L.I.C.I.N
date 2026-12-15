@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest?v=0.0.34" crossorigin="use-credentials">
   <link rel="icon" href="icons/licin-192.png?v=0.1.1" type="image/png">
   <link rel="apple-touch-icon" href="icons/licin-apple-180.png?v=0.1.1" sizes="180x180">
-  <link rel="stylesheet" href="estilos.css?v=0.0.40">
+  <link rel="stylesheet" href="estilos.css?v=0.0.41">
   <link rel="stylesheet" href="avisos.css?v=0.0.39">
   <link rel="stylesheet" href="taca.css">
   <link rel="stylesheet" href="mercado-global.css?v=0.0.34">
@@ -63,7 +63,8 @@
   <script src="posicoes.js?v=0.0.37" defer></script>
   <script src="recuperar.js?v=0.0.34" defer></script>
   <script src="concentracao.js?v=0.0.40" defer></script>
-  <script src="app.js?v=0.0.40" defer></script>
+  <script src="eventos-visuais.js?v=0.0.41" defer></script>
+  <script src="app.js?v=0.0.41" defer></script>
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -110,7 +111,7 @@
           <button type="button" class="icon-btn sino" id="sino" title="Notificações de proventos" aria-label="Notificações de proventos" aria-haspopup="dialog"><svg><use href="#i-bell"/></svg><span id="contador" hidden></span></button>
           <button type="button" class="btn principal" data-novo><svg><use href="#i-plus"/></svg>Novo lançamento</button>
         </div>
-        <span class="versao" aria-label="Versão 0.0.40">v0.0.40</span>
+        <span class="versao" aria-label="Versão 0.0.41">v0.0.41</span>
       </header>
       <main id="conteudo">
         <section id="carteira-entrada" aria-labelledby="titulo-entrada">
@@ -252,6 +253,16 @@
 
         <section id="lancamentos" data-pagina hidden aria-labelledby="titulo-lancamentos">
           <header class="pagina-cabecalho"><h1 id="titulo-lancamentos" tabindex="-1">Lançamentos</h1><p>Compras, vendas, aplicações e avisos cadastrados.</p></header>
+          <article class="cartao historico-mudancas" id="historico-mudancas" aria-labelledby="titulo-mudancas">
+            <header class="cartao-topo"><div><h2 id="titulo-mudancas">Mudanças nos ativos</h2>
+              <p>Eventos já registrados na sua carteira, separados das compras e vendas.</p></div></header>
+            <div class="historico-mudancas-filtros">
+              <label>Ano do evento <select data-evento-ano><option value="">Todos os anos</option></select></label>
+              <label>Ativo <select data-evento-ativo><option value="">Todos os ativos</option></select></label>
+            </div>
+            <p class="subtexto" data-evento-resumo role="status"></p>
+            <ul class="historico-mudancas-lista" data-evento-lista></ul>
+          </article>
           <div class="cartao tabela-area" tabindex="0" role="region" aria-label="Histórico de operações">
             <table><thead><tr><th>Data</th><th>Ativo</th><th>Operação</th><th>Quantidade</th><th>Preço unitário ou valor aplicado</th><th>Taxas</th><th>Edição</th></tr></thead><tbody id="historico"></tbody></table>
           </div>
