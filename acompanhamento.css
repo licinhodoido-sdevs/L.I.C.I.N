@@ -64,3 +64,7 @@
 .analise-linha-tempo time, .analise-linha-tempo small { color: var(--muted); font-variant-numeric: tabular-nums; }
 .analise-linha-tempo small { display: block; margin-top: 3px; }
 .analise-linha-tempo a { display: inline-block; margin-top: 5px; }
+
+.balancos-controles { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:8px; margin:12px 0; }
+.balancos-controles label { display:grid; min-width:0; gap:4px; color:var(--muted); font-size:.82rem; }
+.balancos-calculado { display:block; color:var(--muted); font-size:.75em; }

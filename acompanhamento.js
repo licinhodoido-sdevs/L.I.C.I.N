@@ -66,7 +66,7 @@
     const dica = p.tipo==='4T'?'O 4T foi calculado a partir do anual menos nove meses. Não há comparação direta nesta ficha.':
       'Sem números comparáveis para este período. Veja o relatório original.';
     const acoes=[
-      ['resumo','Lucro e proventos'],['historico','Histórico anual'],['linha-tempo','Minha posição'],['resultado','Balanço'],['setor','Indicadores'],['documentos','Comunicados'],['valor','Modelos de valor'],
+      ['resumo','Lucro e proventos'],['comparar-balancos','Comparar balanços'],['historico','Histórico anual'],['linha-tempo','Minha posição'],['resultado','Balanço'],['setor','Indicadores'],['documentos','Comunicados'],['valor','Modelos de valor'],
     ].map(([id,r])=>'<button type="button" class="btn" data-secao-empresa="'+id+'">'+r+'</button>').join('');
     return '<section class="cartao analise-cartao analise-ampla analise-destaques"><header class="analise-topo"><h2>'+
       titulo+'</h2><span>'+html(LicinResumoRi.rotulo(p))+'</span></header>'+
@@ -108,6 +108,45 @@
       (conteudo?'<div class="tabela-area" role="region" aria-label="Histórico anual da empresa" tabindex="0"><table>'+
       '<thead><tr><th scope="col">Ano</th><th scope="col">Lucro líquido</th><th scope="col">Proventos pagos</th><th scope="col">Fonte</th></tr></thead><tbody>'+
       conteudo+'</tbody></table></div>':'<p>Sem dados anuais disponíveis para esta empresa.</p>')+'</section>';
+  }
+
+  function comparadorBalancos(opcoes, selecao) {
+    const grupos=new Map();
+    for(const p of opcoes) {
+      const k=p.modo+'|'+p.escopo;
+      if(!grupos.has(k))grupos.set(k,[]);
+      grupos.get(k).push(p);
+    }
+    for(const [k,op] of grupos) if(op.length<2) grupos.delete(k);
+    const topo='<section class="cartao analise-cartao"><h2>Comparar balanços</h2>';
+    if(!grupos.size) return topo+'<p>Ainda não há dois períodos do mesmo tipo e escopo com dados disponíveis.</p></section>';
+    const grupo=grupos.has(selecao.grupo)?selecao.grupo:grupos.keys().next().value;
+    const candidatos=grupos.get(grupo);
+    const b=candidatos.find(p=>p.id===selecao.b)??candidatos[0];
+    const a=candidatos.find(p=>p.id===selecao.a&&p.id!==b.id)??candidatos.find(p=>p.id!==b.id);
+    const nomeGrupo=k=>{
+      const [modo,escopo]=k.split('|');
+      return (modo==='anual'?'Anual':'Trimestral')+' · '+escopo;
+    };
+    const option=(v,rotulo,atual,desabilitado=false)=>'<option value="'+html(v)+'"'+(v===atual?' selected':'')+
+      (desabilitado?' disabled':'')+'>'+html(rotulo)+'</option>';
+    const select=(nome,id,opts)=>'<label>'+nome+'<select data-comparar-balancos="'+id+'">'+opts+'</select></label>';
+    const rotulo=p=>dataBR(p.inicio)+' a '+dataBR(p.fim);
+    const opts=(atual,outro)=>candidatos.map(p=>option(p.id,p.rotulo+' ('+rotulo(p)+')',atual,p.id===outro)).join('');
+    const delta=LicinCompararBalancos.comparar(a,b);
+    const cel=(p,k)=>Number.isFinite(p.valores[k])?celula(p.valores[k])+
+      (p.calculados.includes(k)?'<small class="balancos-calculado">Calculado</small>':''):'—';
+    const linhas=[['Lucro líquido','lucro'],['Caixa operacional','caixaOperacional'],['Proventos pagos pela empresa','proventosPagos']]
+      .map(([nome,k])=>'<tr><th scope="row">'+nome+'</th><td>'+cel(a,k)+'</td><td>'+cel(b,k)+'</td><td>'+celula(delta?.[k])+'</td></tr>').join('');
+    const fonte=(p,letra)=>p.documentos.map((url,i)=>link(url,'Relatório '+letra+(p.documentos.length>1?' ('+(i+1)+')':''))).filter(Boolean).join(' · ');
+    return topo+'<p>Escolha dois períodos do mesmo tipo e escopo.</p><div class="balancos-controles">'+
+      select('Tipo de comparação','grupo',[...grupos.keys()].map(k=>option(k,nomeGrupo(k),grupo)).join(''))+
+      select('Período A','a',opts(a.id,b.id))+select('Período B','b',opts(b.id,a.id))+
+      '</div><div class="tabela-area" role="region" aria-label="Comparação de balanços" tabindex="0"><table>'+
+      '<thead><tr><th scope="col">Indicador</th><th scope="col">A · '+html(a.rotulo)+'</th><th scope="col">B · '+html(b.rotulo)+
+      '</th><th scope="col">Diferença (B − A)</th></tr></thead><tbody>'+linhas+'</tbody></table></div>'+
+      '<p>“—” significa dado indisponível. “Calculado” é o acumulado menos o acumulado do trimestre anterior. Os proventos são os pagos pela empresa, não o que caiu na sua conta.</p>'+
+      '<p>'+[fonte(a,'A'),fonte(b,'B')].filter(Boolean).join(' · ')+'</p></section>';
   }
 
   function linhaTempo(registros, detalhesAbertos) {
@@ -285,6 +324,7 @@
     let pedidoHistorico;
     let pedidoDividendos;
     const configuracoes = new Map();
+    const escolhasBalancos = new Map();
     const documentosCarregados = new Map();
 
     function render() {
@@ -299,6 +339,8 @@
       }
       const empresa = base?.empresas?.[base?.tickers?.[escolhida]];
       const periodos = LicinResumoRi.periodos(Array.isArray(empresa?.periodos) ? empresa.periodos : [], dadosRi[base?.tickers?.[escolhida]]);
+      const fichaAnual = historicoAnual[base?.tickers?.[escolhida]];
+      const opcoesBalancos = LicinCompararBalancos.opcoes(periodos,fichaAnual);
       const antigosAbertos = renderizada === escolhida && saida.querySelector('[data-linha-tempo-antigos]')?.open;
       const linhaTempoPosicao = LicinLinhaTempoPosicao.montar({ticker:escolhida,hoje,porTicker:base?.tickers,operacoes:operacoesPosicao,creditos:creditosPosicao,periodos});
       const focoBazin = saida.contains(document.activeElement) ? document.activeElement.dataset.bazin : null;
@@ -309,7 +351,8 @@
           '<p role="status">' + (erroBase ? 'Dados de balanços indisponíveis agora.' : 'Carregando balanços da CVM…') + '</p>') +
         '</div><div class="analise-grade">' + destaquesRi(periodos[periodo],empresa) +
         secao('resumo',resumoRi(periodos[periodo],empresa),true) +
-        secao('historico',historicoRi(historicoAnual[base?.tickers?.[escolhida]], periodos),true) +
+        secao('comparar-balancos',comparadorBalancos(opcoesBalancos,escolhasBalancos.get(escolhida)??{}),true) +
+        secao('historico',historicoRi(fichaAnual, periodos),true) +
         secao('linha-tempo',linhaTempo(linhaTempoPosicao,antigosAbertos),true) +
         secao('resultado',resultado(periodos, periodo)) + secao('setor',secaoSetor(empresa, periodos[periodo])) +
         secao('documentos',documentos(comunicados, estado, empresa, escolhida, hoje),true) +
@@ -380,7 +423,7 @@
       const novos = conectado ? [...new Set(ativos.filter(ticker => codigo.test(ticker)))].sort() : [];
       const mudou = novos.join(',') !== tickers.join(',');
       tickers = novos;
-      if (!conectado) configuracoes.clear();
+      if (!conectado) { configuracoes.clear(); escolhasBalancos.clear(); }
       if (mudou) {
         seletor.replaceChildren(...tickers.map(ticker => new Option(ticker, ticker)));
         seletor.closest('label').hidden = !tickers.length;
@@ -406,13 +449,24 @@
     saida.addEventListener('click', evento => {
       if (evento.target.closest('[data-analise-conta]')) abrirConta();
       const id=evento.target.closest('button[data-secao-empresa]')?.dataset.secaoEmpresa;
-      if (!['resumo','historico','linha-tempo','resultado','setor','documentos','valor'].includes(id)) return;
+      if (!['resumo','comparar-balancos','historico','linha-tempo','resultado','setor','documentos','valor'].includes(id)) return;
       const bloco=saida.querySelector('[data-bloco-empresa="'+id+'"]');
       if (!bloco) return;
       bloco.focus({preventScroll:true});
       bloco.scrollIntoView({block:'start'});
     });
     saida.addEventListener('change', evento => {
+      const campo = evento.target.dataset.compararBalancos;
+      if (['grupo','a','b'].includes(campo)) {
+        if(campo==='grupo') escolhasBalancos.set(escolhida,{grupo:evento.target.value});
+        else {
+          const bloco=evento.target.closest('[data-bloco-empresa]');
+          escolhasBalancos.set(escolhida,Object.fromEntries([...bloco.querySelectorAll('[data-comparar-balancos]')].map(e=>[e.dataset.compararBalancos,e.value])));
+        }
+        render();
+        saida.querySelector('[data-comparar-balancos="'+campo+'"]')?.focus({preventScroll:true});
+        return;
+      }
       if (!evento.target.matches('[data-periodo-empresa]')) return;
       periodo = Number(evento.target.value);
       render();
