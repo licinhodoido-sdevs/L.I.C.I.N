@@ -15,6 +15,9 @@
     return arredondado === 0 ? 0 : Math.sign(valorEmCentavos) * arredondado / 100;
   }
 
+  const categorias = Object.freeze({acao:'Ações/Units',fii:'FII',bdr:'BDR',etf:'ETF de renda variável',etf_rf:'ETF de renda fixa'});
+  const segmento = op => op.segmento ?? 'acao';
+  const acoesApenas = ops => ops.filter(op => segmento(op)==='acao');
   function validar(operacao) {
     const { data, tipo, ticker, quantidade, preco, taxas = 0 } = operacao;
     const instante = new Date(data + "T00:00:00Z");
@@ -23,6 +26,7 @@
       throw new Error("Informe uma data válida para a operação.");
     }
     if (operacao.classe === "evento_acao") return { ...operacao, evento: true };
+    if (!Object.hasOwn(categorias,segmento(operacao))) throw new Error("Categoria de ativo inválida.");
     if (tipo !== "compra" && tipo !== "venda") throw new Error("Operação sem suporte.");
     if (typeof ticker !== "string" || !/^[A-Z][A-Z0-9]{1,11}$/.test(ticker)) {
       throw new Error("Informe um código de ativo válido.");
@@ -35,7 +39,7 @@
     if (precoCentavos <= 0 || taxaCentavos < 0) throw new Error("Preço ou taxa inválidos.");
     const bruto = quantidade * precoCentavos;
     if (!Number.isSafeInteger(bruto + taxaCentavos)) throw new Error("Valor excede a precisão suportada.");
-    return { data, tipo, ticker, quantidade, bruto, taxaCentavos, custoIncompleto: taxas === null };
+    return { data, tipo, ticker, quantidade, bruto, taxaCentavos, ...(segmento(operacao)!=="acao"?{segmento:segmento(operacao)}:{}), custoIncompleto: taxas === null };
   }
 
   function calcular(operacoes, cotacoes, { permitirSemCotacao = false } = {}) {
@@ -78,6 +82,9 @@
           saldo.fluxo += custoBaixado;
         } else throw new Error("Evento sem suporte.");
       } else {
+        const categoria=segmento(op);
+        if(saldo.segmento && saldo.segmento!==categoria)throw new Error("Confira a categoria: "+ticker+" já tem operações em outra categoria.");
+        saldo.segmento=categoria;
         saldo.custoIncompleto ||= op.custoIncompleto;
         if (tipo === "compra") {
           saldo.quantidade = ajustarQtd(saldo.quantidade + quantidade);
@@ -100,7 +107,7 @@
     const posicoes = [];
     const totais = { custo: 0, valor: 0, realizado: 0, naoRealizado: 0 };
     let incompleto = false;
-    for (const [ticker, { quantidade, custo, fluxo, custoIncompleto }] of saldos) {
+    for (const [ticker, { quantidade, custo, fluxo, custoIncompleto, segmento:categoria }] of saldos) {
       let valor = 0;
       if (quantidade > 0) {
         const cotacao = Object.hasOwn(cotacoes || {}, ticker) ? cotacoes[ticker] : null;
@@ -115,7 +122,7 @@
       }
       const realizado = fluxo + custo;
       const naoRealizado = valor === null ? null : valor - custo;
-      posicoes.push({ ticker, quantidade, precoMedio: quantidade ? custo / quantidade / 100 : 0,
+      posicoes.push({ ticker, ...(categoria&&categoria!=="acao"?{segmento:categoria}:{}), quantidade, precoMedio: quantidade ? custo / quantidade / 100 : 0,
         custo: reais(custo), valor: valor === null ? null : reais(valor), realizado: reais(realizado),
         naoRealizado: naoRealizado === null ? null : reais(naoRealizado), ...(custoIncompleto ? { custoIncompleto } : {}) });
       totais.custo += custo;
@@ -144,7 +151,7 @@
     return { base, prejuizos };
   }
 
-  const api = Object.freeze({ calcular, compensarPorModalidade });
+  const api = Object.freeze({ calcular, compensarPorModalidade, categorias, segmento, acoesApenas });
   globalThis.LicinCarteira = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

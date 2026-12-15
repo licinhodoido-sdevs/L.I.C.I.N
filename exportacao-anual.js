@@ -1,6 +1,7 @@
 (function (raiz) {
   'use strict';
   const recebidos = typeof module === 'object' && module.exports ? require('./recebidos.js') : raiz.LicinRecebidos;
+  const carteira = typeof module === 'object' && module.exports ? require('./carteira.js') : raiz.LicinCarteira;
   const formato = casas => new Intl.NumberFormat('pt-BR', {
     useGrouping: false, minimumFractionDigits: casas === 2 ? 2 : 0, maximumFractionDigits: casas,
   });
@@ -35,7 +36,7 @@
   function linha(op) {
     if (op.classe === 'renda_fixa') return [dataBR(op.data),'Renda fixa','Aplicação',op.emissor,'','',numero(op.principal),'','Principal registrado; não é valor de resgate.','','','',dataBR(op.vencimento)];
     if (op.classe === 'evento_acao') return [dataBR(op.data),'Evento societário',tiposEvento[op.tipo],op.ticker,numero(op.quantidadePosterior ?? op.quantidade,quantidades),'','','',op.tipo === 'bonificacao' && op.custoFiscal == null ? 'Custo fiscal não informado' : '',numero(op.quantidadeAnterior,quantidades),op.destino,numero(op.custoFiscal),''];
-    return [dataBR(op.data),'Ações',op.tipo === 'compra' ? 'Compra' : 'Venda',op.ticker,numero(op.quantidade,quantidades),numero(op.preco),numero(op.quantidade*op.preco),numero(op.taxas),op.taxas == null ? 'Taxas não informadas' : '','','','',''];
+    return [dataBR(op.data),op.segmento ? carteira.categorias[op.segmento] ?? 'Ações' : 'Ações',op.tipo === 'compra' ? 'Compra' : 'Venda',op.ticker,numero(op.quantidade,quantidades),numero(op.preco),numero(op.quantidade*op.preco),numero(op.taxas),op.taxas == null ? 'Taxas não informadas' : '','','','',''];
   }
   function anos(dados) {
     return [...new Set([...registros(dados,'lancamentos'), ...registros(dados,'proventos')].map(op=>op.data.slice(0,4)))].sort().reverse();

@@ -3,8 +3,11 @@
   const pct = new Intl.NumberFormat('pt-BR', {style:'percent', maximumFractionDigits:2, signDisplay:'exceptZero'});
   const reais = new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL', signDisplay:'exceptZero'});
   const pontos = new Intl.NumberFormat('pt-BR', {maximumFractionDigits:2, signDisplay:'exceptZero'});
-  const dia = new Intl.DateTimeFormat('pt-BR', {dateStyle:'short', timeZone:'UTC'});
+  const dia = new Intl.DateTimeFormat('pt-BR', {day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'});
+  const diaEixo = new Intl.DateTimeFormat('pt-BR', {dateStyle:'short',timeZone:'UTC'});
   const paleta = ['var(--destaque-vinho)','var(--up)','var(--gold)','#5e8fe1'];
+  const corIntervalo=v=>v>0?"var(--up)":v<0?"var(--down)":"var(--muted)";
+  let desenho=0;
   function montar(elemento, entradas) {
     const datas = [...new Set(entradas.flatMap(s=>s.pontos.map(p=>p.data)))].sort();
     if (datas.length < 2) {
@@ -17,48 +20,65 @@
     const max=Math.max(.01,...valores), min=Math.min(-.01,...valores);
     const largura=720, inicio=55, fim=705, cima=17, baixo=210;
     const x=i=>inicio+(fim-inicio)*i/(datas.length-1), y=v=>baixo-(baixo-cima)*(v-min)/(max-min);
-    elemento.innerHTML = `<svg viewBox="0 0 720 230" role="img" aria-label="Gráfico de rentabilidade. Arraste para comparar duas datas." style="width:100%;height:auto;touch-action:pan-y">
+    const ticks=[...new Set(Array.from({length:4},(_,i)=>Math.round(i*(datas.length-1)/3)))];
+    const clipId='comparar-faixa-'+ ++desenho;
+    const caminha=curva=>{let vazio=true;return curva.map((v,i)=>{if(v==null){vazio=true;return '';}const s=(vazio?'M':'L')+x(i)+' '+y(v);vazio=false;return s;}).join(' ');};
+    elemento.innerHTML = `<div class="comparar-figura"><div class="comparar-valores" data-valores role="status"></div><svg viewBox="0 0 720 240" role="img" aria-label="Gráfico de rentabilidade. Arraste para comparar duas datas." style="width:100%;height:auto;touch-action:pan-y">
     ${Array.from({length:5},(_,i)=>{const v=min+(max-min)*i/4;return `<text x="1" y="${y(v)+4}" fill="var(--muted)" font-size="11">${pct.format(v)}</text><path d="M${inicio} ${y(v)}H${fim}" stroke="var(--line)" />`;}).join('')}
-    <rect data-trecho y="${cima}" height="${baixo-cima}" fill="var(--destaque-vinho)" opacity=".18" hidden />
-    ${curvas.map((curva,j)=>{let vazio=true;const d=curva.map((v,i)=>{if(v==null){vazio=true;return '';}const s=(vazio?'M':'L')+x(i)+' '+y(v);vazio=false;return s;}).join(' ');return `<path d="${d}" fill="none" stroke="${series[j].cor}" stroke-width="2.3"/>`;}).join('')}
+    <defs><clipPath id="${clipId}"><rect data-recorte y="${cima}" height="${baixo-cima}" width="0"/></clipPath></defs>
+    <rect data-trecho y="${cima}" height="${baixo-cima}" fill="var(--muted)" opacity=".20" hidden />
+    ${curvas.map((curva,j)=>`<path d="${caminha(curva)}" fill="none" stroke="${series[j].cor}" stroke-width="2.3"/>`).join('')}
+    <path data-linha-intervalo d="${caminha(curvas[0])}" fill="none" stroke="var(--muted)" stroke-width="4" clip-path="url(#${clipId})"/>
+
     <line data-data-grafico y1="${cima}" y2="${baixo}" stroke="var(--muted)" stroke-dasharray="3 3"/>
+    ${ticks.map((i,n)=>`<path d="M${x(i)} ${baixo}v5" stroke="var(--muted)"/><text x="${x(i)}" y="233" text-anchor="${n===0?'start':n===ticks.length-1?'end':'middle'}" fill="var(--muted)" font-size="16">${diaEixo.format(new Date(datas[i]+'T12:00:00Z'))}</text>`).join('')}
+
     <rect data-toque-grafico x="${inicio}" y="0" width="${fim-inicio}" height="225" fill="transparent" />
-    </svg><div class="av-filtros"><label>De <input type="range" min="0" max="${datas.length-1}" value="0" data-de aria-label="Início do intervalo"></label> <label>Até <input type="range" min="0" max="${datas.length-1}" value="${datas.length-1}" data-ate aria-label="Fim do intervalo"></label></div>
-    <div data-valores role="status"></div>`;
+    </svg><div class="comparar-datas" data-datas-intervalo></div></div><div class="av-filtros comparar-teclado"><label>De <input type="range" min="0" max="${datas.length-1}" value="0" data-de aria-label="Início do intervalo"></label> <label>Até <input type="range" min="0" max="${datas.length-1}" value="${datas.length-1}" data-ate aria-label="Fim do intervalo"></label></div>
+    `;
     const svg=elemento.querySelector('svg'), alvo=elemento.querySelector('[data-toque-grafico]'), faixa=elemento.querySelector('[data-trecho]');
     const marca=elemento.querySelector('[data-data-grafico]'), de=elemento.querySelector('[data-de]'), ate=elemento.querySelector('[data-ate]');
-    const saida=elemento.querySelector('[data-valores]');
+    const datasIntervalo=elemento.querySelector('[data-datas-intervalo]');
+    const saida=elemento.querySelector('[data-valores]'),recorte=elemento.querySelector('[data-recorte]'),linhaIntervalo=elemento.querySelector('[data-linha-intervalo]');
     function mostrar(a,b) {
       const [i,j]=[a,b].sort((x,y)=>x-y);
+      const variacaoCarteira=i===j?0:raiz.LicinRentabilidade.variacao(series[0].pontos,datas[i],datas[j]);
+      const cor=corIntervalo(variacaoCarteira);
       faixa.toggleAttribute('hidden',i===j);
-      faixa.setAttribute('x',x(i)); faixa.setAttribute('width',x(j)-x(i));
+      faixa.setAttribute('fill',cor);linhaIntervalo.setAttribute('stroke',cor);
+      for(const parte of [faixa,recorte]){parte.setAttribute('x',x(i));parte.setAttribute('width',x(j)-x(i));}
       for(const k of ['x1','x2']) marca.setAttribute(k,x(j));
       const data=i=>dia.format(new Date(datas[i]+'T12:00:00Z'));
       const dataTxt=document.createElement('strong');
-      dataTxt.textContent=data(i)+' a '+data(j);
+      dataTxt.textContent='Rentabilidade no intervalo';
+      datasIntervalo.textContent=i===j?data(i):data(i)+' a '+data(j);
       saida.replaceChildren(dataTxt,...series.map(s=>{
         const linha=document.createElement('div');
+        linha.className='comparar-serie';
+        const nome=document.createElement('span'), cor=document.createElement('i');
+        cor.style.background=s.cor;cor.setAttribute('aria-hidden','true');
+        nome.append(cor,s.nome);
         const v=i===j?0:raiz.LicinRentabilidade.variacao(s.pontos,datas[i],datas[j]);
         const valor = document.createElement('strong');
         valor.className = v > 0 ? 'positivo' : v < 0 ? 'negativo' : '';
         const a=s.pontos.find(p=>p.data===datas[i]), b=s.pontos.find(p=>p.data===datas[j]);
-        const delta = v==null ? '' : s.nome==='Carteira de ações' && Number.isFinite(a?.resultadoAcumulado) && Number.isFinite(b?.resultadoAcumulado)
+        const delta = v==null ? '' : s.nome==='Minha carteira na B3' && Number.isFinite(a?.resultadoAcumulado) && Number.isFinite(b?.resultadoAcumulado)
           ? reais.format(b.resultadoAcumulado-a.resultadoAcumulado)+' · ' :
           ['Ibovespa','IFIX'].includes(s.nome) && Number.isFinite(a?.indice) && Number.isFinite(b?.indice)
           ? pontos.format(b.indice-a.indice)+' pts · ' : '';
         valor.textContent = v==null ? 'sem dados no intervalo' : delta + pct.format(v);
-        linha.append(s.nome+': ',valor);
+        linha.append(nome,valor);
         return linha;
       }));
     }
     let arrasto=null;
     const indice=e=>Math.max(0,Math.min(datas.length-1,Math.round(((e.clientX-svg.getBoundingClientRect().left)/svg.getBoundingClientRect().width*largura-inicio)/(fim-inicio)*(datas.length-1))));
-    alvo.addEventListener('pointerdown',e=>{arrasto=indice(e);alvo.setPointerCapture(e.pointerId);mostrar(0,arrasto);});
+    alvo.addEventListener('pointerdown',e=>{arrasto=indice(e);alvo.setPointerCapture(e.pointerId);mostrar(arrasto,arrasto);});
     alvo.addEventListener('pointermove',e=>{if(arrasto!==null)mostrar(arrasto,indice(e));});
     alvo.addEventListener('pointerup',e=>{if(arrasto===null)return;const j=indice(e);de.value=arrasto===j?0:arrasto;ate.value=j;arrasto=null;mostrar(+de.value,+ate.value);});
     alvo.addEventListener('pointercancel',()=>{arrasto=null;mostrar(+de.value,+ate.value);});
     for(const seletor of [de,ate])seletor.addEventListener('input',()=>mostrar(+de.value,+ate.value));
     mostrar(0,datas.length-1);
   }
-  raiz.LicinGraficoComparar=Object.freeze({montar});
+  raiz.LicinGraficoComparar=Object.freeze({montar,corIntervalo});
 })(globalThis);

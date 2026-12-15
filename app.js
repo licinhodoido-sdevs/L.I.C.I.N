@@ -30,6 +30,7 @@
   let consultaProventos = 0;
   let focoFichaEmpresa = false;
   let valorBitcoin = null;
+  let saldoCriptoTotal = 0;
 
   let informesNovidades = [], proventosNovidades = [], novidadesParciais = false;
   let consultaNovidades = 0;
@@ -131,7 +132,7 @@
     abrirConta: () => $('conta-dialog').showModal(),
   });
   LicinRecuperar.montar();
-  LicinImpostoVendas.montar($('imposto-vendas'),hoje);
+  LicinImpostoVendas.montar($('imposto-vendas'),hoje,()=>nuvem.conectado?dados.acoes:null);
   const irAnual = LicinRelatorioIRAnual.montar($('ir-anual'));
 
   const oportunidades = LicinOportunidades.montar({
@@ -156,11 +157,13 @@
   const cripto = LicinCripto.montar({
     painel:$('painel-cripto'),form:$('form-cripto'),corpo:$('posicoes-cripto'),status:$('status-cripto'),
     ler:nuvem.lerCripto,salvar:nuvem.salvarCripto,
-    emBitcoin(saldo) {
+    emBitcoin(saldo,totalCripto) {
       valorBitcoin=saldo;
-      const {valor}=carteiraAtual();
+      saldoCriptoTotal=totalCripto;
+      const {valor,posicoes}=carteiraAtual();
       const rendaFixa=dados.rendaFixa.reduce((total,op)=>total+LicinRendaFixa.calcular(op).bruto,0);
       balanceamento.atualizar({acoes:valor,renda_fixa:rendaFixa,btc:valorBitcoin});
+      atualizarPatrimonio(valor,rendaFixa,posicoes.filter(p=>p.quantidade>0).length,dados.rendaFixa.length);
     },
   });
 
@@ -251,13 +254,15 @@
   }
 
   function mostrarFiscal() {
-    irAnual.atualizar(nuvem.conectado ? {acoes:dados.acoes,proventos:dados.proventos,hoje,custosIncompletos:temCustosPendentes()} : null);
-    if (temCustosPendentes()) {
+    const acoes=LicinCarteira.acoesApenas(dados.acoes);
+    const custosIncompletos=acoes.some(op=>op.taxas===null||op.classe==='evento_acao');
+    irAnual.atualizar(nuvem.conectado ? {acoes,proventos:dados.proventos,hoje,custosIncompletos} : null);
+    if (custosIncompletos) {
       $('fiscal-acoes').innerHTML = '<article class="cartao fiscal-acoes"><h2>Apuração pelo histórico</h2>' +
         '<p>Estimativa automática indisponível: há compras ou vendas sem taxas informadas, ou eventos societários no histórico. Não trate esses valores como zero. Confira as notas e os custos fiscais no ReVar ou use acima a simulação com valores conferidos.</p></article>';
       return;
     }
-    LicinFiscalAcoes.mostrar($('fiscal-acoes'), { operacoes: dados.acoes, hoje, conectado: nuvem.conectado });
+    LicinFiscalAcoes.mostrar($('fiscal-acoes'), { operacoes: acoes, hoje, conectado: nuvem.conectado });
   }
 
   function atualizarEstadoConexao(falha = false) {
@@ -339,7 +344,7 @@
     $('modo-comparar').setAttribute('aria-pressed',String(comparar));
     $('modo-comparar').textContent=comparar?'Mostrar custo':'Comparar rentabilidade';
     $('titulo-evolucao').textContent=comparar?'Comparar rentabilidade':'Evolução do custo em carteira';
-    $('nota-evolucao').textContent=comparar?'Fechamentos B3 e CDI do Banco Central. Ações e proventos registrados, antes de taxas. Arraste para selecionar datas.':'Custo de aquisição das posições registradas';
+    $('nota-evolucao').textContent=comparar?'Fechamentos B3 e CDI do Banco Central. Ativos da B3 com histórico e proventos registrados, antes de taxas. Não inclui cripto nem renda fixa. Arraste para comparar duas datas.':'Custo de aquisição das posições registradas';
     atualizarGrafico();
   });
 
@@ -397,21 +402,24 @@
     $('alocacao').append(barra, detalhe, legenda);
   }
 
+  function atualizarPatrimonio(b3,cdb,nB3,nCdb) {
+    const patrimonio=b3==null||saldoCriptoTotal==null?null:b3+cdb+saldoCriptoTotal;
+    $('pat-valor').textContent=valor(patrimonio);
+    $('pat-ativos').textContent=patrimonio==null?'Aguardando cotações para apurar o total.':
+       `${nB3} ${nB3===1?'ativo':'ativos'} da B3 · ${nCdb} ${nCdb===1?'aplicação':'aplicações'}${saldoCriptoTotal>0?' · inclui BTC/ETH':''}`;
+    LicinTaca.render($('taca-marca'),patrimonio??0);
+  }
   function mostrarValores(carteira, posicoes, cdbs) {
     const custoTotal = carteira.custo + cdbs.reduce((total, p) => total + p.calculo.principal, 0);
     const saldoCdb = cdbs.reduce((total, p) => total + p.calculo.bruto, 0);
     oportunidades.atualizar({ ativa:nuvem.conectado,posicoes,acoes:dados.acoes });
     balanceamento.atualizar({ acoes: carteira.valor, renda_fixa: saldoCdb, btc:valorBitcoin });
     const rendimentoCdb = cdbs.reduce((total, p) => total + p.calculo.rendimento, 0);
-    const patrimonio = carteira.valor == null ? null : carteira.valor + saldoCdb;
-    $('pat-valor').textContent = valor(patrimonio);
-    $('pat-ativos').textContent = patrimonio == null ? 'Aguardando cotações para apurar o total.' :
-      `${posicoes.length} ${posicoes.length === 1 ? 'ação' : 'ações diferentes'} · ${cdbs.length} ${cdbs.length === 1 ? 'aplicação' : 'aplicações'}`;
+    atualizarPatrimonio(carteira.valor,saldoCdb,posicoes.length,cdbs.length);
     $('res-custo').textContent = valor(custoTotal);
     $('aviso-custos-b3').hidden = !temCustosPendentes();
     preencherResultado('res-aberto', carteira.naoRealizado == null ? null : carteira.naoRealizado + rendimentoCdb);
     preencherResultado('res-vendas', carteira.realizado);
-    LicinTaca.render($('taca-marca'), patrimonio ?? 0);
     return custoTotal;
   }
 
@@ -477,7 +485,7 @@
     apresentarAlocacao(posicoes, cdbs, mostrarValores(carteira, posicoes, cdbs));
 
     const abertas = posicoes.map(p => `<tr data-ticker-posicao="${escapeHTML(p.ticker)}">
-      <td data-coluna="ativo"><a href="#acompanhamento" data-analisar="${escapeHTML(p.ticker)}" class="atalho-analise" aria-label="Analisar ${escapeHTML(p.ticker)}"><strong>${escapeHTML(p.ticker)}</strong><small>Analisar</small></a></td>
+      <td data-coluna="ativo"><a href="#acompanhamento" data-analisar="${escapeHTML(p.ticker)}" class="atalho-analise" aria-label="Analisar ${escapeHTML(p.ticker)}"><strong>${escapeHTML(p.ticker)}</strong><small>${p.segmento ? escapeHTML(LicinCarteira.categorias[p.segmento]) : 'Analisar'}</small></a></td>
       <td data-coluna="quantidade">${inteiro.format(p.quantidade)}</td>
       <td data-coluna="medio">${valor(p.precoMedio)}</td><td data-coluna="cotacao" data-preco-posicao><span data-numero-cotacao${cotacoes[p.ticker] != null ? ' class="cotacao-destaque"' : ''}>${valor(cotacoes[p.ticker])}</span><small data-modalidade-cotacao${detalhesCotacoes[p.ticker]?.modalidade !== 'fechamento' ? ' hidden' : ''}>Fechamento</small></td>
       <td data-coluna="saldo" data-valor-posicao>${valor(p.valor)}</td><td data-coluna="dia">${textoVariacao(detalhesCotacoes[p.ticker], p.quantidade)}</td>
@@ -495,7 +503,7 @@
 
     const historico = [
       ...dados.acoes.map(op => {
-        if (op.classe !== 'evento_acao') return { ...op, nome: op.ticker, preco: valor(op.preco), tipo: op.tipo === 'compra' ? 'Compra' : 'Venda' };
+        if (op.classe !== 'evento_acao') return { ...op, nome: op.segmento ? op.ticker + ' · ' + LicinCarteira.categorias[op.segmento] : op.ticker, preco: valor(op.preco), tipo: op.tipo === 'compra' ? 'Compra' : 'Venda' };
         const rotulos = { troca_codigo: 'Troca de código', grupamento: 'Grupamento', fracao: 'Baixa de fração', bonificacao: 'Bonificação' };
         return { ...op, nome: op.tipo === 'troca_codigo' ? op.ticker + ' → ' + op.destino : op.ticker,
           tipo: rotulos[op.tipo] ?? 'Evento', quantidade: op.quantidadePosterior ?? op.quantidade, preco: '—' };
@@ -534,7 +542,9 @@
   }
 
   async function atualizarCotacoes() {
-    const ativos = nuvem.conectado ? carteiraAtual().posicoes.filter(p => p.quantidade > 0).map(p => p.ticker).sort() : [];
+    const abertas=nuvem.conectado?carteiraAtual().posicoes.filter(p=>p.quantidade>0):[];
+    const ativos=abertas.map(p=>p.ticker).sort();
+    const fechamentos=abertas.filter(p=>p.segmento).map(p=>p.ticker);
     const status = $('estado-cotacoes');
     if (!ativos.length) {
       pedidoPrecos++;
@@ -558,10 +568,10 @@
     if (!Object.keys(detalhesCotacoes).length) status.textContent = 'Consultando cotações…';
     let precos;
     try {
-      precos = await nuvem.comSessao(credenciais => LicinMercado.consultar(ativos, credenciais));
+      precos = await nuvem.comSessao(credenciais => LicinMercado.consultar(ativos, {...credenciais,fechamentos}));
     } catch {
       if (pedido === pedidoPrecos) {
-        try { precos = await LicinMercado.consultar(ativos); }
+        try { precos = await LicinMercado.consultar(ativos,{fechamentos}); }
         catch { precos = {}; }
       }
     } finally {
@@ -726,9 +736,12 @@
   }
   function selecionarClasse() {
     for (const campo of formulario.querySelectorAll('[data-classe]')) {
-      campo.hidden = campo.dataset.classe !== campos.classe.value;
+      campo.hidden = campo.hasAttribute('data-mercado-b3') ? !Object.hasOwn(LicinCarteira.categorias,campos.classe.value) : campo.dataset.classe !== campos.classe.value;
       campo.disabled = campo.hidden;
     }
+    formulario.querySelector('[data-categoria-busca]').dataset.categoriaBusca=campos.classe.value;
+    registrar.hidden=campos.classe.value==='cripto';
+    $('dica-classe-etf').hidden=!['etf','etf_rf'].includes(campos.classe.value);
     $('erro-operacao').hidden = true;
     previaCdb();
   }
@@ -752,7 +765,7 @@
       campos[nome].max = dataOperacao;
     }
     if (edicao) {
-      campos.classe.value = 'acao';
+      campos.classe.value = edicao.segmento ?? 'acao';
       for (const nome of ['ticker','tipo','data','quantidade','preco','taxas']) campos[nome].value = edicao[nome];
     }
     selecionarClasse();
@@ -760,6 +773,13 @@
     (edicao ? campos.ticker : campos.classe).focus();
   }
   document.querySelector('[data-novo]').addEventListener('click', () => abrirOperacao());
+  $('abrir-lancamento-cripto').addEventListener('click',()=>{
+    $('operacao').close();
+    const detalhes=$('novo-lancamento-cripto');
+    detalhes.open=true;
+    if(location.hash!=='#lancamentos')location.hash='lancamentos';
+    requestAnimationFrame(()=>{detalhes.scrollIntoView({block:'nearest'});detalhes.querySelector('[name=moeda]').focus();});
+  });
   $('historico').addEventListener('click', evento => {
     const botao = evento.target.closest('[data-editar]');
     if (!botao) return;
@@ -771,7 +791,7 @@
   });
 
   function criarOperacao(dadosForm) {
-    const classe = edicao ? 'acao' : dadosForm.get('classe');
+    const classe = edicao ? edicao.segmento ?? 'acao' : dadosForm.get('classe');
     if (classe === 'renda_fixa') {
       const cdb = criarCdb(dadosForm);
       LicinRendaFixa.calcular(cdb);
@@ -784,8 +804,9 @@
       return { classe, ticker: String(dadosForm.get('tickerProvento')).toUpperCase(),
         tipo: dadosForm.get('tipoProvento'), dataCom, pagamento, valorPorAcao: Number(dadosForm.get('valorPorAcao')) };
     }
+    if(!Object.hasOwn(LicinCarteira.categorias,classe))throw new Error('Escolha uma categoria de ativo válida.');
     const acao = {
-      classe, ticker: String(dadosForm.get('ticker')).toUpperCase(), tipo: dadosForm.get('tipo'), data: dadosForm.get('data'),
+      classe:'acao', ...(classe!=='acao'?{segmento:classe}:{}), ticker: String(dadosForm.get('ticker')).toUpperCase(), tipo: dadosForm.get('tipo'), data: dadosForm.get('data'),
       quantidade: Number(dadosForm.get('quantidade')), preco: Number(dadosForm.get('preco')), taxas: edicao?.taxas === null && dadosForm.get('taxas') === '' ? null : Number(dadosForm.get('taxas')),
     };
     const historico = edicao ? dados.acoes.map(op => op.id === edicao.id ? acao : op) : [...dados.acoes, acao];
