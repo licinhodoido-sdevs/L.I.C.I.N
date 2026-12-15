@@ -55,6 +55,13 @@ jobs:
           node scripts/atualizar-alertas-mercado.cjs
           git diff --check -- dados
 
+      - name: Atualizar anúncios de proventos no RI
+        if: github.event_name == 'schedule' || inputs.atualizar_dados
+        run: |
+          python tests/proventos-ri.test.py
+          python scripts/atualizar-proventos-ri.py
+          git diff --check -- dados/proventos-oficiais.json
+
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:

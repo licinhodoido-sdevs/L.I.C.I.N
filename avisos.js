@@ -112,6 +112,7 @@
         <small>${evento.quantidadeElegivel} ações × ${moedaUnitario.format(evento.valorPorAcao)} por ação</small>
         ${evento.dataCom > referencia && referencia ? '<small>Projeção se mantiver a posição até a data-com</small>' : ''}
         ${imposto}
+        ${evento.avisoValor ? '<small>A divulgação também informa um valor atualizado por ação; confira a fonte.</small>' : ''}
         ${fonte ? '<small><a href="' + fonte + '" target="_blank" rel="noopener noreferrer">Ver divulgação da empresa</a></small>' : ''}
         ${situacao ? `<small>${situacao}</small>` : ''}
       </div><div class="av-total"><small>Valor bruto</small><strong>${valorBruto(evento)}</strong></div>
@@ -173,10 +174,10 @@
       <p class="av-contexto">Pagamentos previstos a partir de ${dataBR(dataReferencia)}</p>
       <label class="av-filtro">Tipo de provento
         <select name="av-agenda-tipo"><option value="">Todos</option><option value="Dividendo">Dividendos</option><option value="JCP">JCP</option></select>
-      </label><div data-agenda-lista></div>
+      </label><div data-agenda-lista></div><div data-av-prazos></div>
       <details class="av-detalhes"><summary>Detalhes dos dados</summary>
         <p data-av-auto class="av-contexto"></p>
-        <p class="av-contexto">As previsões são brutas. Confirme datas, IRRF e valores no informe do emissor. <a href="https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp224.htm" target="_blank" rel="noopener">Regra do JCP</a> · <a href="https://www.planalto.gov.br/ccivil_03/leis/l9250compilado.htm" target="_blank" rel="noopener">Regra dos dividendos</a> · <a href="https://brapi.dev/docs/acoes/dividendos" target="_blank" rel="noopener">Fonte dos anúncios automáticos</a></p>
+        <p class="av-contexto">As previsões são brutas. Confirme datas, IRRF e valores no informe do emissor. <a href="https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp224.htm" target="_blank" rel="noopener">Regra do JCP</a> · <a href="https://www.planalto.gov.br/ccivil_03/leis/l9250compilado.htm" target="_blank" rel="noopener">Regra dos dividendos</a></p>
       </details>
     </section>`;
     painel.innerHTML = `<div class="av-painel">
@@ -262,10 +263,21 @@
       listaAgenda.innerHTML = lista(filtrados, evento => linhaAgenda(evento, '', dataReferencia), 'Nenhum pagamento previsto para este filtro.');
       resumo.innerHTML = lista(previstos.slice(0, 3), resumoEvento, 'Nenhum pagamento previsto para esta carteira.');
       if (previstos.length) resumo.insertAdjacentHTML('beforeend', '<small class="av-nota">Valores brutos previstos</small>');
+      agenda.querySelector('[data-av-prazos]').innerHTML = oficiais?.prazos?.length && filtroAgenda.value !== 'Dividendo'
+        ? oficiais.prazos.map(e=>'<p class="av-contexto"><strong>'+e.ticker+' · JCP com prazo, sem dia confirmado</strong><br>Data-com '+dataBR(e.dataCom)+
+          ' · Data-ex '+dataBR(e.dataEx)+' · '+moedaUnitario.format(e.valorPorAcao)+' por ação, por parcela. '+e.limites.map(d=>'Até '+dataBR(d)).join(' · ')+
+          '. <a href="'+fonteEmissor({fonteRi:e.url})+'" target="_blank" rel="noopener noreferrer">Ver divulgação da empresa</a></p>').join('') : '';
+      const situacoes = (oficiais?.ativos ?? []).map(t => {
+        const f = oficiais.fontes?.[t];
+        if (!f) return t+': consulte os comunicados (sem coleta numérica automática)';
+        if (f.estado !== 'ok') return t+': fonte não confirmada nesta atualização'+(f.consultadoEm?' (última leitura '+dataBR(f.consultadoEm)+')':'');
+        return t+': consultado em '+dataBR(f.consultadoEm);
+      });
       const cobertura = oficiais?.cobertos?.length ? 'Consulta automática disponível para ' + oficiais.cobertos.join(', ') + '.' :
         'Cobertura automática parcial. Avisos oficiais do RI aparecem quando confirmados; ausência de aviso não significa ausência de pagamento.';
-      agenda.querySelector('[data-av-auto]').textContent = oficiais?.desatualizado
-        ? cobertura + ' Exibindo a última leitura desta sessão.' : cobertura;
+      agenda.querySelector('[data-av-auto]').textContent =
+        (situacoes.length ? situacoes.join(' · ')+'. Ausência de item não confirma ausência de pagamento.' : cobertura) +
+        (oficiais?.desatualizado?' Não foi possível consultar a base nesta sessão.':'');
     }
 
     painel.addEventListener('change', atualizar);

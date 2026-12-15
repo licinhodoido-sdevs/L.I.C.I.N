@@ -1,0 +1,175 @@
+{
+  "eventos": [
+    {
+      "dataCom": "2027-01-04",
+      "dataExRi": "2027-01-05",
+      "fonteRi": "https://www.ri.caixaseguridade.com.br/informacoes-aos-investidores/historico-de-dividendos-2/",
+      "pagamento": "2027-01-13",
+      "ticker": "CXSE3",
+      "tipo": "Dividendo",
+      "valorPorAcao": 0.36
+    },
+    {
+      "dataCom": "2026-12-10",
+      "dataExRi": "2026-12-11",
+      "fonteRi": "https://ri.isaenergiabrasil.com.br/pt/informacoes-financeiras/remuneracao-aos-acionistas",
+      "pagamento": "2026-12-22",
+      "ticker": "ISAE4",
+      "tipo": "JCP",
+      "valorPorAcao": 0.302575
+    },
+    {
+      "dataCom": "2027-01-28",
+      "dataExRi": "2027-01-29",
+      "fonteRi": "https://ri.isaenergiabrasil.com.br/pt/informacoes-financeiras/remuneracao-aos-acionistas",
+      "pagamento": "2027-04-30",
+      "ticker": "ISAE4",
+      "tipo": "JCP",
+      "valorPorAcao": 0.100858
+    },
+    {
+      "dataCom": "2027-02-25",
+      "dataExRi": "2027-02-26",
+      "fonteRi": "https://ri.isaenergiabrasil.com.br/pt/informacoes-financeiras/remuneracao-aos-acionistas",
+      "pagamento": "2027-04-30",
+      "ticker": "ISAE4",
+      "tipo": "JCP",
+      "valorPorAcao": 0.100858
+    },
+    {
+      "dataCom": "2027-03-30",
+      "dataExRi": "2027-03-31",
+      "fonteRi": "https://ri.isaenergiabrasil.com.br/pt/informacoes-financeiras/remuneracao-aos-acionistas",
+      "pagamento": "2027-04-30",
+      "ticker": "ISAE4",
+      "tipo": "JCP",
+      "valorPorAcao": 0.100858
+    },
+    {
+      "dataCom": "2026-12-30",
+      "fonteRi": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+      "pagamento": "2027-02-01",
+      "ticker": "ITUB4",
+      "tipo": "JCP",
+      "valorPorAcao": 0.018182
+    },
+    {
+      "dataCom": "2027-01-29",
+      "fonteRi": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+      "pagamento": "2027-03-01",
+      "ticker": "ITUB4",
+      "tipo": "JCP",
+      "valorPorAcao": 0.018182
+    },
+    {
+      "dataCom": "2027-02-26",
+      "fonteRi": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+      "pagamento": "2027-04-01",
+      "ticker": "ITUB4",
+      "tipo": "JCP",
+      "valorPorAcao": 0.018182
+    },
+    {
+      "dataCom": "2027-03-31",
+      "fonteRi": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+      "pagamento": "2027-05-03",
+      "ticker": "ITUB4",
+      "tipo": "JCP",
+      "valorPorAcao": 0.018182
+    },
+    {
+      "dataCom": "2027-04-30",
+      "fonteRi": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+      "pagamento": "2027-06-01",
+      "ticker": "ITUB4",
+      "tipo": "JCP",
+      "valorPorAcao": 0.018182
+    },
+    {
+      "dataCom": "2027-05-31",
+      "fonteRi": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+      "pagamento": "2027-07-01",
+      "ticker": "ITUB4",
+      "tipo": "JCP",
+      "valorPorAcao": 0.018182
+    },
+    {
+      "dataCom": "2027-06-30",
+      "fonteRi": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+      "pagamento": "2027-08-02",
+      "ticker": "ITUB4",
+      "tipo": "JCP",
+      "valorPorAcao": 0.018182
+    },
+    {
+      "dataCom": "2027-07-30",
+      "fonteRi": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+      "pagamento": "2027-09-01",
+      "ticker": "ITUB4",
+      "tipo": "JCP",
+      "valorPorAcao": 0.018182
+    },
+    {
+      "dataCom": "2027-08-31",
+      "fonteRi": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+      "pagamento": "2027-10-01",
+      "ticker": "ITUB4",
+      "tipo": "JCP",
+      "valorPorAcao": 0.018182
+    },
+    {
+      "dataCom": "2027-09-30",
+      "fonteRi": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+      "pagamento": "2027-11-01",
+      "ticker": "ITUB4",
+      "tipo": "JCP",
+      "valorPorAcao": 0.018182
+    },
+    {
+      "dataCom": "2027-10-29",
+      "fonteRi": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+      "pagamento": "2027-12-01",
+      "ticker": "ITUB4",
+      "tipo": "JCP",
+      "valorPorAcao": 0.018182
+    },
+    {
+      "dataCom": "2027-11-30",
+      "fonteRi": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+      "pagamento": "2028-01-03",
+      "ticker": "ITUB4",
+      "tipo": "JCP",
+      "valorPorAcao": 0.018182
+    },
+    {
+      "dataCom": "2026-11-30",
+      "fonteRi": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/",
+      "pagamento": "2027-01-04",
+      "ticker": "ITUB4",
+      "tipo": "JCP",
+      "valorPorAcao": 0.018182
+    }
+  ],
+  "fontes": {
+    "BBSE3": {
+      "consultadoEm": "2026-12-14",
+      "estado": "ok",
+      "url": "https://www.bbseguridaderi.com.br/servicos-aos-acionistas/dividendos-e-recompras"
+    },
+    "CXSE3": {
+      "consultadoEm": "2026-12-14",
+      "estado": "ok",
+      "url": "https://www.ri.caixaseguridade.com.br/informacoes-aos-investidores/historico-de-dividendos-2/"
+    },
+    "ISAE4": {
+      "consultadoEm": "2026-12-14",
+      "estado": "ok",
+      "url": "https://ri.isaenergiabrasil.com.br/pt/informacoes-financeiras/remuneracao-aos-acionistas"
+    },
+    "ITUB4": {
+      "consultadoEm": "2026-12-14",
+      "estado": "ok",
+      "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/"
+    }
+  }
+}
