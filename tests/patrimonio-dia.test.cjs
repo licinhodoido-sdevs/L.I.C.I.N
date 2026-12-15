@@ -8,20 +8,20 @@ const cripto=(moeda,data='2026-12-14')=>({moeda,data,tipo:'compra',quantidade:'1
 const calcular=(o={})=>A.calcular({dia,acoes:[],rendaFixa:[],criptos:[],cotacoesB3:{},cotacoesCripto:{},...o});
 test('equilibra pelo valor de abertura, combina B3 e cripto, não soma percentuais',()=>{
  const r=calcular({acoes:[acao('TEST3')],criptos:[cripto('BTC')],cotacoesB3:{TEST3:{data,preco:110,fechamentoAnterior:100}},cotacoesCripto:{BTC:{dia,preco:285,abertura:300}}});
- assert.deepEqual(r,{taxa:-.0125,parcial:false});
+ assert.deepEqual(r,{taxa:-.0125,reais:-5,parcial:false});
 });
 test('aporte de hoje não vira lucro e negociação ou fechamento antigo reduzem cobertura',()=>{
  const r=calcular({acoes:[acao('ALFA3'),acao('BETA3'),acao('ALFA3',dia),acao('HOJE3',dia)],
  cotacoesB3:{ALFA3:{data,preco:150,fechamentoAnterior:100},BETA3:{data:'2026-12-14T18:00:00Z',preco:110,fechamentoAnterior:100},HOJE3:{data,preco:180,fechamentoAnterior:100}}});
- assert.deepEqual(r,{taxa:null,parcial:true});
+ assert.deepEqual(r,{taxa:null,reais:null,parcial:true});
 });
 test('CDB sem medição intradiária e cripto sem base não inventam rendimento zero',()=>{
  const r=calcular({rendaFixa:[{data:'2026-01-01',principal:100}],criptos:[cripto('ETH')],acoes:[acao('TEST3')],
  cotacoesB3:{TEST3:{data,preco:100,fechamentoAnterior:100}}});
- assert.deepEqual(r,{taxa:0,parcial:true});
+ assert.deepEqual(r,{taxa:0,reais:0,parcial:true});
 });
 test('quando não consegue carregar o histórico de cripto, sinaliza parcial',()=>{
- assert.deepEqual(calcular({criptos:null}),{taxa:null,parcial:true});
+ assert.deepEqual(calcular({criptos:null}),{taxa:null,reais:null,parcial:true});
 });
 test('usa meia-noite de Brasília e não reaproveita vela de outra hora',()=>{
  const abertura=A.janelaBrasilia(dia);

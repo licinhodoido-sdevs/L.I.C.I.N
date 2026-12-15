@@ -316,3 +316,8 @@ dialog::backdrop { background: #120810b0; }
 .pat-dia[data-estado="indisponivel"] { background:#eadfe3; color:#59404c; }
 .pat-dia small { color:inherit; font-size:.75em; }
 .patrimonio p.pat-dia-ajuda { max-width:58ch; margin-top:5px; font-size:.74rem; }
+
+.pat-cifras { display:inline-grid; justify-items:end; gap:.12rem; }
+.pat-dia-reais:not([hidden]) { font-size:.78rem; font-weight:700; line-height:1.1; color:#e8bfd1; }
+.pat-dia-reais[data-estado="alta"] { color:#b9edc7; }
+.pat-dia-reais[data-estado="queda"] { color:#ffbec9; }

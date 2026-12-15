@@ -438,6 +438,11 @@
       cotacoesB3:detalhesCotacoes,cotacoesCripto:cotacoesDiaCripto,criptoManual:cripto.saldosManuaisSemHistorico()});
     const {texto,estado}=LicinPatrimonioDia.exibir(medida.taxa);
     $('pat-dia').dataset.estado=estado;
+    const reais=$('pat-dia-reais');
+    reais.hidden=medida.reais===null;
+    const reaisDia=medida.reais===null?null:Math.round(Math.abs(medida.reais)*100)*Math.sign(medida.reais)/100;
+    reais.dataset.estado=reaisDia>0?'alta':reaisDia<0?'queda':'zero';
+    LicinNumerosVivos.mostrar(reais,valor(reaisDia,moedaSinal));
     $('pat-dia-parcial').hidden=!(medida.parcial&&medida.taxa!==null);
     $('pat-dia').setAttribute('aria-describedby','pat-dia-ajuda');
     $('pat-dia-ajuda').textContent=medida.taxa===null?'Sem dados suficientes pra calcular a variação de hoje.':

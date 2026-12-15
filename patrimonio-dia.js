@@ -29,7 +29,7 @@
       const c=cotacoesCripto[moeda];
       somar(Number(q),c?.dia===dia?c.abertura:null,c?.dia===dia?c.preco:null);
     }
-    return {taxa:cap>0?delta/cap:null,parcial};
+    return {taxa:cap>0?delta/cap:null,reais:cap>0?delta:null,parcial};
   }
   function janelaBrasilia(dia){
     if(!/^\d{4}-\d\d-\d\d$/.test(dia))return null;
