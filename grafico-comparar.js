@@ -14,6 +14,39 @@
     const completo=data=>indices.every(m=>Number.isFinite(m.get(data))&&m.get(data)>0);
     return datas.find((d,i)=>i+1<datas.length&&completo(d)&&completo(datas[i+1]))??null;
   }
+  function trechos(series,datas){
+    const indices=series.map(s=>new Map(s.pontos.map(p=>[p.data,p.indice])));
+    const primeiro=indices[0]??new Map();
+    const tem=t=>Number.isFinite(primeiro.get(t))&&primeiro.get(t)>0;
+    const inicios=datas.flatMap((t,i)=>i===0||tem(t)!==tem(datas[i-1])?[i]:[]);
+    const curvas=series.map(()=>Array(datas.length).fill(null));
+    let marco=null,ativos=0;
+    for(let k=0;k<inicios.length;k++){
+      const i=inicios[k],fim=inicios[k+1]??datas.length,ativa=tem(datas[i]),janela=datas.slice(i,fim);
+      const comparaveis=series.filter((_,j)=>j!==0||ativa);
+      if(ativa)ativos++;
+      const baseComum=inicioComum(janela,comparaveis)??datas[i];
+      if(ativa&&marco==null)marco=baseComum;
+      indices.forEach((map,j)=>{
+        const base=map.get(baseComum);
+        if(!Number.isFinite(base)||base<=0)return;
+        for(let p=datas.indexOf(baseComum);p<fim;p++){
+          const valor=map.get(datas[p]);
+          if(!Number.isFinite(valor)||valor<=0)break;
+          curvas[j][p]=valor/base-1;
+        }
+      });
+    }
+    return {curvas,inicios,marco,ativos};
+  }
+  function caminhoTrechos(curva,x,y,inicios){
+    const quebras=new Set(inicios);let vazio=true;
+    return curva.map((v,i)=>{
+      if(v==null){vazio=true;return '';}
+      const p=(vazio||quebras.has(i)?'M':'L')+x(i)+' '+y(v);
+      vazio=false;return p;
+    }).join(' ');
+  }
   let desenho=0;
   function montar(elemento, entradas) {
     const datas = [...new Set(entradas.flatMap(s=>s.pontos.map(p=>p.data)))].sort();
@@ -22,18 +55,14 @@
       return;
     }
     const series = entradas.map(({nome,pontos},i)=>({nome,pontos,...estiloLinha(i),base:pontos[0]?.data}));
-    const marco=inicioComum(datas,series);
-    const curvas = series.map(s => datas.map(d=>{
-      const base=marco??s.base;
-      return !base||d<base?null:raiz.LicinRentabilidade.variacao(s.pontos,base,d);
-    }));
+    const {curvas,inicios,marco,ativos}=trechos(series,datas);
     const valores = curvas.flat().filter(Number.isFinite);
     const max=Math.max(.01,...valores), min=Math.min(-.01,...valores);
     const largura=720, inicio=55, fim=705, cima=17, baixo=210;
     const x=i=>inicio+(fim-inicio)*i/(datas.length-1), y=v=>baixo-(baixo-cima)*(v-min)/(max-min);
     const ticks=[...new Set(Array.from({length:4},(_,i)=>Math.round(i*(datas.length-1)/3)))];
     const clipId='comparar-faixa-'+ ++desenho;
-    const caminha=curva=>{let vazio=true;return curva.map((v,i)=>{if(v==null){vazio=true;return '';}const s=(vazio?'M':'L')+x(i)+' '+y(v);vazio=false;return s;}).join(' ');};
+    const caminha=curva=>caminhoTrechos(curva,x,y,inicios);
     elemento.innerHTML = `<div class="comparar-figura"><div class="comparar-valores" data-valores role="status"></div><p class="comparar-cobertura" data-cobertura hidden></p><svg viewBox="0 0 720 240" role="img" aria-label="Gráfico de rentabilidade. Arraste para comparar duas datas." style="width:100%;height:auto;touch-action:pan-y">
     ${Array.from({length:5},(_,i)=>{const v=min+(max-min)*i/4;return `<text x="1" y="${y(v)+4}" fill="var(--muted)" font-size="11">${pct.format(v)}</text><path d="M${inicio} ${y(v)}H${fim}" stroke="var(--line)" />`;}).join('')}
     <defs><clipPath id="${clipId}"><rect data-recorte y="${cima}" height="${baixo-cima}" width="0"/></clipPath></defs>
@@ -52,11 +81,13 @@
     const datasIntervalo=elemento.querySelector('[data-datas-intervalo]');
     const saida=elemento.querySelector('[data-valores]'),recorte=elemento.querySelector('[data-recorte]'),linhaIntervalo=elemento.querySelector('[data-linha-intervalo]');
     const cobertura=elemento.querySelector('[data-cobertura]');
-    const linhaVisivel=curvas[0].some((v,i)=>i>0&&Number.isFinite(v)&&Number.isFinite(curvas[0][i-1]));
-    if(!linhaVisivel||marco&&marco!==datas[0]){
+    const linhaVisivel=curvas[0].some((v,i)=>i>0&&!inicios.includes(i)&&Number.isFinite(v)&&Number.isFinite(curvas[0][i-1]));
+    if(!linhaVisivel||ativos>1||marco&&marco!==datas[0]){
       cobertura.hidden=false;
-      cobertura.textContent=linhaVisivel?'Comparação a partir de '+dia.format(new Date(marco+'T12:00:00Z'))+
-        ', primeira data com histórico comum.':'Minha carteira: sem cotações históricas suficientes para desenhar a linha neste período.';
+      cobertura.textContent=!linhaVisivel
+        ? (series[0].pontos.every(p=>p.situacao==='sem-posicao')?'Sem posição na B3 neste período.':'Minha carteira: histórico insuficiente para desenhar a linha neste período.')
+        : ativos>1?'A carteira recomeça em 0% depois de ficar sem posição ou sem dados; os trechos anteriores continuam visíveis.'
+        :'Comparação da carteira a partir de '+dia.format(new Date(marco+'T12:00:00Z'))+', primeira data com histórico comum.';
     }
     function mostrar(a,b) {
       const [i,j]=[a,b].sort((x,y)=>x-y);
@@ -84,7 +115,8 @@
           ? reais.format(b.resultadoAcumulado-a.resultadoAcumulado)+' · ' :
           ['Ibovespa','IFIX'].includes(s.nome) && Number.isFinite(a?.indice) && Number.isFinite(b?.indice)
           ? pontos.format(b.indice-a.indice)+' pts · ' : '';
-        valor.textContent = v==null ? 'sem dados no intervalo' : delta + pct.format(v);
+        const semPosicao=indice===0&&s.pontos.some(p=>p.data>=datas[i]&&p.data<=datas[j]&&p.situacao==='sem-posicao');
+        valor.textContent = v==null ? (semPosicao?'intervalo inclui período sem posição':'sem dados no intervalo') : delta + pct.format(v);
         linha.append(nome,valor);
         return linha;
       }));
@@ -99,5 +131,5 @@
     de.value=marco?datas.indexOf(marco):0;
     mostrar(+de.value,datas.length-1);
   }
-  raiz.LicinGraficoComparar=Object.freeze({montar,corIntervalo,estiloLinha,inicioComum});
+  raiz.LicinGraficoComparar=Object.freeze({montar,corIntervalo,estiloLinha,inicioComum,trechos,caminhoTrechos});
 })(globalThis);
