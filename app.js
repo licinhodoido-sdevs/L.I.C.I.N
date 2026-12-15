@@ -168,7 +168,7 @@
   });
 
   const historicoCripto = LicinCripto.montarHistorico({
-    painel:$('historico-cripto'),ler:nuvem.lerHistoricoCripto,salvar:nuvem.salvarOperacaoCripto,aoMudar:cripto.definirSaldos,
+    painel:$('historico-cripto'),ler:nuvem.lerHistoricoCripto,salvar:nuvem.salvarOperacaoCripto,aoMudar(saldos){cripto.definirSaldos(saldos);if(comparar)atualizarGrafico();},
   });
 
   const agendaCarteira = LicinCalendarioCarteira.montar({painel:$('agenda-carteira')});
@@ -326,15 +326,37 @@
     ultimaLarguraGrafico = $('grafico').clientWidth;
     const pedido = ++pedidoComparar;
     if (!comparar) { grafico($('grafico'), historicoMensal, periodo); return; }
+    const categoria=$('categoria-grafico'), escolhida=categoria.value;
+    const opcoes=LicinCompararCarteira.categorias({acoes:dados.acoes});
+    if(categoria.options.length!==opcoes.length||opcoes.some(([id],i)=>categoria.options[i]?.value!==id)){
+      categoria.replaceChildren(...opcoes.map(([id,nome])=>new Option(nome,id)));
+      categoria.value=opcoes.some(([id])=>id===escolhida)?escolhida:'todas';
+    }
+    const criptos=historicoCripto.operacoes();
     const janela=LicinGrafico.selecionarPeriodo(historicoMensal,periodo);
-    const de=janela[0]?.data.slice(0,7)+'-01';
-    const ate=janela.at(-1)?.data;
+    const primeiraCripto=criptos?.map(o=>o.data).sort()[0];
+    const fimMes=new Date(hoje+'T12:00:00Z');
+    if(typeof periodo==='number')fimMes.setUTCMonth(fimMes.getUTCMonth()-periodo+1,1);
+    const inicioPeriodo=typeof periodo==='number'?fimMes.toISOString().slice(0,10):periodo==='tudo'?null:periodo+'-01-01';
+    const comCrypto=['cripto','todas'].includes(categoria.value)&&primeiraCripto;
+    const janelaCripto=comCrypto?(inicioPeriodo&&inicioPeriodo>primeiraCripto?inicioPeriodo:primeiraCripto):null;
+    const de=[janela[0]?.data,janelaCripto].filter(Boolean).sort()[0]?.slice(0,7)+'-01';
+    const ate=janela.at(-1)?.data??(comCrypto?(typeof periodo==='string'&&periodo!=='tudo'&&periodo!==hoje.slice(0,4)?periodo+'-12-31':hoje):null);
     if (!ate || !nuvem.conectado) { $('grafico').textContent='Não há posições neste período.'; return; }
     $('grafico').textContent='Carregando fechamentos e referências…';
     try {
-      const series=await LicinCompararCarteira.montar({acoes:dados.acoes,proventos:dados.proventos,de,ate});
+      const {series,parciais,soDatasObservadas}=await LicinCompararCarteira.montar({acoes:dados.acoes,proventos:dados.proventos,
+        de,ate,criptos:criptos??[],rendaFixa:dados.rendaFixa,categoria:categoria.value,historicoCriptoOk:criptos!==null,
+        comProventos:$('proventos-grafico').value==='com'});
       if(pedido!==pedidoComparar || !nuvem.conectado)return;
       LicinGraficoComparar.montar($('grafico'),series);
+      if(parciais.length||soDatasObservadas){
+        const aviso=document.createElement('p');
+        aviso.className='comparar-cobertura';
+        aviso.textContent=(parciais.length?'Rentabilidade parcial: faltam dados de '+parciais.join(', ')+'. ':'')+
+          (soDatasObservadas?'CDB: somente datas com valores informados; não há cotações diárias.':'O cálculo usa apenas os valores conhecidos nas duas pontas de cada trecho.');
+        $('grafico').prepend(aviso);
+      }
     } catch {
       if(pedido===pedidoComparar)$('grafico').textContent='Os históricos não estão disponíveis para todo este período.';
     }
@@ -344,9 +366,13 @@
     $('modo-comparar').setAttribute('aria-pressed',String(comparar));
     $('modo-comparar').textContent=comparar?'Mostrar custo':'Comparar rentabilidade';
     $('titulo-evolucao').textContent=comparar?'Comparar rentabilidade':'Evolução do custo em carteira';
-    $('nota-evolucao').textContent=comparar?'Fechamentos B3 e CDI do Banco Central. Ativos da B3 com histórico e proventos registrados, antes de taxas. Não inclui cripto nem renda fixa. Arraste para comparar duas datas.':'Custo de aquisição das posições registradas';
+    $('categoria-grafico').hidden=!comparar;
+    $('proventos-grafico').hidden=!comparar;
+    $('nota-evolucao').textContent=comparar?'Arraste para comparar datas. Compras e vendas são fluxos, não lucro. Retorno antes de taxas e impostos das operações; créditos recebidos opcionais. Cripto: fechamentos em reais da Binance. Caixa tático não entra.':'Custo de aquisição das posições registradas';
     atualizarGrafico();
   });
+
+  for(const id of ['categoria-grafico','proventos-grafico'])$(id).addEventListener('change',atualizarGrafico);
 
   function preencherResultado(id, n) {
     $(id).textContent = valor(n, moedaSinal);
