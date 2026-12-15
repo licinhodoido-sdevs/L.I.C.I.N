@@ -163,10 +163,12 @@
     },
   });
 
+  const agendaCarteira = LicinCalendarioCarteira.montar({painel:$('agenda-carteira')});
   function atualizarAnalise(posicoes) {
     const ativos = posicoes.filter(p => p.quantidade > 0).map(p => p.ticker).sort();
     analise.atualizar({ estaConectado: nuvem.conectado, ativos, precos: detalhesCotacoes });
     LicinAlertasMercado.atualizarCarteira(nuvem.conectado ? ativos : []);
+    agendaCarteira.atualizar(nuvem.conectado ? ativos : []);
     if (nuvem.conectado) atualizarNovidades(ativos);
   }
 
@@ -182,6 +184,7 @@
       const resposta = await LicinProventosPublicos.consultar(ativos);
       if (consulta === consultaProventos && nuvem.conectado) {
         avisos.definirProventosPublicos(resposta);
+        agendaCarteira.definirProventos(resposta);
         const piso = new Date(Date.parse(hoje+'T12:00:00Z') - 30*86400000).toISOString().slice(0,10);
         proventosNovidades = resposta.eventos.filter(e => e.aprovadoEm >= piso && e.aprovadoEm <= hoje)
           .map(e => ({id:'provento:'+e.id,data:e.aprovadoEm,ticker:e.ticker,titulo:e.tipo+' anunciado',url:null}));
@@ -206,6 +209,11 @@
       a.href = i.url ?? '#proventos';
       if (i.url) { a.target='_blank'; a.rel='noopener noreferrer'; }
       a.textContent = dataBR(i.data)+' · '+i.ticker+' · '+i.titulo;
+      if (i.destaqueProvento) {
+        const rotulo = document.createElement('strong');
+        rotulo.textContent = i.destaqueProvento+' · ';
+        li.append(rotulo);
+      }
       a.addEventListener('click',()=>{ novidadesLidas.add(i.id); setTimeout(mostrarNovidades,0); });
       li.append(a);
       if (!novidadesLidas.has(i.id)) li.append(' • Nova');
@@ -585,7 +593,7 @@
       else link.removeAttribute('aria-current');
     }
     if (destino.id === 'resumo') atualizarGrafico();
-    if (destino.id === 'acompanhamento') { analise.abrir(); oportunidades.abrir(); }
+    if (destino.id === 'acompanhamento') { analise.abrir(); oportunidades.abrir(); agendaCarteira.abrir(); }
     if (focar) {
       if (focoFichaEmpresa && destino.id === 'acompanhamento' && !pedirConta) {
         $('analise-empresa').focus({preventScroll:true});
