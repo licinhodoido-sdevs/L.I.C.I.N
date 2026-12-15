@@ -294,3 +294,16 @@ dialog::backdrop { background: #120810b0; }
 .comparar-carteira-destaque span{white-space:normal}
 
 .comparar-cobertura{margin:.35rem .15rem;font-size:.74rem;color:var(--texto-secundario,var(--muted))}
+
+/* O valor final permanece legível para tecnologia assistiva durante a rolagem. */
+.nv-acessivel {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+.nv-visual { font-variant-numeric: tabular-nums; }
+.nv-janela {
+  display: inline-block; width: 1ch; height: 1em; line-height: 1em;
+  overflow: hidden; vertical-align: -.11em; text-align: center;
+}
+.nv-faixa, .nv-faixa > span { display: block; }
+.nv-faixa > span { height: 1em; line-height: 1em; }

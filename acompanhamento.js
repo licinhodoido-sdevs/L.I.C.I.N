@@ -291,7 +291,7 @@
   }
 
   function mostrarCotacao(cotacao) {
-    return cotacao?.preco > 0 ? (cotacao.data ? 'Cotação de ' + dataBR(cotacao.data) : 'Fechamento') + ' · <strong>' + html(fecha(cotacao.preco)) + '</strong>' : '';
+    return cotacao?.preco > 0 ? '<span data-analise-cotacao-rotulo>' + (cotacao.data ? 'Cotação de ' + dataBR(cotacao.data) : 'Fechamento') + '</span> · <strong data-analise-cotacao-numero>' + html(fecha(cotacao.preco)) + '</strong>' : '';
   }
 
   function montar({ seletor, saida, hoje, abrirConta }) {
@@ -485,9 +485,17 @@
       cotacoes = precos;
       const linha = saida.querySelector('[data-analise-cotacao]');
       if (!linha) return;
-      const conteudo = mostrarCotacao(cotacoes[escolhida]);
-      if (linha.innerHTML !== conteudo) linha.innerHTML = conteudo;
-      linha.hidden = !conteudo;
+      const atual=cotacoes[escolhida];
+      const numero=linha.querySelector('[data-analise-cotacao-numero]');
+      if(atual?.preco>0&&numero&&globalThis.LicinNumerosVivos){
+        linha.querySelector('[data-analise-cotacao-rotulo]').textContent=atual.data?'Cotação de '+dataBR(atual.data):'Fechamento';
+        globalThis.LicinNumerosVivos.mostrar(numero,fecha(atual.preco));
+        linha.hidden=false;
+      }else{
+        const conteudo=mostrarCotacao(atual);
+        if (linha.innerHTML !== conteudo) linha.innerHTML = conteudo;
+        linha.hidden = !conteudo;
+      }
     }
 
     function selecionarTicker(ticker) {
