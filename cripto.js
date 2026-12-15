@@ -176,7 +176,10 @@ function montar({painel,form,corpo,status,ler,salvar,emBitcoin}){
     catch{if(atual===sessao)status.textContent='Não foi possível salvar suas quantidades.';}
     finally{if(atual===sessao)enviar.disabled=false;}
   });
-  return {conectar,consultar,definirSaldos};
+  function saldosManuaisSemHistorico(){
+    return ativos.some(m=>!Object.hasOwn(saldos,m.toUpperCase())&&Number(config[m])>0);
+  }
+  return {conectar,consultar,definirSaldos,saldosManuaisSemHistorico};
 }
 const api=Object.freeze({cotacoes,posicoes,montar,validarOperacao,saldosHistorico,combinarSaldos,montarHistorico});
 if(typeof module==='object'&&module.exports)module.exports=api;else raiz.LicinCripto=api;

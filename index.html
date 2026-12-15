@@ -47,6 +47,7 @@
   <script src="acompanhamento.js?v=0.0.34" defer></script>
   <script src="fluxo-mensal.js?v=0.0.34" defer></script>
   <script src="cripto.js?v=0.0.34" defer></script>
+  <script src="patrimonio-dia.js?v=0.0.34" defer></script>
   <script src="balanceamento.js?v=0.0.34" defer></script>
   <script src="fiscal-acoes.js?v=0.0.34" defer></script>
   <script src="imposto-vendas.js?v=0.0.34" defer></script>
@@ -130,8 +131,12 @@
             <article class="patrimonio">
               <div class="patrimonio-dados">
                 <h2>Patrimônio bruto</h2>
-                <strong id="pat-valor" class="numero-principal">—</strong>
+                <div class="pat-valor-linha">
+                  <strong id="pat-valor" class="numero-principal">—</strong>
+                  <span id="pat-dia" class="pat-dia" data-estado="indisponivel"><span>Hoje</span> <strong id="pat-dia-numero">—</strong><small id="pat-dia-parcial" hidden>Parcial</small></span>
+                </div>
                 <p id="pat-ativos"></p>
+                <p id="pat-dia-ajuda" class="pat-dia-ajuda">Variação de mercado das posições comparáveis desde o começo do dia. Não conta aportes nem proventos.</p>
               </div>
             </article>
             <div class="indicadores">
