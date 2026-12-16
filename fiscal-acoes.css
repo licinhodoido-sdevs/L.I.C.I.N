@@ -33,3 +33,6 @@
 .ir-progresso-topo { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 5px 12px; }
 .ir-progresso progress { width: 100%; height: 8px; margin: 9px 0 5px; accent-color: var(--gold); }
 .ir-progresso p + p { margin-top: 3px; }
+
+.ir-progresso-ajuda summary { cursor: pointer; font-size: .85rem; }
+.ir-progresso-ajuda[open] p { margin-top: .4rem; }

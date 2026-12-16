@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="rentabilidade-tabela.css?v=0.0.47">
   <link rel="stylesheet" href="fluxo-mensal.css?v=0.0.34">
   <link rel="stylesheet" href="relatorio-ir-anual.css?v=0.0.34">
-  <link rel="stylesheet" href="fiscal-acoes.css?v=0.0.47">
+  <link rel="stylesheet" href="fiscal-acoes.css?v=0.0.49">
   <link rel="stylesheet" href="alertas-mercado.css?v=0.0.34">
   <script src="carteira.js?v=0.0.34" defer></script>
   <script src="proventos-publicos.js?v=0.0.34" defer></script>
@@ -51,7 +51,7 @@
   <script src="patrimonio-dia.js?v=0.0.38" defer></script>
   <script src="balanceamento.js?v=0.0.43" defer></script>
   <script src="fiscal-acoes.js?v=0.0.47" defer></script>
-  <script src="imposto-vendas.js?v=0.0.47" defer></script>
+  <script src="imposto-vendas.js?v=0.0.49" defer></script>
   <script src="relatorio-ir-anual.js?v=0.0.48" defer></script>
   <script src="alertas-mercado.js?v=0.0.34" defer></script>
   <script src="busca-ativos.js" defer></script>
@@ -113,7 +113,7 @@
           <button type="button" class="icon-btn sino" id="sino" title="Notificações de proventos" aria-label="Notificações de proventos" aria-haspopup="dialog"><svg><use href="#i-bell"/></svg><span id="contador" hidden></span></button>
           <button type="button" class="btn principal" data-novo><svg><use href="#i-plus"/></svg>Novo lançamento</button>
         </div>
-        <span class="versao" aria-label="Versão 0.0.48">v0.0.48</span>
+        <span class="versao" aria-label="Versão 0.0.49">v0.0.49</span>
       </header>
       <main id="conteudo">
         <section id="carteira-entrada" aria-labelledby="titulo-entrada">
@@ -328,10 +328,13 @@
               </select></label>
               <label>Mês das vendas<input name="periodo" type="month" min="2026-01" required></label>
               <section class="ir-progresso" data-ir-progresso aria-labelledby="ir-progresso-titulo" hidden>
-                <div class="ir-progresso-topo"><h3 id="ir-progresso-titulo">Limite mensal de vendas de ações</h3><strong data-ir-progresso-valores></strong></div>
+                <div class="ir-progresso-topo"><h3 id="ir-progresso-titulo">Limite mensal de ações</h3><strong data-ir-progresso-valores></strong></div>
                 <progress max="20000" value="0" aria-labelledby="ir-progresso-titulo" aria-describedby="ir-progresso-detalhes" hidden></progress>
                 <p id="ir-progresso-detalhes" data-ir-progresso-mensagem aria-live="polite"></p>
-                <p>Vendas brutas do histórico de ações ON e PN em operações comuns à vista. Confira todas as corretoras. A barra não confirma isenção nem calcula imposto.</p>
+                <details class="ir-progresso-ajuda">
+                  <summary>Como é calculado</summary>
+                  <p>A barra soma as vendas brutas registradas de ações ON e PN em operações comuns à vista. Confira as vendas de todas as corretoras antes de apurar. A barra não determina isenção nem calcula imposto.</p>
+                </details>
               </section>
               <button type="button" class="btn" data-usar-historico disabled>Preencher pelo histórico</button>
               <p data-ir-historico role="status"></p>

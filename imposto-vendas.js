@@ -163,9 +163,9 @@ function montar(painel,hoje,obterOperacoes=()=>null){
     barra.max = info.limite;
     barra.value = Math.min(info.vendas, info.limite);
     valores.textContent = moeda.format(info.vendas) + ' de ' + moeda.format(info.limite);
-    mensagem.textContent = info.excedente > 0 ? moeda.format(info.excedente) + ' acima do limite no histórico.' :
-      info.restante === 0 ? 'As vendas registradas atingiram o limite.' :
-        'Faltam ' + moeda.format(info.restante) + ' para atingir o limite, considerando só o histórico.';
+    mensagem.textContent = info.excedente > 0 ? moeda.format(info.excedente) + ' acima do limite.' :
+      info.restante === 0 ? 'Limite atingido pelas vendas registradas.' :
+        'Faltam ' + moeda.format(info.restante) + ' para o limite.';
   }
   const campos=['vendas','custo','taxas'], abatimentos=['irrf','prejuizo','acumulado'];
   const f=form.elements;
