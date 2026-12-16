@@ -34,7 +34,7 @@
     ].filter(op => textoData(op.data));
   }
   function linha(op) {
-    if (op.classe === 'renda_fixa') return [dataBR(op.data),'Renda fixa','Aplicação',op.emissor,'','',numero(op.principal),'','Principal registrado; não é valor de resgate.','','','',dataBR(op.vencimento)];
+    if (op.classe === 'renda_fixa') return [dataBR(op.data),op.finalidade==='caixa_tatico'?'Caixa tático (CDB)':'Renda fixa','Aplicação',op.emissor,'','',numero(op.principal),'','Principal registrado; não é valor de resgate.','','','',dataBR(op.vencimento)];
     if (op.classe === 'evento_acao') return [dataBR(op.data),'Evento societário',tiposEvento[op.tipo],op.ticker,numero(op.quantidadePosterior ?? op.quantidade,quantidades),'','','',op.tipo === 'bonificacao' && op.custoFiscal == null ? 'Custo fiscal não informado' : '',numero(op.quantidadeAnterior,quantidades),op.destino,numero(op.custoFiscal),''];
     return [dataBR(op.data),op.segmento ? carteira.categorias[op.segmento] ?? 'Ações' : 'Ações',op.tipo === 'compra' ? 'Compra' : 'Venda',op.ticker,numero(op.quantidade,quantidades),numero(op.preco),numero(op.quantidade*op.preco),numero(op.taxas),op.taxas == null ? 'Taxas não informadas' : '','','','',''];
   }

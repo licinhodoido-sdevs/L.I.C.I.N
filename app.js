@@ -164,9 +164,9 @@
       valorBitcoin=saldo;
       saldoCriptoTotal=totalCripto;
       const {valor,posicoes}=carteiraAtual();
-      const rendaFixa=dados.rendaFixa.reduce((total,op)=>total+LicinRendaFixa.calcular(op).bruto,0);
-      balanceamento.atualizar({acoes:valor,renda_fixa:rendaFixa,btc:valorBitcoin});
-      atualizarPatrimonio(valor,rendaFixa,posicoes.filter(p=>p.quantidade>0).length,dados.rendaFixa.length);
+      const saldos=LicinRendaFixa.separarSaldos(dados.rendaFixa.map(operacao=>({operacao,calculo:LicinRendaFixa.calcular(operacao)})));
+      balanceamento.atualizar({acoes:valor,renda_fixa:saldos.renda_fixa,caixa_aplicado:saldos.caixa_aplicado,btc:valorBitcoin});
+      atualizarPatrimonio(valor,saldos.total,posicoes.filter(p=>p.quantidade>0).length,dados.rendaFixa.length);
       consultarDiaCripto();
     },
   });
@@ -462,7 +462,7 @@
     if(modo!=='ativo'){renderConcentracao(posicoes,modo);return;}
     const grupos = new Map(posicoes.map(p => [p.ticker, p.custo]));
     for (const { operacao, calculo } of cdbs) {
-      const chave = 'CDB · ' + operacao.emissor;
+      const chave = LicinRendaFixa.rotulo(operacao) + ' · ' + operacao.emissor;
       grupos.set(chave, (grupos.get(chave) || 0) + calculo.principal);
     }
     $('alocacao').textContent = '';
@@ -550,11 +550,11 @@
   }
   function mostrarValores(carteira, posicoes, cdbs) {
     const custoTotal = carteira.custo + cdbs.reduce((total, p) => total + p.calculo.principal, 0);
-    const saldoCdb = cdbs.reduce((total, p) => total + p.calculo.bruto, 0);
+    const saldosCdb = LicinRendaFixa.separarSaldos(cdbs);
     oportunidades.atualizar({ ativa:nuvem.conectado,posicoes,acoes:dados.acoes });
-    balanceamento.atualizar({ acoes: carteira.valor, renda_fixa: saldoCdb, btc:valorBitcoin });
+    balanceamento.atualizar({ acoes:carteira.valor,renda_fixa:saldosCdb.renda_fixa,caixa_aplicado:saldosCdb.caixa_aplicado,btc:valorBitcoin });
     const rendimentoCdb = cdbs.reduce((total, p) => total + p.calculo.rendimento, 0);
-    atualizarPatrimonio(carteira.valor,saldoCdb,posicoes.length,cdbs.length);
+    atualizarPatrimonio(carteira.valor,saldosCdb.total,posicoes.length,cdbs.length);
     $('res-custo').textContent = valor(custoTotal);
     $('aviso-custos-b3').hidden = !temCustosPendentes();
     preencherResultado('res-aberto', carteira.naoRealizado == null ? null : carteira.naoRealizado + rendimentoCdb);
@@ -636,7 +636,7 @@
     $('posicoes').innerHTML = abertas.join('') || '<tr><td data-posicoes-vazias colspan="8">Nenhuma posição em aberto.</td></tr>';
     aplicarColunas();
     $('renda-fixa').innerHTML = cdbs.map(({ operacao, calculo }) => `<tr>
-      <td><strong>CDB</strong><small>${escapeHTML(operacao.emissor)}</small></td>
+      <td><strong>${LicinRendaFixa.rotulo(operacao)}</strong><small>${escapeHTML(operacao.emissor)}${LicinRendaFixa.caixaTatico(operacao) ? ' · CDB' : ''}</small></td>
       <td>${dataBR(operacao.vencimento)}</td><td>${valor(calculo.principal)}</td>
       <td>${valor(calculo.bruto)}<small>Em ${dataBR(operacao.dataValor)}</small></td>
       <td>${valor(calculo.iof)}</td><td>${valor(calculo.ir)}</td><td>${valor(calculo.liquido)}</td>
@@ -649,7 +649,7 @@
         return { ...op, nome: op.tipo === 'troca_codigo' ? op.ticker + ' → ' + op.destino : op.ticker,
           tipo: rotulos[op.tipo] ?? 'Evento', quantidade: op.quantidadePosterior ?? op.quantidade, preco: '—' };
       }),
-      ...dados.rendaFixa.map(op => ({ data: op.data, nome: 'CDB · ' + op.emissor, tipo: 'Aplicação', preco: valor(op.principal) })),
+      ...dados.rendaFixa.map(op => ({ data: op.data, nome: LicinRendaFixa.rotulo(op) + ' · ' + op.emissor, tipo: 'Aplicação', preco: valor(op.principal) })),
       ...dados.proventos.filter(op => diaValido.test(op.dataCom) && ['Dividendo', 'JCP'].includes(op.tipo))
         .map(op => ({ data: op.dataCom, nome: op.ticker, tipo: 'Aviso · ' + op.tipo, preco: valor(op.valorPorAcao, moedaUnitario) })),
     ].reverse().sort((a, b) => b.data.localeCompare(a.data));
@@ -864,7 +864,8 @@
   const previa = 'Informe o saldo bruto do extrato. Estimativa de resgate integral para pessoa física, em 2026.';
   function criarCdb(dadosForm) {
     return {
-      classe: 'renda_fixa', produto: 'CDB', emissor: String(dadosForm.get('emissor')).trim(),
+      classe: 'renda_fixa', produto: 'CDB',
+      ...(dadosForm.get('finalidadeCdb')==='caixa_tatico'?{finalidade:'caixa_tatico'}:{}), emissor: String(dadosForm.get('emissor')).trim(),
       data: dadosForm.get('aplicacaoData'), principal: Number(dadosForm.get('principal')),
       valorBruto: Number(dadosForm.get('valorBruto')), dataValor: dadosForm.get('dataValor'), vencimento: dadosForm.get('vencimento'),
     };

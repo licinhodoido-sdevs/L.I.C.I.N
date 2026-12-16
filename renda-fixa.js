@@ -71,7 +71,18 @@
       rendimento: reais(rendimento), iof: reais(iof), ir: reais(ir), dias };
   }
 
-  const api = Object.freeze({ calcular });
+  const caixaTatico = aplicacao => aplicacao?.finalidade === 'caixa_tatico';
+  const rotulo = aplicacao => caixaTatico(aplicacao) ? 'Caixa tático' : 'CDB';
+  function separarSaldos(linhas) {
+    let normal=0,tatico=0,temTatico=false;
+    for(const {operacao,calculo} of linhas){
+      const centavos=Math.round(calculo.bruto*100);
+      if(caixaTatico(operacao)){tatico+=centavos;temTatico=true;}
+      else normal+=centavos;
+    }
+    return {total:(normal+tatico)/100,renda_fixa:normal/100,caixa_aplicado:temTatico?tatico/100:null};
+  }
+  const api = Object.freeze({ calcular, caixaTatico, rotulo, separarSaldos });
   globalThis.LicinRendaFixa = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

@@ -62,9 +62,10 @@
   function resumir(mercado, config) {
     const saldoInformado = campo => config[campo] == null ? null : Number(config[campo]);
     const acoesCotadas = emCentavos(mercado.acoes);
+    const caixaAplicado = emCentavos(mercado.caixa_aplicado);
     const valores = {
       acoes: acoesCotadas ?? saldoInformado('saldo_acoes'), renda_fixa: emCentavos(mercado.renda_fixa),
-      btc: emCentavos(mercado.btc) ?? saldoInformado('saldo_btc'), caixa: saldoInformado('saldo_caixa'),
+      btc: emCentavos(mercado.btc) ?? saldoInformado('saldo_btc'), caixa: caixaAplicado ?? saldoInformado('saldo_caixa'),
     };
     const linhas = classes.map(([chave, nome]) => ({
       chave, nome, valor: valores[chave], meta: config[chave], atual: null, alvo: null, diferenca: null,
@@ -75,7 +76,7 @@
       for (const linha of linhas) linha.atual = linha.valor / total;
       repartir(total, linhas);
     }
-    return { total, linhas, acoesInformadas: acoesCotadas === null && valores.acoes !== null };
+    return { total, linhas, acoesInformadas: acoesCotadas === null && valores.acoes !== null, caixaPeloCdb: caixaAplicado!==null };
   }
 
   function montar({ form, paineis, feedback, ler, salvar, onResumo }) {
@@ -115,7 +116,7 @@
     }));
 
     function mostrar() {
-      const { total, linhas, acoesInformadas } = resumir(mercado, config);
+      const { total, linhas, acoesInformadas, caixaPeloCdb } = resumir(mercado, config);
       if (onResumo) onResumo(pronto ? { total, linhas } : null);
       let mensagem;
       if (!pronto) mensagem = 'Carregando as metas da sua carteira…';
@@ -127,6 +128,7 @@
         mensagem = 'Patrimônio considerado: ' + brl(total) + '. Os ajustes usam esse total como referência.';
         if (acoesInformadas) mensagem += ' Ações pelo saldo informado.';
       }
+      if(pronto&&caixaPeloCdb)mensagem += ' Caixa tático pelo CDB cadastrado; o saldo manual não foi somado.';
       const numero=(el,texto)=>globalThis.LicinNumerosVivos?globalThis.LicinNumerosVivos.mostrar(el,texto):el.textContent=texto;
       for (const linha of linhas) {
         const saldo = saldosMeta.get(linha.chave);
