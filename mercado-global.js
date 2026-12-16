@@ -337,6 +337,7 @@
       series[0].mostrar.push(comGrafico({ titulo: 'Dólar', par: 'USD/BRL', formato: real, relogioConsulta: true },
         { consultar: LicinHistoricoMercado.consultarDolar }).mostrar);
       const btc = comGrafico({ titulo: 'Bitcoin', par: 'BTC/BRL', formato: real }, { consultar: LicinHistoricoMercado.consultarBitcoin });
+      const mostrarMedo = LicinIndiceMedo.montar(btc.card);
       const ibov = comGrafico({ titulo: 'Ibovespa', par: 'IBOV', formato: pontosFormato }, {
         graficoAmpliado: true,
         widgetNoDia: true,
@@ -361,6 +362,9 @@
       series.push(
         {
           intervalo, consultar: consultarBitcoin, mostrar: [btc.mostrar],
+        },
+        {
+          intervalo: 3_600_000, somenteVisivel: true, consultar: LicinIndiceMedo.consultar, mostrar: [mostrarMedo],
         },
         {
           intervalo: intervaloIbov, consultar: consultarIbovespa, mostrar: [ibov.mostrar],

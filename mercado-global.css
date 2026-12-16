@@ -83,3 +83,16 @@
 @media (max-width: 690px) {
   .lg-painel { grid-template-columns: minmax(0, 1fr); }
 }
+
+.lg-indice-medo { margin-top: 12px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.lg-indice-medo h4 { margin: 0 0 5px; font-size: .84rem; }
+.lg-indice-leitura { display: flex; gap: 3px 10px; align-items: baseline; flex-wrap: wrap; }
+.lg-indice-leitura strong { font-size: 1.13rem; font-variant-numeric: tabular-nums; }
+.lg-indice-leitura span { color: var(--muted); font-size: .82rem; }
+.lg-indice-medo[data-faixa="medo"] .lg-indice-leitura span { color: var(--down); }
+.lg-indice-medo[data-faixa="ganancia"] .lg-indice-leitura span { color: var(--up); }
+.lg-indice-medo meter { display: block; width: 100%; height: .65rem; margin: .25rem 0; accent-color: var(--destaque-vinho); }
+.lg-indice-medo :is(.lg-indice-meta, .lg-indice-data) { color: var(--muted); font-size: .72rem; margin: .36rem 0 0; }
+.lg-indice-meta a { text-decoration: underline; color: var(--texto-vinho, var(--destaque-vinho)); }
+
+.lg-indice-imagem { display: block; width: 100%; max-width: 240px; height: auto; margin: .45rem auto 0; }
