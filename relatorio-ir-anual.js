@@ -46,8 +46,10 @@
     const posicoes=tickers.map(ticker=>({ticker,anterior:posicao(anterior,ticker),atual:posicao(atual,ticker)}));
     const creditos=new Map();
     const totais={Dividendo:0,JCP:0};
+    const reembolsos=[];
     for(const p of proventos.filter(recebidos.valido)){
       if(!p.data.startsWith(ano+'-') || p.data>ate)continue;
+      if(p.tipo==='Reembolso') { reembolsos.push({ticker:p.ticker,data:p.data,centavos:Math.round(p.valorRecebido*100)}); continue; }
       if(!creditos.has(p.ticker))creditos.set(p.ticker,{ticker:p.ticker,Dividendo:0,JCP:0});
       const centavos=Math.round(p.valorRecebido*100);
       creditos.get(p.ticker)[p.tipo]+=centavos;
@@ -55,7 +57,7 @@
     }
     return {ano,ate,parcial:ate<dezembro,anterior:{data:anterior.data,estado:anterior.estado},
       atual:{data:atual.data,estado:atual.estado},posicoes,
-      creditos:[...creditos.values()].sort((a,b)=>a.ticker.localeCompare(b.ticker)),totais};
+      creditos:[...creditos.values()].sort((a,b)=>a.ticker.localeCompare(b.ticker)),totais,reembolsos:reembolsos.sort((a,b)=>a.data.localeCompare(b.data)||a.ticker.localeCompare(b.ticker))};
   }
 
   function el(tag,texto,atributos={}) {
@@ -102,7 +104,12 @@
       saida.append(tabela(['Ativo','Dividendos creditados','JCP creditados'],[
         ...r.creditos.map(c=>[c.ticker,fmt(c.Dividendo),fmt(c.JCP)]),
         ['Total registrado',fmt(r.totais.Dividendo),fmt(r.totais.JCP)]],'Proventos efetivamente registrados'));
-    } else saida.append(el('p','Nenhum crédito registrado para o período; confira os informes oficiais.'));
+    } else saida.append(el('p','Nenhum dividendo ou JCP registrado para o período; confira os informes oficiais.'));
+    if (r.reembolsos.length) {
+      saida.append(el('h3','Reembolsos registrados · conferir no informe'),
+        el('p','Estes créditos não foram classificados como dividendos ou JCP nem somados aos seus totais. Confira a natureza e o tratamento fiscal no informe oficial.'),
+        tabela(['Data do crédito','Ativo','Valor creditado'],r.reembolsos.map(c=>[dataBR(c.data),c.ticker,reais.format(c.centavos/100)]),'Reembolsos registrados sem classificação fiscal'));
+    }
     saida.append(el('p','Este relatório não inclui renda fixa, cripto, outros bens, imposto devido, prejuízos a compensar ou envio à Receita Federal.'));
     return saida;
   }

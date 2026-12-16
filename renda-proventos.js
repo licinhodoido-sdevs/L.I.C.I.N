@@ -12,7 +12,7 @@
     const fronteiras=[de,...datas];
     const dias=Math.round((ms(ate)-ms(de))/dia)+1;
     const creditado=recebidos.resumo(creditos.filter(c=>c.data<=ate),ano).totais;
-    const valor=(creditado.Dividendo+creditado.JCP)/100;
+    const valor=(creditado.Dividendo+creditado.JCP+(creditado.Reembolso??0))/100;
     if(dias<=0)return {custoMedio:null,creditado:valor,taxa:null,acumulado:false,ate:null};
     const capitalDias=fronteiras.reduce((total,data,i)=>{
       const custo=carteira.calcular(inclui.filter(op=>op.data<=data),{}, {permitirSemCotacao:true}).custo;

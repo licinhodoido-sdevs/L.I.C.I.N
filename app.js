@@ -296,7 +296,7 @@
       if (ano !== seletor.value) return mostrarRecebidos();
     }
     $('totais-recebidos').innerHTML = itens.length
-      ? `Dividendos: <strong class="cotacao-destaque">${valor(totais.Dividendo / 100)}</strong> · JCP: <strong class="cotacao-destaque">${valor(totais.JCP / 100)}</strong>`
+      ? `Dividendos: <strong class="cotacao-destaque">${valor(totais.Dividendo / 100)}</strong> · JCP: <strong class="cotacao-destaque">${valor(totais.JCP / 100)}</strong>${totais.Reembolso ? ` · Reembolsos: <strong class="cotacao-destaque">${valor(totais.Reembolso / 100)}</strong>` : ''}`
       : 'Nenhum crédito registrado neste período.';
     $('itens-recebidos').innerHTML = itens.map(e => `<tr><td>${dataBR(e.data)}</td><td>${escapeHTML(e.ticker)}</td><td>${escapeHTML(e.tipo)}</td><td class="cotacao-destaque">${valor(e.valorRecebido)}</td></tr>`).join('');
   }

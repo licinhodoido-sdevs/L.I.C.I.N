@@ -43,8 +43,11 @@
   function resumoCreditos(entradas, ano) {
     const {anos,itens,totais} = recebidos.resumo(entradas,ano);
     const meses = mesesAno.map(()=>({Dividendo:0n,JCP:0n}));
-    for(const e of itens) meses[Number(e.data.slice(5,7))-1][e.tipo] += BigInt(Math.round(e.valorRecebido*100));
-    return {anos,itens,meses,totais:{Dividendo:BigInt(totais.Dividendo),JCP:BigInt(totais.JCP)}};
+    for(const e of itens) {
+      const mes = meses[Number(e.data.slice(5,7))-1];
+      mes[e.tipo] = (mes[e.tipo] ?? 0n) + BigInt(Math.round(e.valorRecebido*100));
+    }
+    return {anos,itens,meses,totais:Object.fromEntries(Object.entries(totais).map(([tipo,n])=>[tipo,BigInt(n)]))};
   }
 
   function obterDireitos(anuncios, quantidadeNaData) {
@@ -142,7 +145,7 @@
 
   function linhaMensal(rotulo, recebido) {
     return `<tr><th scope="row">${rotulo}</th><td>${formatarCentavos(recebido.Dividendo)}</td>
-      <td>${formatarCentavos(recebido.JCP)}</td><td><strong>${formatarCentavos(recebido.Dividendo + recebido.JCP)}</strong></td></tr>`;
+      <td>${formatarCentavos(recebido.JCP)}</td><td>${formatarCentavos(recebido.Reembolso ?? 0n)}</td><td><strong>${formatarCentavos(recebido.Dividendo + recebido.JCP + (recebido.Reembolso ?? 0n))}</strong></td></tr>`;
   }
 
   function filtrarAgenda(pagamentos,prazos,referencia,{ano='',tipo=''}={}){
@@ -175,7 +178,7 @@
       detalhes.push({...e,status:'recebido',valor,data:e.data});
     }
     for(const e of direitos) {
-      if(e.pagamento < referencia || !e.pagamento.startsWith(ano+'-')) continue;
+      if(!tiposDisponiveis.includes(e.tipo) || e.pagamento < referencia || !e.pagamento.startsWith(ano+'-')) continue;
       const valor = totalBrutoCentavos(e);
       meses[Number(e.pagamento.slice(5,7))-1].previsto += valor;
       detalhes.push({...e,status:'previsto',valor,data:e.pagamento});
@@ -236,7 +239,7 @@
       </div>
       <p class="av-contexto">Só entram no total os pagamentos que constam como creditados no extrato.</p>
       <p data-av-rendimento class="av-rendimento" aria-live="polite"></p>
-      <p class="av-contexto">Percentual = dividendos e JCP creditados ÷ média diária do custo das ações no período. Não inclui valorização e não é uma previsão.</p>
+      <p class="av-contexto">Percentual = proventos creditados (dividendos, JCP e reembolsos) ÷ média diária do custo das ações no período. Não inclui valorização e não é uma previsão.</p>
       <section class="pv-painel" aria-labelledby="pv-titulo">
         <h3 id="pv-titulo">Visão dos proventos</h3>
         <p class="av-contexto">O resumo e a distribuição usam somente créditos confirmados. O gráfico e a tabela seguem o ano selecionado acima.</p>
@@ -266,15 +269,15 @@
       </details>
       <div class="av-rolagem" tabindex="0" role="region" aria-label="Proventos mensais">
         <table class="av-mensal"><thead><tr><th scope="col">Mês</th><th scope="col">Dividendos recebidos</th>
-          <th scope="col">JCP recebido</th><th scope="col">Total recebido</th></tr></thead>
+          <th scope="col">JCP recebido</th><th scope="col">Reembolsos</th><th scope="col">Total recebido</th></tr></thead>
           <tbody data-av-meses></tbody><tfoot data-av-totais></tfoot>
         </table>
       </div>
       <details class="av-detalhes"><summary>Recebidos por empresa <span data-av-empresas-contagem></span></summary>
-        <p class="av-contexto">Fatia do total de dividendos e JCP creditados no ano selecionado. Não inclui pagamentos previstos.</p>
+        <p class="av-contexto">Fatia do total de dividendos, JCP e reembolsos creditados no ano selecionado. Não inclui pagamentos previstos.</p>
         <p class="av-contexto" data-av-empresas-vazio hidden>Nenhum crédito registrado nesse ano.</p>
         <div class="av-rolagem" role="region" aria-label="Recebidos por empresa" tabindex="0" data-av-empresas-wrap>
-          <table class="av-mensal"><thead><tr><th scope="col">Empresa</th><th scope="col">Dividendos</th><th scope="col">JCP</th>
+          <table class="av-mensal"><thead><tr><th scope="col">Empresa</th><th scope="col">Dividendos</th><th scope="col">JCP</th><th scope="col">Reembolsos</th>
             <th scope="col">Total recebido</th><th scope="col">Fatia do total</th></tr></thead><tbody data-av-empresas></tbody></table>
         </div>
       </details>
@@ -389,7 +392,7 @@
       agenda.querySelector('[data-av-empresas-vazio]').hidden = empresas.length !== 0;
       agenda.querySelector('[data-av-empresas-wrap]').hidden = empresas.length === 0;
       agenda.querySelector('[data-av-empresas]').innerHTML = empresas.map(e => `<tr><th scope="row">${e.nome}<small class="av-codigos">${e.tickers.join(' / ')}</small></th>
-        <td>${formatarCentavos(BigInt(e.Dividendo))}</td><td>${formatarCentavos(BigInt(e.JCP))}</td>
+        <td>${formatarCentavos(BigInt(e.Dividendo))}</td><td>${formatarCentavos(BigInt(e.JCP))}</td><td>${formatarCentavos(BigInt(e.Reembolso ?? 0))}</td>
         <td><strong>${formatarCentavos(BigInt(e.total))}</strong></td><td>${taxaProventos.format(e.fatia)}</td></tr>`).join('');
       agenda.querySelector('[data-av-contagem]').textContent = '(' + extratos.itens.length + ')';
       agenda.querySelector('[data-av-creditos]').innerHTML = lista(extratos.itens,
