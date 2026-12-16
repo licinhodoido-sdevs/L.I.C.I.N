@@ -321,23 +321,22 @@ dialog::backdrop { background: #120810b0; }
 
 .patrimonio-dados { flex:1; min-width:0; container-type:inline-size; }
 .pat-valor-linha { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 8px; }
-#pat-valor { font-size:clamp(2.2rem, 11.8cqi, 4.2rem); font-weight:700; }
+#pat-valor { font-size:clamp(2.25rem, 13cqi, 5rem); font-weight:700; overflow-wrap:anywhere; }
 #pat-dia { margin-inline-start:auto; }
 .pat-dia { display:inline-flex; align-items:center; gap:4px; padding:.28em .55em; border-radius:9px;
-  background:#e8d2d9; border:1px solid #ca9ead; color:#59263f; font-size:.75rem; }
+  background:#e8d2d9; border:1px solid #ca9ead; color:#59263f; font-size:.88rem; }
 .pat-dia[data-estado="alta"] { background:#d5f3de; border-color:#7eb391; color:#15492f; }
 .pat-dia[data-estado="queda"] { background:#ffe0e2; border-color:#dba3a9; color:#831d2d; }
 .pat-dia[data-estado="indisponivel"] { background:#eadfe3; color:#59404c; }
 .pat-dia small { color:inherit; font-size:.75em; }
 .pat-investido { display: flex; flex-wrap: wrap; align-items: baseline; gap: .65rem 1.5rem; margin-bottom: .85rem; padding-bottom: .75rem; border-bottom: 1px solid #fff3; }
 .pat-investido h3 { margin: 0 0 .2rem; font-size: .79rem; font-weight: 550; color: #f0dcd9; }
-.pat-investido h3 small { font-size: inherit; }
-.pat-investido strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
+.pat-investido strong { font-size: clamp(1.12rem, 4cqi, 1.42rem); font-variant-numeric: tabular-nums; }
 .pat-investido .positivo { color: #b9edc7; }
 .pat-investido .negativo { color: #ffbec9; }
-.patrimonio p.pat-dia-ajuda { max-width:58ch; margin-top:5px; font-size:.74rem; }
+.pat-leitor { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 
-.pat-cifras { display:inline-grid; justify-items:end; gap:.12rem; }
+.pat-cifras { display:inline-grid; min-width:0; max-width:100%; justify-items:end; gap:.12rem; }
 .pat-dia-reais:not([hidden]) { font-size:.78rem; font-weight:700; line-height:1.1; color:#e8bfd1; }
 .pat-dia-reais[data-estado="alta"] { color:#b9edc7; }
 .pat-dia-reais[data-estado="queda"] { color:#ffbec9; }
