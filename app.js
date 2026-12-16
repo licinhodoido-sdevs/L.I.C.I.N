@@ -861,7 +861,7 @@
   const formulario = $('form-operacao');
   const campos = formulario.elements;
   const registrar = formulario.querySelector('button[type="submit"]');
-  const previa = 'Informe o saldo bruto do extrato. Estimativa de resgate integral para pessoa física, em 2026.';
+  const previa = 'Informe o saldo bruto do extrato. A estimativa de resgate usa as regras vigentes conferidas em 15/12/2026.';
   function criarCdb(dadosForm) {
     return {
       classe: 'renda_fixa', produto: 'CDB',
@@ -878,6 +878,7 @@
     if (!obrigatorios.every(campo => dadosForm.get(campo))) return;
     try {
       const r = LicinRendaFixa.calcular(criarCdb(dadosForm));
+      if(r.ir===null){$('previa-cdb').textContent='Saldo informado pode ser salvo. A estimativa de impostos não está disponível para esse caso.';return;}
       $('previa-cdb').textContent = `Após ${r.dias} dias · IOF ${valor(r.iof)} · IR ${valor(r.ir)} · Líquido estimado ${valor(r.liquido)}.`;
     } catch (erro) {
       $('previa-cdb').textContent = erro.message;

@@ -55,15 +55,17 @@
     if (referencia < inicio || referencia > fim || fim <= inicio) {
       throw new Error("A referência deve ficar entre a aplicação e o vencimento.");
     }
-    if (!aplicacao.dataValor.startsWith("2026-")) {
-      throw new Error("A simulação de resgate do CDB cobre o ano-calendário de 2026.");
-    }
     const dias = (referencia - inicio) / 86400000;
     const principal = centavos(aplicacao.principal, "O valor aplicado");
     const bruto = centavos(aplicacao.valorBruto, "O saldo bruto");
     if (principal === 0n) throw new Error("Informe um valor aplicado maior que zero.");
     const rendimento = bruto - principal;
     const ganho = rendimento > 0n ? rendimento : 0n;
+    // Guardar o saldo não depende de existir regra fiscal verificada para o caso.
+    if(aplicacao.dataValor<'2026-01-01'||(ganho>0n&&dias===0)){
+      return {principal:Number(principal)/100,bruto:Number(bruto)/100,rendimento:Number(rendimento)/100,
+        iof:null,ir:null,liquido:null,dias};
+    }
     const iof = impostoIof(bruto, ganho, dias);
     const ir = ((ganho - iof) * aliquotaIrEmMilesimos(dias) + 500n) / 1000n;
     const reais = centavos => Number(centavos) / 100;

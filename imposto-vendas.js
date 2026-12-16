@@ -67,7 +67,7 @@ function sugerir(operacoes,periodo,grupo){
 function calcular({periodo,escopo,vendas,custo,taxas,grupo='acoes',...extras}){
   const bloquear=motivo=>({total:null,motivo});
   if(!['acoes','fii','geral_tributavel'].includes(grupo))return bloquear('Grupo não coberto pela simulação.');
-  if(!/^2026-(?:0[1-9]|1[0-2])$/.test(periodo??''))return bloquear('Regras verificadas para 2026. Para outro ano, confira a apuração no ReVar até a revisão das regras.');
+  if(!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(periodo??'')||periodo<'2026-01')return bloquear('Este período não está coberto. Confira a apuração no ReVar.');
   if(!escopo)return bloquear(grupo==='acoes'?'Confirme que o cenário é de operações comuns à vista com ações.':'Confirme os valores e o grupo tributário antes de simular.');
   const ns=[vendas,custo,taxas];
   if(ns.some(n=>!Number.isFinite(n)||n<0||!Number.isSafeInteger(Math.round(n*100))||Math.round(n*100)/100!==n) || vendas<=0)
@@ -85,7 +85,7 @@ function calcular({periodo,escopo,vendas,custo,taxas,grupo='acoes',...extras}){
       return {isento:false,base:base/100,imposto:imposto/100,total:total/100,recolher:total>=1000?total/100:0,resultado,vencimento:vencimento(periodo),aliquota};
     }catch(e){return bloquear(e.message);}
   }
-  const r=fiscal.estimar({ano:2026,encerrado:true,resultado,vendasBrutas:vendas},
+  const r=fiscal.estimar({ano:Number(periodo.slice(0,4)),encerrado:true,resultado,vendasBrutas:vendas},
     {...extras,completa:true,somenteAcoes:true});
   return r.total==null?r:{...r,resultado,vencimento:vencimento(periodo)};
 }
