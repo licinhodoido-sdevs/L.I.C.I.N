@@ -19,12 +19,25 @@
   const formatarCentavos = centavos => moeda.format(`${centavos / 100n}.${String(centavos % 100n).padStart(2, '0')}`);
   const valorBruto = evento => formatarCentavos(centavosExatos(evento));
 
+  const fonteCemigJcp15 = 'https://ri.cemig.com.br/docs/Aviso-aos-Acionistas-Cemig-2026-12-14-zFn6kzBP.pdf';
+  const fonteIsaJcp22 = 'https://ri.isaenergiabrasil.com.br/pt/informacoes-financeiras/remuneracao-aos-acionistas';
+  function aliquotaJcp(evento) {
+    if (evento.tipo !== 'JCP' || evento.oficial !== true) return null;
+    if (/^CMIG[34]$/.test(evento.ticker) && evento.aprovadoEm?.startsWith('2025-') &&
+        evento.pagamento === '2026-12-30' && evento.fonteRi === fonteCemigJcp15) return 150n;
+    // O RI aponta duas datas de aprovação divergentes para essa parcela, ambas
+    // em dezembro de 2026; não inferimos o dia da aprovação.
+    if (!evento.aprovadoEm && /^ISAE[34]$/.test(evento.ticker) && evento.dataCom==='2026-12-10' &&
+        evento.pagamento==='2026-12-22' && evento.valorPorAcao===.302575 && evento.fonteRi===fonteIsaJcp22) return 175n;
+    return evento.aprovadoEm?.startsWith('2026-') && evento.pagamento.startsWith('2026-') ? 175n : null;
+  }
+  function centavosComFator(evento, fator) {
+    const unidades = BigInt(Math.round(evento.valorPorAcao * 1e8));
+    return (unidades * BigInt(evento.quantidadeElegivel) * fator + 500000000n) / 1000000000n;
+  }
   function irrfJcpEstimado(evento) {
-    // Sem datas de aprovação e pagamento no mesmo recorte fiscal, não presumimos
-    // que o primeiro pagamento ou crédito ao beneficiário ocorreu em 2026.
-    if (evento.tipo !== 'JCP' || evento.oficial !== true ||
-        !evento.aprovadoEm?.startsWith('2026-') || !evento.pagamento.startsWith('2026-')) return null;
-    return (centavosExatos(evento) * 175n + 500n) / 1000n;
+    const aliquota = aliquotaJcp(evento);
+    return aliquota == null ? null : centavosComFator(evento, aliquota);
   }
 
   function resumoAnual(direitos, ano) {
@@ -104,8 +117,8 @@
       Number.isFinite(Date.parse(ex)) && new Date(ex).toISOString().slice(0,10) === ex;
     const retencao = irrfJcpEstimado(evento);
     const imposto = retencao != null
-      ? '<small>IRRF estimado: ' + formatarCentavos(retencao) + ' (17,5%, fato gerador em 2026)</small>' +
-        '<small>Líquido estimado: ' + formatarCentavos(centavosExatos(evento) - retencao) + '</small>'
+      ? '<small>IRRF estimado: ' + formatarCentavos(retencao) + (aliquotaJcp(evento) === 150n ? ' (15%, conforme aviso da Cemig)</small>' : ' (17,5%, hipótese de crédito em 2026)</small>') +
+        '<small>Líquido estimado: ' + formatarCentavos(centavosComFator(evento,1000n-aliquotaJcp(evento))) + '</small>'
       : '<small>IRRF a confirmar no informe do emissor</small>';
     return `<li class="av-linha av-linha-agenda">
       ${calendario(evento.pagamento)}
@@ -161,7 +174,7 @@
       prazos:abertos.filter(doTipo).map(e=>({...e,limites:e.limites.filter(doAno)})).filter(e=>e.limites.length),
     };
   }
-  function painelProventos(entradas, direitos, referencia, ano) {
+  function painelProventos(entradas, direitos, referencia, ano, oficiais) {
     const creditos = recebidos.resumo(entradas).itens.filter(e=>e.data<=referencia);
     const inicio12 = new Date(referencia.slice(0,7)+'-01T00:00:00Z');
     inicio12.setUTCMonth(inicio12.getUTCMonth()-11);
@@ -169,7 +182,7 @@
     const ultimos = creditos.filter(e=>e.data>=piso);
     const soma = itens=>itens.reduce((n,e)=>n+Math.round(e.valorRecebido*100),0);
     const total12 = soma(ultimos);
-    const meses = mesesAno.map((_,i)=>({mes:ano+'-'+String(i+1).padStart(2,'0'),recebido:0,previsto:0}));
+    const meses = mesesAno.map((_,i)=>({mes:ano+'-'+String(i+1).padStart(2,'0'),recebido:0,previsto:0,previstoLiquido:0,previsoesSemLiquido:0}));
     const detalhes = [];
     for(const e of creditos) {
       if(!e.data.startsWith(ano+'-')) continue;
@@ -177,11 +190,49 @@
       meses[Number(e.data.slice(5,7))-1].recebido += valor;
       detalhes.push({...e,status:'recebido',valor,data:e.data});
     }
+    const dividendosPorEmissor = new Map();
+    const chaveEmissor = (ticker, data) => ticker.slice(0,4)+':'+data.slice(0,7);
+    function somaDividendo(chave,bruto) {
+      dividendosPorEmissor.set(chave, (dividendosPorEmissor.get(chave) ?? 0n) + bruto);
+    }
+    // Some direitos conhecidos no mês (incluindo passados), além de créditos sem
+    // anúncio equivalente. Se não for possível parear, preferimos superestimar o teto.
+    const unidadesDoDireito = e=>BigInt(Math.round(e.valorPorAcao*1e8))*BigInt(e.quantidadeElegivel);
+    for (const e of direitos) {
+      if(e.tipo==='Dividendo') somaDividendo(chaveEmissor(e.ticker,e.pagamento),unidadesDoDireito(e));
+    }
+    for (const c of creditos) {
+      if(c.tipo!=='Dividendo') continue;
+      const equivalentes=direitos.filter(e=>e.tipo===c.tipo && e.ticker===c.ticker && e.pagamento===c.data &&
+        totalBrutoCentavos(e)===Math.round(c.valorRecebido*100));
+      if(equivalentes.length!==1 || creditos.filter(e=>e.tipo===c.tipo && e.ticker===c.ticker && e.data===c.data).length!==1)
+        somaDividendo(chaveEmissor(c.ticker,c.data),BigInt(Math.round(c.valorRecebido*100))*1000000n);
+    }
     for(const e of direitos) {
       if(!tiposDisponiveis.includes(e.tipo) || e.pagamento < referencia || !e.pagamento.startsWith(ano+'-')) continue;
       const valor = totalBrutoCentavos(e);
-      meses[Number(e.pagamento.slice(5,7))-1].previsto += valor;
-      detalhes.push({...e,status:'previsto',valor,data:e.pagamento});
+      const aliquota = aliquotaJcp(e);
+      const avisoCemigExato = /^CMIG[34]$/.test(e.ticker) && e.pagamento === '2026-12-30' &&
+        e.fonteRi === fonteCemigJcp15 && e.dataCom === '2026-04-30' && e.aprovadoEm === '2026-04-30' &&
+        e.valorPorAcao === .118177943;
+      const cobertura = !oficiais || (oficiais.desatualizado !== true &&
+        (oficiais.fontes?.[e.ticker]?.estado==='ok' || avisoCemigExato));
+      const podeEstimarDividendo = e.tipo==='Dividendo' && e.oficial===true && cobertura && e.pagamento >= '2026-01-01' &&
+        dividendosPorEmissor.get(chaveEmissor(e.ticker,e.pagamento)) <= 50000n*100000000n;
+      let valorLiquido = aliquota == null ? (podeEstimarDividendo ? valor : null) : Number(centavosComFator(e,1000n-aliquota));
+      const creditosNoDia = creditos.filter(c=>c.data===e.pagamento && c.ticker===e.ticker && c.tipo===e.tipo);
+      if (creditosNoDia.length) {
+        const previsoesNoDia=direitos.filter(d=>d.pagamento===e.pagamento && d.ticker===e.ticker && d.tipo===e.tipo);
+        if(creditosNoDia.length===1 && previsoesNoDia.length===1 && valorLiquido!=null &&
+          Math.round(creditosNoDia[0].valorRecebido*100)===valorLiquido) continue;
+        // Sem identificador de evento, não duplicamos no gráfico uma previsão possivelmente creditada.
+        valorLiquido=null;
+      }
+      const mes=meses[Number(e.pagamento.slice(5,7))-1];
+      mes.previsto += valor;
+      if(valorLiquido == null) mes.previsoesSemLiquido++;
+      else mes.previstoLiquido += valorLiquido;
+      detalhes.push({...e,status:'previsto',valor,valorLiquido,data:e.pagamento});
     }
     detalhes.sort((a,b)=>b.data.localeCompare(a.data)||a.ticker.localeCompare(b.ticker));
     return {meses,detalhes,empresas:recebidos.porEmpresa(ultimos,'tudo'),
@@ -197,23 +248,25 @@
       [['Média mensal · últimos 12 meses',resumo.media12],['Recebido nos últimos 12 meses',resumo.total12],['Histórico recebido',resumo.totalHistorico]]
         .map(([nome,n])=>'<div><dt>'+nome+'</dt><dd>'+brl(n)+'</dd></div>').join('');
     const pontos=serieAnual??meses;
-    const max = Math.max(1,...pontos.flatMap(e=>[e.recebido,e.previsto]));
+    const max = Math.max(1,...pontos.map(e=>e.recebido+e.previstoLiquido));
     const barras=painel.querySelector('[data-pv-barras]');
     barras.dataset.modo=serieAnual?'anual':'mensal';
     barras.setAttribute('aria-label',serieAnual?'Anos da carteira':'Meses do ano');
+    const valores = (rotulo,e) => rotulo+' · Recebido líquido: '+brl(e.recebido)+' · Falta receber (líquido estimado): '+
+      (e.previsoesSemLiquido && !e.previstoLiquido ? 'indisponível' : brl(e.previstoLiquido))+
+      (e.previsoesSemLiquido ? ' · Previsão parcial ('+e.previsoesSemLiquido+' sem estimativa líquida)' : '');
     barras.innerHTML = pontos.map((e,i)=>{
       const rotulo=serieAnual?e.ano:mesesAno[i];
-      const titulo=rotulo+' · recebido líquido '+brl(e.recebido)+' · previsto bruto '+brl(e.previsto);
+      const titulo=valores(rotulo,e);
       const atributo = serieAnual?'data-pv-ano="'+e.ano+'"':'data-pv-mes="'+e.mes+'"';
-      return '<button type="button" class="pv-mes" '+atributo+' aria-pressed="'+(serieAnual?ano===e.ano:mes===e.mes)+'" aria-label="'+titulo+'" title="'+titulo+'"><span class="pv-colunas" aria-hidden="true"><i style="--pv-altura:'+(e.recebido/max*100)+'%"></i><i style="--pv-altura:'+(e.previsto/max*100)+'%"></i></span><span>'+rotulo+'</span></button>';
+      return '<button type="button" class="pv-mes" '+atributo+' aria-pressed="'+(serieAnual?ano===e.ano:mes===e.mes)+'" aria-label="'+titulo+'" title="'+titulo+'"><span class="pv-colunas" aria-hidden="true"><i class="pv-barra-recebido" style="--pv-altura:'+(e.recebido/max*100)+'%"></i><i class="pv-barra-previsto" style="--pv-altura:'+(e.previstoLiquido/max*100)+'%"></i></span><span>'+rotulo+'</span></button>';
     }).join('');
     const m=meses.find(e=>e.mes===mes);
     const a=serieAnual?.find(e=>e.ano===ano);
-    painel.querySelector('[data-pv-valores]').textContent=a
-      ? ano+' · Recebido líquido: '+brl(a.recebido)+' · Previsto bruto: '+brl(a.previsto)
-      : m
-      ? mesesAno[Number(m.mes.slice(5))-1]+' · Recebido líquido: '+brl(m.recebido)+' · Previsto bruto: '+brl(m.previsto)
+    painel.querySelector('[data-pv-valores]').textContent=a ? valores(ano,a)
+      : m ? valores(mesesAno[Number(m.mes.slice(5))-1],m)
       : 'Selecione um mês no gráfico para ver os valores.';
+    painel.querySelector('[data-pv-parcial]').hidden = !pontos.some(e=>e.previsoesSemLiquido);
     let acumulado=0;
     const cores=empresas.map((e,i)=>{
       const inicio=acumulado;
@@ -224,8 +277,8 @@
     distrib.innerHTML=empresas.length ? '<div class="pv-anel" aria-hidden="true" style="--pv-distrib:conic-gradient('+cores.join(',')+')"></div><ul class="pv-lista">'+empresas.map((e,i)=>
       '<li><i style="--pv-cor:'+coresPainel[i%coresPainel.length]+'"></i><span><strong>'+escapePainel(e.nome)+'</strong><small>'+escapePainel(e.tickers.join(' / '))+'</small></span><span>'+taxaProventos.format(e.fatia)+'<small>'+brl(e.total)+'</small></span></li>').join('')+'</ul>' : '<p class="av-contexto">Nenhum crédito confirmado nos últimos 12 meses.</p>';
     painel.querySelector('[data-pv-detalhes]').innerHTML=detalhes.filter(e=>(!mes||e.data.startsWith(mes))&&(!filtro||e.status===filtro)).map(e=>
-      '<tr><th scope="row">'+escapePainel(e.ticker)+'</th><td>'+escapePainel(e.tipo)+'</td><td><span class="pv-situacao pv-'+e.status+'">'+(e.status==='recebido'?'Recebido':'Previsto')+'</span></td><td>'+ (e.dataCom?escapePainel(dataBR(e.dataCom)):'—')+'</td><td>'+escapePainel(dataBR(e.data))+'</td><td>'+(e.quantidadeElegivel??'—')+'</td><td>'+(e.status==='previsto'?brl(e.valor):'—')+'</td><td>'+(e.status==='recebido'?brl(e.valor):'—')+'</td></tr>').join('') ||
-      '<tr><td colspan="8">Nenhum lançamento para o filtro selecionado.</td></tr>';
+      '<tr><th scope="row">'+escapePainel(e.ticker)+'</th><td>'+escapePainel(e.tipo)+'</td><td><span class="pv-situacao pv-'+e.status+'">'+(e.status==='recebido'?'Recebido':'Previsto')+'</span></td><td>'+ (e.dataCom?escapePainel(dataBR(e.dataCom)):'—')+'</td><td>'+escapePainel(dataBR(e.data))+'</td><td>'+(e.quantidadeElegivel??'—')+'</td><td>'+(e.status==='previsto'?brl(e.valor):'—')+'</td><td>'+(e.status==='previsto'?(e.valorLiquido==null?'Indisponível':brl(e.valorLiquido)):'—')+'</td><td>'+(e.status==='recebido'?brl(e.valor):'—')+'</td></tr>').join('') ||
+      '<tr><td colspan="9">Nenhum lançamento para o filtro selecionado.</td></tr>';
   }
 
   function montar({ agenda, painel, contador, resumo, dataReferencia, quantidadeNaData, obterAnuncios, obterRecebidos = () => [], obterOperacoes = () => [] }) {
@@ -247,9 +300,9 @@
         <div class="pv-grade">
           <div class="pv-bloco"><div class="pv-evolucao"><h4>Evolução de proventos</h4><label class="av-filtro">Período
             <select name="pv-modo"><option value="mensal">Mensal</option><option value="anual">Anual</option></select></label></div>
-            <p class="pv-legenda"><span>Recebido líquido</span><span>Previsto bruto</span></p>
+            <p class="pv-legenda"><span>Recebido líquido</span><span>Falta receber (líquido estimado)</span></p>
             <div class="pv-barras" data-pv-barras aria-label="Meses do ano"></div>
-            <p class="av-contexto" data-pv-valores aria-live="polite"></p>
+            <p class="av-contexto" data-pv-valores aria-live="polite"></p><p class="av-contexto pv-parcial" data-pv-parcial hidden>Previsão parcial: o gráfico não inclui pagamentos sem estimativa líquida. Consulte os valores brutos na tabela.</p>
           </div>
           <div class="pv-bloco"><h4>Distribuição por empresa · últimos 12 meses</h4>
             <div class="pv-distrib" data-pv-distrib></div>
@@ -260,9 +313,9 @@
           <label class="av-filtro">Situação <select name="pv-filtro"><option value="">Todas</option><option value="recebido">Recebidos</option><option value="previsto">Previstos</option></select></label>
         </div>
         <div class="av-rolagem" tabindex="0" role="region" aria-label="Detalhes dos proventos">
-          <table class="av-mensal pv-tabela"><thead><tr><th scope="col">Ativo</th><th scope="col">Tipo</th><th scope="col">Situação</th><th scope="col">Data-com</th><th scope="col">Pagamento</th><th scope="col">Qtd.</th><th scope="col">Bruto previsto</th><th scope="col">Líquido recebido</th></tr></thead><tbody data-pv-detalhes></tbody></table>
+          <table class="av-mensal pv-tabela"><thead><tr><th scope="col">Ativo</th><th scope="col">Tipo</th><th scope="col">Situação</th><th scope="col">Data-com</th><th scope="col">Pagamento</th><th scope="col">Qtd.</th><th scope="col">Bruto previsto</th><th scope="col">Líquido previsto</th><th scope="col">Líquido recebido</th></tr></thead><tbody data-pv-detalhes></tbody></table>
         </div>
-        <p class="av-contexto">Previsões e créditos não são somados. Uma data prevista não confirma pagamento; anúncios só com prazo aparecem em Próximos pagamentos.</p>
+        <p class="av-contexto">Falta receber é o líquido estimado dos pagamentos ainda previstos. Nos dividendos, a estimativa supõe pessoa física residente e considera apenas os pagamentos conhecidos no app. O crédito pode divergir por centavos, arredondamento ou IRRF. Anúncios sem dia confirmado aparecem em Próximos pagamentos.</p>
       </section>
       <details class="av-detalhes"><summary>Comparar anos</summary>
         <div class="av-rolagem"><table class="av-mensal"><thead><tr><th>Ano</th><th>Proventos recebidos</th><th>Custo médio</th><th>% sobre o custo</th></tr></thead><tbody data-av-comparacao></tbody></table></div>
@@ -359,10 +412,10 @@
         mesPainel.dataset.ano=selecionado;
         mesPainel.value=atual?selecionado+'-'+atual:'';
       }
-      const modelo=painelProventos(creditos,direitos,dataReferencia,selecionado);
+      const modelo=painelProventos(creditos,direitos,dataReferencia,selecionado,oficiais);
       const serieAnual = modoPainel.value==='anual' ? [...anos].reverse().map(ano=>{
-        const {meses}=ano===selecionado?modelo:painelProventos(creditos,direitos,dataReferencia,ano);
-        return meses.reduce((n,m)=>({ano,recebido:n.recebido+m.recebido,previsto:n.previsto+m.previsto}),{ano,recebido:0,previsto:0});
+        const {meses}=ano===selecionado?modelo:painelProventos(creditos,direitos,dataReferencia,ano,oficiais);
+        return meses.reduce((n,m)=>({ano,recebido:n.recebido+m.recebido,previstoLiquido:n.previstoLiquido+m.previstoLiquido,previsoesSemLiquido:n.previsoesSemLiquido+m.previsoesSemLiquido}),{ano,recebido:0,previstoLiquido:0,previsoesSemLiquido:0});
       }) : null;
       renderPainel(painelProvs,modelo,mesPainel.value,filtroPainel.value,serieAnual,selecionado);
       const anteriores=anos.filter(a=>a<=anoAtual);
