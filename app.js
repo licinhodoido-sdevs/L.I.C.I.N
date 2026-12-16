@@ -106,6 +106,7 @@
       balanceamento.conectar(conectado);
       cripto.conectar(conectado);
       historicoCripto.conectar(conectado);
+      if (!conectado) impostoCripto.limpar();
       exportacaoAnual.atualizar();
       atualizarEstadoConexao();
       $('estado-dados').textContent = conectado
@@ -173,6 +174,11 @@
 
   const historicoCripto = LicinCripto.montarHistorico({
     painel:$('historico-cripto'),ler:nuvem.lerHistoricoCripto,salvar:nuvem.salvarOperacaoCripto,aoMudar(saldos){cripto.definirSaldos(saldos);if(comparar)atualizarGrafico();},
+  });
+
+  const impostoCripto = LicinImpostoCripto.montar({
+    painel:$('ir-cripto'), atalho:$('ir-atalho-cripto'), hoje,
+    operacoes:()=>nuvem.conectado ? historicoCripto.operacoes() : null,
   });
 
   const agendaCarteira = LicinCalendarioCarteira.montar({painel:$('agenda-carteira')});

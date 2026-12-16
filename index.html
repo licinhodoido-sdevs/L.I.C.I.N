@@ -64,7 +64,8 @@
   <script src="recuperar.js?v=0.0.34" defer></script>
   <script src="concentracao.js?v=0.0.40" defer></script>
   <script src="eventos-visuais.js?v=0.0.41" defer></script>
-  <script src="app.js?v=0.0.44" defer></script>
+  <script src="imposto-cripto.js?v=0.0.45" defer></script>
+  <script src="app.js?v=0.0.45" defer></script>
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -111,7 +112,7 @@
           <button type="button" class="icon-btn sino" id="sino" title="Notificações de proventos" aria-label="Notificações de proventos" aria-haspopup="dialog"><svg><use href="#i-bell"/></svg><span id="contador" hidden></span></button>
           <button type="button" class="btn principal" data-novo><svg><use href="#i-plus"/></svg>Novo lançamento</button>
         </div>
-        <span class="versao" aria-label="Versão 0.0.44">v0.0.44</span>
+        <span class="versao" aria-label="Versão 0.0.45">v0.0.45</span>
       </header>
       <main id="conteudo">
         <section id="carteira-entrada" aria-labelledby="titulo-entrada">
@@ -301,7 +302,7 @@
         </section>
 
         <section id="imposto-renda" data-pagina hidden aria-labelledby="titulo-imposto-renda">
-          <header class="pagina-cabecalho"><div><h1 id="titulo-imposto-renda" tabindex="-1">Imposto de Renda</h1><p>Imposto mensal das vendas e apoio para conferir a declaração anual.</p></div></header>
+          <header class="pagina-cabecalho"><div><h1 id="titulo-imposto-renda" tabindex="-1">Imposto de Renda</h1><p>Imposto mensal das vendas e apoio para conferir a declaração anual.</p></div><button type="button" class="btn" id="ir-atalho-cripto" aria-controls="ir-cripto">Cripto</button></header>
           <article class="cartao fiscal-acoes" id="imposto-vendas">
             <h2>Vendas na B3: acompanhar imposto do mês</h2>
             <p class="ir-auto" data-ir-auto role="status" hidden></p>
@@ -335,6 +336,22 @@
             <p>Estimativas conforme as regras conferidas em 15/12/2026. Se a legislação mudar, confira a apuração no ReVar. A estimativa de FIIs usa 20%; a de BDRs e ETFs de renda variável em operações comuns usa 15%, sem a isenção de ações. O cálculo por grupo não é para somar guias ou repetir IRRF e compensações; apure o conjunto no ReVar. ETF de renda fixa segue retenção própria.</p>
             <p>Fontes: <a class="text-link" target="_blank" rel="noopener noreferrer" href="https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/pagamento/renda-variavel/fundos-de-investimento-no-brasil">Receita: fundos imobiliários</a> · <a class="text-link" target="_blank" rel="noopener noreferrer" href="https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/pagamento/renda-variavel/bolsa-de-valores-1/bolsa-de-valores/">Receita: ganhos em bolsa</a>. O app não emite nem paga guias.</p>
           </article>
+          <details class="cartao fiscal-acoes" id="ir-cripto">
+            <summary>Cripto: simular imposto de venda</summary>
+            <p>Para pessoa física residente no Brasil, em operações sob a regra brasileira, como vendas no Mercado Bitcoin. O teto de R$ 35 mil considera o valor bruto das alienações do mês de todas as criptos, não só BTC. Compras e transferências entre carteiras próprias não contam; trocas de cripto também podem contar como alienação.</p>
+            <form class="form-grade">
+              <label>Mês das vendas<input name="periodo" type="month" min="2026-01" required></label>
+              <button type="button" class="btn" data-cripto-ir-conferir>Consultar vendas registradas</button>
+              <p data-cripto-ir-historico role="status"></p>
+              <label>Total bruto alienado no mês (R$)<input name="vendas" type="number" min=".01" max="999999999999.99" step=".01" inputmode="decimal" required><small>Inclua também a venda que quer simular, se ainda não aconteceu.</small></label>
+              <label>Soma dos ganhos positivos do mês (R$)<input name="ganhos" type="number" min="0" max="999999999999.99" step=".01" inputmode="decimal" required><small>Some o lucro de cada alienação. Use o custo dos ativos vendidos e as taxas dedutíveis conferidas. Não desconte perdas de outras operações aqui.</small></label>
+              <label class="fiscal-checagem"><input name="escopo" type="checkbox" required>As operações informadas seguem a regra brasileira. Conferi todas as alienações do mês e não há venda parcelada do mesmo ativo que exija somar ganhos de outros meses.</label>
+              <div class="form-rodape"><button type="submit" class="btn principal">Simular IR de cripto</button></div>
+            </form>
+            <p class="ir-saida" data-cripto-ir-resultado aria-live="polite"></p>
+            <p>Estimativa conforme regras conferidas em 15/12/2026, sem emissão ou pagamento de guia. Não cobre operações sob o regime de investimentos no exterior nem ganhos acima de R$ 5 milhões. Confira o valor no <a class="text-link" href="https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/download/pgd/gcap" target="_blank" rel="noopener noreferrer">GCAP da Receita</a>. Havendo imposto a recolher, em geral o prazo é o último dia útil do mês seguinte (DARF 4600).</p>
+            <p><a class="text-link" href="https://normas.receita.fazenda.gov.br/sijut2consulta/consulta/link.action?idAto=138933&amp;visao=original" target="_blank" rel="noopener noreferrer">Receita: limite de isenção</a> · <a class="text-link" href="https://www.planalto.gov.br/ccivil_03/leis/l8981.htm" target="_blank" rel="noopener noreferrer">Lei 8.981, art. 21: alíquotas</a></p>
+          </details>
           <div id="fiscal-acoes"></div>
           <div id="ir-anual"></div>
         </section>
