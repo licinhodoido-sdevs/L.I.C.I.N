@@ -71,6 +71,7 @@
     return { meses: linha, abertura: abertura ?? fotografar(), posicoes: fotografar(), dataFinal };
   }
 
+  const limiteVendasAcoes = 20000;
   function estimar(mes, { completa, somenteAcoes, irrf, prejuizo, acumulado }) {
     const bloqueado = motivo => ({ total: null, motivo });
     if (!Number.isInteger(mes?.ano) || mes.ano < 2026 || !mes.encerrado) return bloqueado('Esta estimativa anual abrange meses encerrados a partir de 2026.');
@@ -91,8 +92,8 @@
       return bloqueado('Use valores válidos com até duas casas decimais.');
     }
     if (devidoAnterior >= 1000) return bloqueado('Informe apenas o saldo inferior a R$ 10,00 acumulado de meses anteriores.');
-    const isento = mes.vendasBrutas > 0 && mes.vendasBrutas <= 20000 && mes.resultado > 0;
-    const base = mes.vendasBrutas > 20000 ? Math.max(0, centavos(mes.resultado) - perda) : 0;
+    const isento = mes.vendasBrutas > 0 && mes.vendasBrutas <= limiteVendasAcoes && mes.resultado > 0;
+    const base = mes.vendasBrutas > limiteVendasAcoes ? Math.max(0, centavos(mes.resultado) - perda) : 0;
     const imposto = Math.round(base * .15);
     const total = Math.max(0, imposto - retido) + devidoAnterior;
     if (!Number.isSafeInteger(total)) return bloqueado('O valor excede a precisão suportada.');
@@ -186,7 +187,7 @@
     }
   }
 
-  const api = Object.freeze({ demonstrativo, estimar, mostrar });
+  const api = Object.freeze({ demonstrativo, estimar, mostrar, limiteVendasAcoes });
   globalThis.LicinFiscalAcoes = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

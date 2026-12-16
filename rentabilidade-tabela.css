@@ -1,0 +1,7 @@
+#rentabilidade-mensal { margin-top: 1rem; min-width: 0; border-top: 1px solid var(--line); padding-top: .7rem; }
+#rentabilidade-mensal summary { cursor: pointer; font-weight: 600; }
+#rentabilidade-mensal .tabela-area { max-width: 100%; overflow: auto; }
+#rentabilidade-mensal table { font-variant-numeric: tabular-nums; }
+#rentabilidade-mensal :is(th,td) { padding: .55rem .48rem; white-space: nowrap; text-align: right; }
+#rentabilidade-mensal th:first-child { position: sticky; left: 0; text-align: left; background: var(--panel); }
+#rentabilidade-mensal td small { display: block; color: var(--muted); font-size: .68rem; }

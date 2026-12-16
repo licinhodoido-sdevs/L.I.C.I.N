@@ -16,9 +16,10 @@
   <link rel="stylesheet" href="mercado-global.css?v=0.0.34">
   <link rel="stylesheet" href="oportunidades.css?v=0.0.34">
   <link rel="stylesheet" href="acompanhamento.css?v=0.0.34">
+  <link rel="stylesheet" href="rentabilidade-tabela.css?v=0.0.47">
   <link rel="stylesheet" href="fluxo-mensal.css?v=0.0.34">
   <link rel="stylesheet" href="relatorio-ir-anual.css?v=0.0.34">
-  <link rel="stylesheet" href="fiscal-acoes.css?v=0.0.42">
+  <link rel="stylesheet" href="fiscal-acoes.css?v=0.0.47">
   <link rel="stylesheet" href="alertas-mercado.css?v=0.0.34">
   <script src="carteira.js?v=0.0.34" defer></script>
   <script src="proventos-publicos.js?v=0.0.34" defer></script>
@@ -49,14 +50,14 @@
   <script src="cripto.js?v=0.0.38" defer></script>
   <script src="patrimonio-dia.js?v=0.0.38" defer></script>
   <script src="balanceamento.js?v=0.0.43" defer></script>
-  <script src="fiscal-acoes.js?v=0.0.44" defer></script>
-  <script src="imposto-vendas.js?v=0.0.44" defer></script>
+  <script src="fiscal-acoes.js?v=0.0.47" defer></script>
+  <script src="imposto-vendas.js?v=0.0.47" defer></script>
   <script src="relatorio-ir-anual.js?v=0.0.34" defer></script>
   <script src="alertas-mercado.js?v=0.0.34" defer></script>
   <script src="busca-ativos.js" defer></script>
   <script src="pregao.js?v=0.0.34" defer></script>
-  <script src="rentabilidade.js" defer></script>
-  <script src="comparar-carteira.js?v=0.0.34" defer></script>
+  <script src="rentabilidade.js?v=0.0.47" defer></script>
+  <script src="comparar-carteira.js?v=0.0.47" defer></script>
   <script src="grafico-comparar.js?v=0.0.34" defer></script>
   <script src="grafico.js?v=0.0.34" defer></script>
   <script src="nuvem.js?v=0.0.34" defer></script>
@@ -65,7 +66,7 @@
   <script src="concentracao.js?v=0.0.40" defer></script>
   <script src="eventos-visuais.js?v=0.0.41" defer></script>
   <script src="imposto-cripto.js?v=0.0.45" defer></script>
-  <script src="app.js?v=0.0.45" defer></script>
+  <script src="app.js?v=0.0.47" defer></script>
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -112,7 +113,7 @@
           <button type="button" class="icon-btn sino" id="sino" title="Notificações de proventos" aria-label="Notificações de proventos" aria-haspopup="dialog"><svg><use href="#i-bell"/></svg><span id="contador" hidden></span></button>
           <button type="button" class="btn principal" data-novo><svg><use href="#i-plus"/></svg>Novo lançamento</button>
         </div>
-        <span class="versao" aria-label="Versão 0.0.46">v0.0.46</span>
+        <span class="versao" aria-label="Versão 0.0.47">v0.0.47</span>
       </header>
       <main id="conteudo">
         <section id="carteira-entrada" aria-labelledby="titulo-entrada">
@@ -165,6 +166,18 @@
                 </div>
               </header>
               <div id="grafico"></div>
+              <details open hidden id="rentabilidade-mensal">
+                <summary>Rentabilidade mês a mês</summary>
+                <p class="contexto" data-rent-nota></p>
+                <div class="tabela-area" data-rent-area tabindex="0" role="region" aria-label="Rentabilidade mensal e anual, deslize para ver mais meses">
+                  <table>
+                    <thead><tr>
+                      <th scope="col">Ano</th><th scope="col">Jan</th><th scope="col">Fev</th><th scope="col">Mar</th><th scope="col">Abr</th><th scope="col">Mai</th><th scope="col">Jun</th><th scope="col">Jul</th><th scope="col">Ago</th><th scope="col">Set</th><th scope="col">Out</th><th scope="col">Nov</th><th scope="col">Dez</th><th scope="col">Retorno anual</th><th scope="col">Acumulado</th>
+                    </tr></thead>
+                    <tbody></tbody>
+                  </table>
+                </div>
+              </details>
             </article>
             <article class="cartao proximos-cartao">
               <header class="cartao-topo"><h2>Próximos proventos</h2></header>
@@ -314,6 +327,12 @@
                 <option value="geral_tributavel">BDRs e ETFs de renda variável · operações comuns tributáveis</option>
               </select></label>
               <label>Mês das vendas<input name="periodo" type="month" min="2026-01" required></label>
+              <section class="ir-progresso" data-ir-progresso aria-labelledby="ir-progresso-titulo" hidden>
+                <div class="ir-progresso-topo"><h3 id="ir-progresso-titulo">Limite mensal de vendas de ações</h3><strong data-ir-progresso-valores></strong></div>
+                <progress max="20000" value="0" aria-labelledby="ir-progresso-titulo" aria-describedby="ir-progresso-detalhes" hidden></progress>
+                <p id="ir-progresso-detalhes" data-ir-progresso-mensagem aria-live="polite"></p>
+                <p>Vendas brutas do histórico de ações ON e PN em operações comuns à vista. Confira todas as corretoras. A barra não confirma isenção nem calcula imposto.</p>
+              </section>
               <button type="button" class="btn" data-usar-historico disabled>Preencher pelo histórico</button>
               <p data-ir-historico role="status"></p>
               <label>Total bruto das vendas do mês (R$)<input name="vendas" type="number" min=".01" step=".01" inputmode="decimal" required></label>

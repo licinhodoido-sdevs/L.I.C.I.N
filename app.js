@@ -335,6 +335,8 @@
   async function atualizarGrafico() {
     ultimaLarguraGrafico = $('grafico').clientWidth;
     const pedido = ++pedidoComparar;
+    const tabelaRent=$('rentabilidade-mensal');
+    tabelaRent.hidden=true;
     if (!comparar) { grafico($('grafico'), historicoMensal, periodo); return; }
     const categoria=$('categoria-grafico'), escolhida=categoria.value;
     const opcoes=LicinCompararCarteira.categorias({acoes:dados.acoes});
@@ -355,11 +357,13 @@
     if (!ate || !nuvem.conectado) { $('grafico').textContent='Não há posições neste período.'; return; }
     $('grafico').textContent='Carregando fechamentos e referências…';
     try {
-      const {series,parciais,soDatasObservadas}=await LicinCompararCarteira.montar({acoes:dados.acoes,proventos:dados.proventos,
+      const {series,parciais,soDatasObservadas,ateReferencia}=await LicinCompararCarteira.montar({acoes:dados.acoes,proventos:dados.proventos,
         de,ate,criptos:criptos??[],rendaFixa:dados.rendaFixa,categoria:categoria.value,historicoCriptoOk:criptos!==null,
         comProventos:$('proventos-grafico').value==='com'});
       if(pedido!==pedidoComparar || !nuvem.conectado)return;
       LicinGraficoComparar.montar($('grafico'),series);
+      LicinRentabilidade.mostrarTabela(tabelaRent,series[0].pontos,hoje,{soDatasObservadas,ateReferencia});
+      tabelaRent.hidden=false;
       if(parciais.length||soDatasObservadas){
         const aviso=document.createElement('p');
         aviso.className='comparar-cobertura';

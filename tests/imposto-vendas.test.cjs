@@ -48,3 +48,30 @@ test('2027 mantém a simulação mensal sem inventar uma data exata de venciment
  assert.ok(I().calcular({...caso,periodo:'2028-01'}).recolher>0);
  assert.equal(I().calcular({...caso,periodo:'2025-11'}).total,null);
 });
+
+test('barra soma vendas brutas de ações do mês em centavos, sem exigir taxas, custo ou resultado',()=>{
+ const ops=[mov('2026-11-10','venda','ITUB4',500,26,undefined,null),mov('2026-11-11','venda','ABEV3',10,18.25),
+  mov('2026-11-12','compra','ITUB4',1,10),mov('2026-11-10','venda','BOVA11',1,400,'etf'),
+  mov('2026-11-10','venda','HGLG11',1,21,'fii'),mov('2026-11-10','venda','AAPL34',1,50,'bdr'),
+  mov('2026-10-31','venda','ABEV3',500,130)];
+ assert.deepEqual(I().progressoVendas(ops,'2026-11','acoes'),{
+   estado:'registrado',vendas:13182.5,limite:20000,restante:6817.5,excedente:0
+ });
+ assert.equal(I().progressoVendas(ops,'2026-11','fii').estado,'fora');
+ assert.equal(I().progressoVendas(null,'2026-11','acoes').estado,'sem_conta');
+});
+test('barra distingue zero registrado, limite exato e um centavo a mais',()=>{
+ const ops=[mov('2026-11-01','venda','ITUB4',1000,20)];
+ assert.equal(I().progressoVendas(ops,'2026-10','acoes').vendas,0);
+ assert.equal(I().progressoVendas(ops,'2026-11','acoes').excedente,0);
+ assert.equal(I().progressoVendas(ops,'2026-11','acoes').restante,0);
+ assert.equal(I().progressoVendas([...ops,mov('2026-11-05','venda','ABEV3',1,.01)],'2026-11','acoes').excedente,.01);
+ assert.equal(I().progressoVendas(ops,'2025-11','acoes').estado,'fora');
+});
+test('barra não assume que vendas ambíguas são comuns, nem que preço inválido é zero',()=>{
+ const v=mov('2026-11-01','venda','ITUB4',1000,20);
+ for(const ops of [[v,mov(v.data,'compra',v.ticker,1,15)], [{...v,preco:0}], [{...v,ticker:'TAEE11'}], [{...v,modalidade:'day_trade'}]]) {
+   const r=I().progressoVendas(ops,'2026-11','acoes');
+   assert.equal(r.estado,'conferir');assert.ok(r.motivo);assert.equal(r.vendas,undefined);
+ }
+});

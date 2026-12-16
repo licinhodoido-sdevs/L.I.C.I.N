@@ -94,6 +94,32 @@ function grupoDaVenda(op){
  const classe=op.segmento??'acao';
  return classe==='acao'?'acoes':classe==='fii'?'fii':['bdr','etf'].includes(classe)?'geral_tributavel':null;
 }
+function progressoVendas(operacoes, periodo, grupo) {
+  if (grupo !== 'acoes' || !/^\d{4}-(?:0[1-9]|1[0-2])$/.test(periodo ?? '') || periodo < '2026-01') return { estado: 'fora' };
+  if (!Array.isArray(operacoes)) return { estado: 'sem_conta' };
+  const movimento = op => op?.classe !== 'evento_acao' && (op?.segmento ?? 'acao') === 'acao' &&
+    typeof op?.data === 'string' && op.data.startsWith(periodo + '-');
+  const compras = new Set(operacoes.filter(op => movimento(op) && op.tipo === 'compra').map(op => op.ticker + '|' + op.data));
+  let total = 0;
+  for (const op of operacoes) {
+    if (!movimento(op) || grupoDaVenda(op) !== 'acoes') continue;
+    if (compras.has(op.ticker + '|' + op.data) || (op.modalidade != null && op.modalidade !== 'comum'))
+      return { estado: 'conferir', motivo: 'Há operações que podem não ser comuns à vista. Confira as notas antes de comparar com o limite.' };
+    if (!/^[A-Z]{4}[3-8]$/.test(op.ticker ?? ''))
+      return { estado: 'conferir', motivo: 'Há um código não identificado como ação ON ou PN. Confira a classificação na corretora.' };
+    try {
+      const preco = cent(op.preco);
+      if (preco <= 0 || !Number.isSafeInteger(op.quantidade) || op.quantidade <= 0) throw new Error();
+      total += preco * op.quantidade;
+      if (!Number.isSafeInteger(total)) throw new Error();
+    } catch {
+      return { estado: 'conferir', motivo: 'Há preço ou quantidade inválida nas vendas registradas. Confira seu histórico.' };
+    }
+  }
+  const limite = fiscal.limiteVendasAcoes, teto = limite * 100;
+  return { estado: 'registrado', vendas: total / 100, limite,
+    restante: Math.max(0, teto - total) / 100, excedente: Math.max(0, total - teto) / 100 };
+}
 function acompanhar(operacoes,periodo,grupo,extras={}){
  if(!Array.isArray(operacoes))return {estado:'sem_conta'};
  if(!operacoes.some(op=>op.data.startsWith(periodo+'-')&&grupoDaVenda(op)===grupo))return {estado:'sem_vendas'};
@@ -119,6 +145,28 @@ function montar(painel,hoje,obterOperacoes=()=>null){
   };
   const botao=painel.querySelector('[data-usar-historico]'), estado=painel.querySelector('[data-ir-historico]');
   const auto=painel.querySelector('[data-ir-auto]');
+  const progresso=painel.querySelector('[data-ir-progresso]');
+  function atualizarProgresso(ops, mes, grupo) {
+    if (!progresso) return;
+    const info = progressoVendas(ops, mes, grupo);
+    progresso.hidden = info.estado === 'fora';
+    if (progresso.hidden) return;
+    const barra = progresso.querySelector('progress');
+    const valores = progresso.querySelector('[data-ir-progresso-valores]');
+    const mensagem = progresso.querySelector('[data-ir-progresso-mensagem]');
+    const registrado = info.estado === 'registrado';
+    barra.hidden = valores.hidden = !registrado;
+    if (!registrado) {
+      mensagem.textContent = info.motivo ?? 'Entre na carteira para consultar os valores do histórico.';
+      return;
+    }
+    barra.max = info.limite;
+    barra.value = Math.min(info.vendas, info.limite);
+    valores.textContent = moeda.format(info.vendas) + ' de ' + moeda.format(info.limite);
+    mensagem.textContent = info.excedente > 0 ? moeda.format(info.excedente) + ' acima do limite no histórico.' :
+      info.restante === 0 ? 'As vendas registradas atingiram o limite.' :
+        'Faltam ' + moeda.format(info.restante) + ' para atingir o limite, considerando só o histórico.';
+  }
   const campos=['vendas','custo','taxas'], abatimentos=['irrf','prejuizo','acumulado'];
   const f=form.elements;
   let ultimaBase=null;
@@ -127,6 +175,7 @@ function montar(painel,hoje,obterOperacoes=()=>null){
   function atualizarAviso(){
     const mes=f.periodo.value;
     const ops=operacoes(),base=acompanhar(ops,mes,f.grupo.value);
+    atualizarProgresso(ops,mes,f.grupo.value);
     const confereHistorico=base.valores&&campos.every(k=>f[k].valueAsNumber===base.valores[k]);
     const m=confereHistorico?acompanhar(ops,mes,f.grupo.value,extras()):base;
     auto.hidden=['sem_conta','sem_vendas','zero'].includes(m.estado);
@@ -161,6 +210,7 @@ function montar(painel,hoje,obterOperacoes=()=>null){
     saida.replaceChildren();
     if(campos.includes(e.target.name))f.escopo.checked=false;
     if(!['periodo','grupo'].includes(e.target.name))atualizarAviso();
+    else atualizarProgresso(operacoes(),f.periodo.value,f.grupo.value);
     exibirPrazo();
   });
   for(const k of ['periodo','grupo'])f[k].addEventListener('change',trocarFiltro);
@@ -193,6 +243,6 @@ function montar(painel,hoje,obterOperacoes=()=>null){
     }else atualizar();
   }};
 }
-const api=Object.freeze({calcular,vencimento,montar,sugerir,acompanhar});
+const api=Object.freeze({calcular,vencimento,montar,sugerir,acompanhar,progressoVendas});
 if(typeof module==='object'&&module.exports)module.exports=api;else raiz.LicinImpostoVendas=api;
 })(globalThis);
