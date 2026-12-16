@@ -10,7 +10,7 @@
   const dataHora = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: zona });
   const linkIbov = 'https://br.tradingview.com/symbols/BMFBOVESPA-IBOV/';
 
-  function desenhar(alvo, resultado, { nome, formato, degraus }, periodo) {
+  function desenhar(alvo, resultado, { nome, formato, degraus, graficoAmpliado }, periodo) {
     const pontos = resultado.pontos;
     const primeira = pontos[0].tempo;
     const ultima = pontos.at(-1).tempo;
@@ -20,8 +20,9 @@
     const largura = 420;
     const esquerda = 92;
     const direita = largura - 23;
+    const altura = graficoAmpliado ? 220 : 146;
     const topo = 14;
-    const base = 121;
+    const base = altura - 25;
     const intradiario = resultado.granularidade === 'intradiario';
     const rotulo = intradiario ? hora : periodo === '1a' ? rotuloAno : rotuloDia;
     const completo = intradiario ? dataHora : dataLonga;
@@ -37,9 +38,9 @@
         '<text x="' + (esquerda - 7) + '" y="' + (y(valor) + 4) + '" text-anchor="end">' + formato.format(valor) + '</text>';
     }).join('');
     const datas = primeira === ultima ? [primeira] : [primeira, ultima];
-    alvo.innerHTML = '<svg viewBox="0 0 420 146" role="img" tabindex="0">' + grade +
+    alvo.innerHTML = '<svg viewBox="0 0 420 ' + altura + '" role="img" tabindex="0">' + grade +
       '<path class="lg-linha" d="' + linha + '"/>' +
-      datas.map(tempo => '<text x="' + x(tempo) + '" y="143" text-anchor="middle">' + rotulo.format(tempo) + '</text>').join('') +
+      datas.map(tempo => '<text x="' + x(tempo) + '" y="' + (altura - 3) + '" text-anchor="middle">' + rotulo.format(tempo) + '</text>').join('') +
       '<circle r="4" class="lg-marcador"/></svg><p class="lg-leitura"></p>';
 
     const svg = alvo.querySelector('svg');

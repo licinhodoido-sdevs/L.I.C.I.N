@@ -46,6 +46,7 @@
 .lg-linha { stroke: var(--gold); stroke-width: 2.1; stroke-linejoin: round; stroke-linecap: round; fill: none; }
 .lg-marcador { fill: var(--gold); stroke: var(--panel); stroke-width: 1.7; }
 .lg-widget { height: 180px; border: 0; border-radius: 6px; }
+.lg-ibov .lg-widget { height: clamp(240px, 28vw, 340px); }
 .lg-leitura, .lg-grafico-nota { margin: 6px 0 0; font-size: .76rem; }
 .lg-leitura { color: var(--ink); font-variant-numeric: tabular-nums; }
 .lg-grafico-nota { color: var(--texto-secundario,var(--muted)); }
