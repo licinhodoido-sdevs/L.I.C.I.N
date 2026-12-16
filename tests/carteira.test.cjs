@@ -16,7 +16,7 @@ test("venda total encerra o custo e recompra inicia um novo preço médio", () =
   const carteira = calcular([recompra, compra, venda], { DEMO3: 9 });
   assert.deepEqual(carteira, { posicoes: [{ ticker: "DEMO3", quantidade: 5,
     custo: 41, precoMedio: 8.2, realizado: 45, naoRealizado: 4, valor: 45 }],
-    custo: 41, valor: 45, realizado: 45, naoRealizado: 4 });
+    custo: 41, valor: 45, custoVendido: 202, realizado: 45, naoRealizado: 4 });
 });
 
 test("vendas parciais mantêm o preço médio com taxas, inclusive abaixo de um centavo", () => {
@@ -61,4 +61,22 @@ test("prejuízos acumulam e compensam apenas o resultado tributável da mesma mo
   const segundo = compensarPorModalidade({ swing: 180, day: -40 }, primeiro.prejuizos);
   assert.deepEqual(segundo, { base: { swing: 0, day: 0 }, prejuizos: { swing: 70, day: 40 } });
   assert.throws(() => compensarPorModalidade({ swing: 1, day: 0 }, { swing: -2, day: 0 }));
+});
+
+test('percentual das vendas considera somente o custo das unidades vendidas, com taxas da compra', () => {
+  const compras = [operacao('2026-01-02', 'compra', 10, 20, 10)];
+  const vendas = [operacao('2026-02-02', 'venda', 2, 30, 2)];
+  const carteira = calcular([...compras, ...vendas], {}, { permitirSemCotacao: true });
+  assert.equal(carteira.custo, 168);
+  assert.equal(carteira.custoVendido, 42);
+  assert.equal(carteira.realizado, 16);
+  assert.equal(carteira.naoRealizado, null);
+});
+
+test('percentual de lucro não é calculado sem cotação ou custo',()=>{
+  const { taxaSobreCusto } = require('../carteira.js');
+  assert.equal(taxaSobreCusto(null,100),null);
+  assert.equal(taxaSobreCusto(30,0),null);
+  assert.equal(taxaSobreCusto(-25,100),-.25);
+  assert.equal(taxaSobreCusto(0,100),0);
 });
