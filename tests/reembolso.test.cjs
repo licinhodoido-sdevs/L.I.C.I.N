@@ -9,7 +9,7 @@ test('recebidos inclui reembolso uma vez e não confunde anúncio com crédito',
  assert.deepEqual(R.porEmpresa(dados,'2026').map(e=>[e.total,e.Reembolso]),[[3017,1002]]);
  assert.equal(A.resumoCreditos(dados,'2026').meses[4].Reembolso,1002n);
  const p=A.painelProventos(dados,[previsto],'2026-05-13','2026');
- assert.deepEqual(p.meses[4],{mes:'2026-05',recebido:3017,previsto:0});
+ assert.deepEqual(p.meses[4],{mes:'2026-05',recebido:3017,previsto:0,previstoLiquido:0,previsoesSemLiquido:0});
  assert.equal(p.resumo.total12,3017);
  assert.equal(U.anual([],dados,'2026','2026-05-13').creditado,30.17);
 });

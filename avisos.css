@@ -81,7 +81,7 @@
 
 .av-codigos { display: block; color: var(--texto-secundario,var(--muted)); font-size: .75em; }
 
-/* Visão mensal de proventos; valores líquidos e brutos ficam em barras separadas. */
+/* Barras empilhadas: recebido e a receber na mesma base líquida. */
 .pv-painel{border-block:1px solid var(--line,#795161);margin:1rem 0;padding:1rem 0;min-width:0}
 .pv-painel h3,.pv-painel h4{margin:0 0 .55rem;font-size:1rem}
 .pv-resumo,.pv-grade{display:grid;gap:.65rem;margin:.8rem 0}
@@ -92,13 +92,15 @@
 .pv-resumo dd{margin:.4rem 0 0;font-weight:700;overflow-wrap:anywhere}
 .pv-legenda{display:flex;flex-wrap:wrap;gap:.85rem;margin:.25rem 0}
 .pv-legenda span::before,.pv-lista li i{content:"";display:inline-block;width:.65rem;height:.65rem;border-radius:2px;background:#9a3654;margin-right:.3rem}
-.pv-legenda span+span::before{background:#bc8295}
+.pv-legenda span+span::before{background:#a6a0a6}
 .pv-barras{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:.1rem;min-width:0}
 .pv-mes{background:none;color:inherit;border:1px solid transparent;border-radius:.25rem;padding:0;min-width:0;font-size:clamp(.56rem,1.4vw,.75rem);cursor:pointer}
 .pv-mes[aria-pressed=true],.pv-mes:focus-visible{border-color:#bc8295;outline:none}
-.pv-colunas{display:flex;justify-content:center;align-items:flex-end;gap:2px;height:5.4rem;border-bottom:1px solid var(--line,#795161);margin-bottom:.3rem}
-.pv-colunas i{width:34%;height:var(--pv-altura);background:#9a3654;border-radius:.23rem .23rem 0 0}
-.pv-colunas i+i{background:#bc8295}
+.pv-colunas{display:flex;flex-direction:column-reverse;justify-content:flex-start;align-items:center;height:5.4rem;border-bottom:1px solid var(--line,#795161);margin-bottom:.3rem}
+.pv-colunas i{width:62%;max-width:2.2rem;flex:none;height:var(--pv-altura);background:#9a3654}
+.pv-colunas i+i{background:#a6a0a6;border-radius:.23rem .23rem 0 0}
+.pv-colunas i:has(+i[style="--pv-altura:0%"]){border-radius:.23rem .23rem 0 0}
+.pv-parcial{font-size:.78rem}
 .pv-distrib{display:flex;align-items:center;flex-wrap:wrap;gap:.8rem}
 .pv-anel{background:var(--pv-distrib);width:5.7rem;aspect-ratio:1;flex:none;border-radius:50%;mask-image:radial-gradient(circle,transparent 39%,#000 41%)}
 .pv-lista{flex:1 1 8rem;list-style:none;margin:0;padding:0;min-width:0}
