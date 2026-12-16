@@ -38,14 +38,35 @@
         '<text x="' + (esquerda - 7) + '" y="' + (y(valor) + 4) + '" text-anchor="end">' + formato.format(valor) + '</text>';
     }).join('');
     const datas = primeira === ultima ? [primeira] : [primeira, ultima];
-    alvo.innerHTML = '<svg viewBox="0 0 420 ' + altura + '" role="img" tabindex="0">' + grade +
+    alvo.innerHTML = '<div class="lg-plot"><svg viewBox="0 0 420 ' + altura + '" role="img" tabindex="0">' + grade +
       '<path class="lg-linha" d="' + linha + '"/>' +
       datas.map(tempo => '<text x="' + x(tempo) + '" y="' + (altura - 3) + '" text-anchor="middle">' + rotulo.format(tempo) + '</text>').join('') +
-      '<circle r="4" class="lg-marcador"/></svg><p class="lg-leitura"></p>';
+      '<circle r="4" class="lg-marcador"/></svg><div class="lg-tooltip" aria-hidden="true"></div></div>';
 
     const svg = alvo.querySelector('svg');
     const marcador = svg.querySelector('circle');
-    const leitura = alvo.querySelector('.lg-leitura');
+    const plot = alvo.querySelector('.lg-plot');
+    const leitura = plot.querySelector('.lg-tooltip');
+
+    function posicionar() {
+      const limites = plot.getBoundingClientRect();
+      const marca = marcador.getBoundingClientRect();
+      const margem = 4;
+      const folga = 5;
+      const larguraCaixa = leitura.offsetWidth;
+      const alturaCaixa = leitura.offsetHeight;
+      const xMarca = (marca.left + marca.right) / 2;
+      const minimoX = Math.max(limites.left, 0) + margem;
+      const maximoX = Math.min(limites.right, document.documentElement.clientWidth) - larguraCaixa - margem;
+      const minimoY = limites.top + margem;
+      const maximoY = limites.bottom - alturaCaixa - margem;
+      const acima = marca.top - alturaCaixa - folga;
+      const abaixo = marca.bottom + folga;
+      const xCaixa = Math.max(minimoX, Math.min(maximoX, xMarca - larguraCaixa / 2));
+      const yCaixa = acima >= minimoY ? acima : abaixo;
+      leitura.style.left = (xCaixa - limites.left) + 'px';
+      leitura.style.top = (Math.max(minimoY, Math.min(maximoY, yCaixa)) - limites.top) + 'px';
+    }
     let indice = pontos.length - 1;
     function selecionar(novo) {
       indice = Math.min(pontos.length - 1, Math.max(0, novo));
@@ -54,15 +75,22 @@
       marcador.setAttribute('cy', y(ponto.preco));
       leitura.textContent = completo.format(ponto.tempo) + ' · ' + formato.format(ponto.preco);
       svg.setAttribute('aria-label', nome + ' · ' + leitura.textContent + ' · Use as setas para percorrer os dados.');
+      posicionar();
     }
-    svg.addEventListener('pointermove', evento => {
-      const limites = svg.getBoundingClientRect();
-      if (!limites.width) return;
-      const px = (evento.clientX - limites.left) / limites.width * largura;
+    function selecionarPonteiro(evento) {
+      const matriz = svg.getScreenCTM();
+      if (!matriz) return;
+      const px = new DOMPoint(evento.clientX, evento.clientY).matrixTransform(matriz.inverse()).x;
       const tempo = primeira + (px - esquerda) / (direita - esquerda) * (ultima - primeira);
       const proximo = pontos.reduce((melhor, ponto, i) =>
         Math.abs(ponto.tempo - tempo) < Math.abs(pontos[melhor].tempo - tempo) ? i : melhor, 0);
       selecionar(proximo);
+    }
+    svg.addEventListener('pointermove', selecionarPonteiro);
+    svg.addEventListener('pointerdown', evento => {
+      if (!evento.isPrimary || evento.button !== 0) return;
+      svg.focus({ preventScroll: true });
+      selecionarPonteiro(evento);
     });
     svg.addEventListener('pointerleave', () => { if (document.activeElement !== svg) selecionar(pontos.length - 1); });
     svg.addEventListener('keydown', evento => {
@@ -71,6 +99,9 @@
       selecionar(indice + (evento.key === 'ArrowLeft' ? -1 : 1));
     });
     selecionar(indice);
+    const redimensionamento = new ResizeObserver(posicionar);
+    redimensionamento.observe(plot);
+    return () => redimensionamento.disconnect();
   }
 
   function criar(tag, classe, texto) {
@@ -116,6 +147,7 @@
     let periodo = periodoInicial;
     let requisicao;
     let exibido;
+    let limparGrafico;
 
     function mostrarFonte(origem) {
       fonte.hidden = !origem;
@@ -127,9 +159,11 @@
     function mostrar(dado) {
       if (exibido === dado) return;
       exibido = dado;
+      limparGrafico?.();
+      limparGrafico = undefined;
       mostrarFonte(dado.fonte);
       nota.textContent = dado.mensagem || '';
-      if (dado.pontos.length) desenhar(saida, dado, opcoes, periodo);
+      if (dado.pontos.length) limparGrafico = desenhar(saida, dado, opcoes, periodo);
       else saida.textContent = dado.vazio || 'Sem dados publicados para esse período.';
     }
 
@@ -190,6 +224,8 @@
         requisicao?.controlador.abort();
         requisicao = undefined;
         exibido = undefined;
+        limparGrafico?.();
+        limparGrafico = undefined;
         periodo = chave;
         for (const controle of botoes) controle.setAttribute('aria-pressed', String(controle === botao));
         saida.replaceChildren();

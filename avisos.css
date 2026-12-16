@@ -118,3 +118,14 @@
 .pv-evolucao{display:flex;gap:.55rem;justify-content:space-between;align-items:center;flex-wrap:wrap}
 .pv-evolucao h4{margin:0}
 .pv-barras[data-modo=anual]{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(2rem,1fr);overflow:auto}
+
+.pv-grafico { position: relative; min-width: 0; }
+.pv-leitura[hidden] { display: none; }
+.pv-leitura {
+  position: absolute; z-index: 3; pointer-events: none;
+  width: max-content; max-width: calc(100% - 6px); box-sizing: border-box;
+  padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel); color: var(--ink);
+  font-size: .7rem; line-height: 1.22; font-variant-numeric: tabular-nums;
+  white-space: pre-line; overflow-wrap: anywhere;
+}

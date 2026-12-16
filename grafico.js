@@ -69,7 +69,6 @@
           const descricao = `${dataBR.format(new Date(data))} · ${moeda.format(valor)}`;
           const rotulo = indice % passo === (janela.length - 1) % passo;
           return `<g tabindex="0" role="img" aria-label="${descricao}" data-ponto="${descricao}">
-            <title>${descricao}</title>
             <line x1="${x}" x2="${x}" y1="10" y2="${base}" stroke="transparent" stroke-width="18"/>
             <circle cx="${x}" cy="${y}" r="2.7" fill="var(--destaque-vinho)"/>
             <circle cx="${x}" cy="${y}" r="6" fill="var(--panel)" stroke="var(--destaque-vinho)" opacity="0" pointer-events="none"/>
@@ -77,21 +76,36 @@
           </g>`;
         }).join('')}
       </svg>
-      <p id="valor-grafico"></p>`;
-    const legenda = elemento.querySelector('#valor-grafico');
-    const ultimo = pontos.at(-1);
-    const padrao = `${dataBR.format(new Date(ultimo.data))} · ${moeda.format(ultimo.valor)}`;
-    legenda.textContent = padrao;
+      <span class="grafico-ponto-balao" data-grafico-balao aria-hidden="true" hidden></span>`;
+    const balao = elemento.querySelector('[data-grafico-balao]');
+    let fixado = null, ativo = null;
+    function mostrar(ponto) {
+      if (ativo) ativo.removeAttribute('data-ponto-ativo');
+      ativo = ponto;
+      if (!ponto) { balao.hidden = true; return; }
+      const ancora = ponto.querySelector('circle').getBoundingClientRect();
+      const caixa = elemento.getBoundingClientRect();
+      if (!caixa.width || !ancora.width) { balao.hidden = true; return; }
+      balao.textContent = ponto.dataset.ponto;
+      balao.hidden = false;
+      const x = (ancora.x + ancora.width / 2) - caixa.x;
+      const y = (ancora.y + ancora.height / 2) - caixa.y;
+      const bw = balao.offsetWidth, bh = balao.offsetHeight;
+      const cima = y - bh - 10;
+      balao.style.left = Math.max(2, Math.min(x - bw / 2, caixa.width - bw - 2)) + 'px';
+      balao.style.top = Math.max(2, cima >= 2 ? cima : Math.min(y + 10, caixa.height - bh - 2)) + 'px';
+      ponto.setAttribute('data-ponto-ativo', '');
+    }
     for (const ponto of elemento.querySelectorAll('[data-ponto]')) {
-      for (const evento of ['pointerenter', 'focus']) {
-        ponto.addEventListener(evento, () => { legenda.textContent = ponto.dataset.ponto; });
-      }
-      for (const evento of ['pointerleave', 'blur']) {
-        ponto.addEventListener(evento, () => {
-          legenda.textContent = elemento.contains(document.activeElement) && document.activeElement.dataset.ponto
-            ? document.activeElement.dataset.ponto : padrao;
-        });
-      }
+      ponto.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') mostrar(ponto); });
+      ponto.addEventListener('focus', () => mostrar(ponto));
+      ponto.addEventListener('pointerleave', () => mostrar(document.activeElement === ponto ? ponto : fixado));
+      ponto.addEventListener('blur', () => mostrar(fixado));
+      ponto.addEventListener('click', () => { fixado = ponto; mostrar(ponto); });
+      ponto.addEventListener('keydown', e => {
+        if (e.key === 'Escape') { fixado = null; mostrar(null); }
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fixado = ponto; mostrar(ponto); }
+      });
     }
   }
 

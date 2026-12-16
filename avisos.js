@@ -242,6 +242,22 @@
   const coresPainel = ['#9a3654','#677abf','#369477','#b88543','#896ab5','#bb6271','#3f8496'];
   const brl = n=>moeda.format(n/100);
 
+  function posicionarLeitura(grafico, leitura, botao, barras) {
+    if (!botao || leitura.hidden || !grafico.clientWidth) return;
+    const area = grafico.getBoundingClientRect();
+    const selecionado = botao.getBoundingClientRect();
+    const topo = Math.min(...[...barras].map(barra=>barra.getBoundingClientRect().top)) - area.top;
+    const margem = 3;
+    const largura = leitura.offsetWidth;
+    const altura = leitura.offsetHeight;
+    const centro = selecionado.left - area.left + selecionado.width / 2;
+    const limiteX = Math.max(margem, area.width - largura - margem);
+    const limiteY = Math.max(margem, area.height - altura - margem);
+    const acima = topo - altura - 4;
+    leitura.style.left = Math.max(margem, Math.min(limiteX, centro - largura / 2)) + 'px';
+    leitura.style.top = Math.max(margem, Math.min(limiteY, acima >= margem ? acima : topo + 4)) + 'px';
+  }
+
   function renderPainel(painel, modelo, mes, filtro, serieAnual, ano) {
     const {resumo,empresas,detalhes,meses}=modelo;
     painel.querySelector('[data-pv-resumo]').innerHTML =
@@ -252,20 +268,23 @@
     const barras=painel.querySelector('[data-pv-barras]');
     barras.dataset.modo=serieAnual?'anual':'mensal';
     barras.setAttribute('aria-label',serieAnual?'Anos da carteira':'Meses do ano');
-    const valores = (rotulo,e) => rotulo+' · Recebido líquido: '+brl(e.recebido)+' · Falta receber (líquido estimado): '+
-      (e.previsoesSemLiquido && !e.previstoLiquido ? 'indisponível' : brl(e.previstoLiquido))+
-      (e.previsoesSemLiquido ? ' · Previsão parcial ('+e.previsoesSemLiquido+' sem estimativa líquida)' : '');
+    const valores = (rotulo,e) => [rotulo,'Recebido líquido: '+brl(e.recebido),
+      'Falta receber: '+(e.previsoesSemLiquido && !e.previstoLiquido ? 'indisponível' : brl(e.previstoLiquido)),
+      ...(e.previsoesSemLiquido ? ['Previsão parcial'] : [])];
     barras.innerHTML = pontos.map((e,i)=>{
       const rotulo=serieAnual?e.ano:mesesAno[i];
-      const titulo=valores(rotulo,e);
+      const data=serieAnual?rotulo:e.mes.slice(5)+'/'+e.mes.slice(0,4);
+      const titulo=valores(data,e).join(' · ');
       const atributo = serieAnual?'data-pv-ano="'+e.ano+'"':'data-pv-mes="'+e.mes+'"';
-      return '<button type="button" class="pv-mes" '+atributo+' aria-pressed="'+(serieAnual?ano===e.ano:mes===e.mes)+'" aria-label="'+titulo+'" title="'+titulo+'"><span class="pv-colunas" aria-hidden="true"><i class="pv-barra-recebido" style="--pv-altura:'+(e.recebido/max*100)+'%"></i><i class="pv-barra-previsto" style="--pv-altura:'+(e.previstoLiquido/max*100)+'%"></i></span><span>'+rotulo+'</span></button>';
+      return '<button type="button" class="pv-mes" '+atributo+' aria-pressed="'+(serieAnual?ano===e.ano:mes===e.mes)+'" aria-label="'+titulo+'"><span class="pv-colunas" aria-hidden="true"><i class="pv-barra-recebido" style="--pv-altura:'+(e.recebido/max*100)+'%"></i><i class="pv-barra-previsto" style="--pv-altura:'+(e.previstoLiquido/max*100)+'%"></i></span><span>'+rotulo+'</span></button>';
     }).join('');
     const m=meses.find(e=>e.mes===mes);
     const a=serieAnual?.find(e=>e.ano===ano);
-    painel.querySelector('[data-pv-valores]').textContent=a ? valores(ano,a)
-      : m ? valores(mesesAno[Number(m.mes.slice(5))-1],m)
-      : 'Selecione um mês no gráfico para ver os valores.';
+    const leitura=painel.querySelector('[data-pv-valores]');
+    leitura.hidden = !a && !m;
+    leitura.textContent = a ? valores(ano,a).join('\n') : m ? valores(m.mes.slice(5)+'/'+ano,m).join('\n') : '';
+    const ativo=barras.querySelector('[aria-pressed="true"]');
+    posicionarLeitura(barras.parentElement,leitura,ativo,ativo?.querySelectorAll('.pv-colunas i'));
     painel.querySelector('[data-pv-parcial]').hidden = !pontos.some(e=>e.previsoesSemLiquido);
     let acumulado=0;
     const cores=empresas.map((e,i)=>{
@@ -301,8 +320,10 @@
           <div class="pv-bloco"><div class="pv-evolucao"><h4>Evolução de proventos</h4><label class="av-filtro">Período
             <select name="pv-modo"><option value="mensal">Mensal</option><option value="anual">Anual</option></select></label></div>
             <p class="pv-legenda"><span>Recebido líquido</span><span>Falta receber (líquido estimado)</span></p>
-            <div class="pv-barras" data-pv-barras aria-label="Meses do ano"></div>
-            <p class="av-contexto" data-pv-valores aria-live="polite"></p><p class="av-contexto pv-parcial" data-pv-parcial hidden>Previsão parcial: o gráfico não inclui pagamentos sem estimativa líquida. Consulte os valores brutos na tabela.</p>
+            <div class="pv-grafico">
+              <div class="pv-barras" data-pv-barras aria-label="Meses do ano"></div>
+              <div class="pv-leitura" data-pv-valores role="status" hidden></div>
+            </div><p class="av-contexto pv-parcial" data-pv-parcial hidden>Previsão parcial: o gráfico não inclui pagamentos sem estimativa líquida. Consulte os valores brutos na tabela.</p>
           </div>
           <div class="pv-bloco"><h4>Distribuição por empresa · últimos 12 meses</h4>
             <div class="pv-distrib" data-pv-distrib></div>
@@ -368,6 +389,15 @@
     const seletorAno = agenda.querySelector('[name="av-ano"]');
     const painelProvs = agenda.querySelector('.pv-painel');
     const modoPainel = painelProvs.querySelector('[name="pv-modo"]');
+    const graficoLeitura = painelProvs.querySelector('.pv-grafico');
+    const barrasLeitura = graficoLeitura.querySelector('[data-pv-barras]');
+    const leituraPainel = graficoLeitura.querySelector('[data-pv-valores]');
+    function reposicionarLeitura() {
+      const ativo=barrasLeitura.querySelector('[aria-pressed="true"]');
+      posicionarLeitura(graficoLeitura,leituraPainel,ativo,ativo?.querySelectorAll('.pv-colunas i'));
+    }
+    if(typeof ResizeObserver==='function') new ResizeObserver(reposicionarLeitura).observe(graficoLeitura);
+    barrasLeitura.addEventListener('scroll',reposicionarLeitura,{passive:true});
     const filtroPainel = painelProvs.querySelector('[name="pv-filtro"]');
     const mesPainel = painelProvs.querySelector('[name="pv-filtro-mes"]');
     painelProvs.addEventListener('change',atualizar);

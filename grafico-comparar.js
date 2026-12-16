@@ -119,12 +119,18 @@
         valor.className = v > 0 ? 'positivo' : v < 0 ? 'negativo' : '';
         const a=s.pontos.find(p=>p.data===datas[i]), b=s.pontos.find(p=>p.data===datas[j]);
         const delta = v==null ? '' : indice===0 && Number.isFinite(a?.resultadoAcumulado) && Number.isFinite(b?.resultadoAcumulado)
-          ? reais.format(b.resultadoAcumulado-a.resultadoAcumulado)+' · ' :
+          ? reais.format(b.resultadoAcumulado-a.resultadoAcumulado) :
           ['Ibovespa','IFIX'].includes(s.nome) && Number.isFinite(a?.indice) && Number.isFinite(b?.indice)
-          ? pontos.format(b.indice-a.indice)+' pts · ' : '';
+          ? pontos.format(b.indice-a.indice)+' pts' : '';
         const semPosicao=indice===0&&s.pontos.some(p=>p.data>=datas[i]&&p.data<=datas[j]&&p.situacao==='sem-posicao');
-        valor.textContent = v==null ? (semPosicao?'intervalo inclui período sem posição':'sem dados no intervalo') : delta + pct.format(v);
-        linha.append(nome,valor);
+        valor.textContent = v==null ? (semPosicao?'intervalo inclui período sem posição':'sem dados no intervalo') : pct.format(v);
+        valor.title=valor.textContent;
+        valor.classList.toggle('comparar-sem-dados',v==null);
+        const detalhe=document.createElement('small');
+        detalhe.className='comparar-detalhe';
+        detalhe.textContent=delta;
+        detalhe.title=delta;
+        linha.append(nome,valor,detalhe);
         return linha;
       }));
     }
