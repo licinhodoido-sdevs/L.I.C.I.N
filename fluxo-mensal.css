@@ -18,11 +18,21 @@
 .fluxo-barra { width: min(28%, 20px); min-height: 2px; border-radius: 3px 3px 0 0; background: var(--barra-fluxo); }
 .fluxo-barra-zero { min-height: 0; }
 .fluxo-legenda-mes { text-align: center; font-size: .72rem; }
-.fluxo-mes { min-height: 1.2em; margin: 8px 0 0; }
 .fluxo-topo-vendas { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
 .fluxo-mensal :is(td,th) { padding: 8px; }
 @media (max-width: 420px) {
   .fluxo-barras { gap: 0; }
   .fluxo-legenda-mes { font-size: .64rem; }
   .fluxo-mensal :is(td,th) { padding-inline: 5px; }
+}
+
+.fluxo-grafico { position: relative; min-width: 0; }
+.fluxo-leitura[hidden] { display: none; }
+.fluxo-leitura {
+  position: absolute; z-index: 3; pointer-events: none;
+  width: max-content; max-width: calc(100% - 6px); box-sizing: border-box;
+  padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--panel); color: var(--ink);
+  font-size: .7rem; line-height: 1.22; font-variant-numeric: tabular-nums;
+  white-space: pre-line; overflow-wrap: anywhere;
 }

@@ -160,7 +160,9 @@ main { max-width: 1520px; margin: 0 auto; padding: 31px clamp(18px, 3.4vw, 54px)
 #grafico svg { width: 100%; height: 100%; overflow: visible; }
 #grafico g[data-ponto]:focus { outline: none; }
 #grafico g[data-ponto]:focus circle:last-of-type, #grafico g[data-ponto]:hover circle:last-of-type { opacity: 1; }
-#valor-grafico { height: 1.25rem; margin: 0; text-align: right; color: var(--texto-vinho,var(--destaque-vinho)); font-size: .78rem; }
+#grafico:has(> [data-grafico-balao]) { min-height: 0; }
+.grafico-ponto-balao { position: absolute; z-index: 2; pointer-events: none; max-width: calc(100% - 4px); padding: .36rem .52rem; border: 1px solid var(--line); border-radius: .4rem; background: var(--panel); color: var(--ink); font-size: .78rem; line-height: 1.25; box-shadow: 0 3px 12px #0003; }
+#grafico g[data-ponto-ativo] circle:last-of-type { opacity: 1; }
 .text-link { display: inline-flex; align-items: center; gap: 6px; color: var(--texto-vinho,var(--destaque-vinho)); font-size: .84rem; font-weight: 600; }
 .text-link svg { width: 15px; height: 15px; }
 .text-link:hover { text-decoration: underline; text-underline-offset: 4px; }

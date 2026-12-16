@@ -53,6 +53,22 @@
     return nomesDosMeses[indice] + ' · Compras ' + formatarValor(valores.compra) + ' · Vendas ' + formatarValor(valores.venda);
   }
 
+  function posicionarLeitura(grafico, leitura, botao, barras) {
+    if (!botao || leitura.hidden || !grafico.clientWidth) return;
+    const area = grafico.getBoundingClientRect();
+    const selecionado = botao.getBoundingClientRect();
+    const topo = Math.min(...[...barras].map(barra=>barra.getBoundingClientRect().top)) - area.top;
+    const margem = 3;
+    const largura = leitura.offsetWidth;
+    const altura = leitura.offsetHeight;
+    const centro = selecionado.left - area.left + selecionado.width / 2;
+    const limiteX = Math.max(margem, area.width - largura - margem);
+    const limiteY = Math.max(margem, area.height - altura - margem);
+    const acima = topo - altura - 4;
+    leitura.style.left = Math.max(margem, Math.min(limiteX, centro - largura / 2)) + 'px';
+    leitura.style.top = Math.max(margem, Math.min(limiteY, acima >= margem ? acima : topo + 4)) + 'px';
+  }
+
   function montar(container) {
     const painel = criar('section', '', 'cartao fluxo-mensal');
     painel.innerHTML = '<header class="fluxo-topo"><div><h2>Compras e vendas por mês</h2>' +
@@ -60,8 +76,8 @@
       '<label>Ano <select data-fluxo-ano></select></label></header>' +
       '<div class="fluxo-total" aria-label="Totais do ano"><span class="fluxo-compra">Compras <strong data-fluxo-compra></strong></span>' +
       '<span class="fluxo-venda">Vendas <strong data-fluxo-venda></strong></span></div>' +
-      '<div class="fluxo-barras" role="group" aria-label="Volumes mensais" data-fluxo-barras></div>' +
-      '<p class="fluxo-mes subtexto" aria-live="polite" data-fluxo-mes-atual></p>' +
+      '<div class="fluxo-grafico"><div class="fluxo-barras" role="group" aria-label="Volumes mensais" data-fluxo-barras></div>' +
+      '<div class="fluxo-leitura" role="status" data-fluxo-mes-atual hidden></div></div>' +
       '<header class="fluxo-topo fluxo-topo-vendas"><h3>Histórico de vendas</h3>' +
       '<label>Mês <select data-fluxo-filtro></select></label></header>' +
       '<p class="subtexto" data-fluxo-lista-vazia hidden></p>' +
@@ -74,6 +90,14 @@
     const controleAno = pegar('[data-fluxo-ano]');
     const controleMes = pegar('[data-fluxo-filtro]');
     const quadro = pegar('[data-fluxo-barras]');
+    const moldura = quadro.parentElement;
+    const leitura = pegar('[data-fluxo-mes-atual]');
+    function reposicionarLeitura() {
+      const botao = quadro.querySelector('[aria-pressed="true"]');
+      posicionarLeitura(moldura,leitura,botao,botao?.querySelectorAll('.fluxo-barra'));
+    }
+    if(typeof ResizeObserver==='function') new ResizeObserver(reposicionarLeitura).observe(moldura);
+
     controleMes.replaceChildren(new Option('Todos', ''), ...nomesDosMeses.map((nome, i) => new Option(nome, String(i))));
     let ano = '';
     let mes = '';
@@ -104,8 +128,10 @@
       mes = novoMes;
       controleMes.value = mes;
       for (const botao of quadro.children) botao.setAttribute('aria-pressed', String(botao.dataset.mes === mes));
-      pegar('[data-fluxo-mes-atual]').textContent = mes === '' ? 'Selecione um mês para ver os valores e filtrar as vendas.' :
-        rotuloMes(Number(mes), anos.get(ano).meses[Number(mes)]);
+      leitura.hidden = mes === '';
+      leitura.textContent = mes === '' ? '' :
+        rotuloMes(Number(mes), anos.get(ano).meses[Number(mes)]).split(' · ').join('\n').replace('\n','/'+ano+'\n');
+      reposicionarLeitura();
       vendas();
     }
 
@@ -121,8 +147,7 @@
         const botao = criar('button', '', 'fluxo-coluna');
         botao.type = 'button';
         botao.dataset.mes = String(i);
-        botao.title = rotuloMes(i, valores);
-        botao.setAttribute('aria-label', botao.title);
+        botao.setAttribute('aria-label', rotuloMes(i, valores));
         const par = criar('span', '', 'fluxo-par');
         par.setAttribute('aria-hidden', 'true');
         for (const tipo of ['compra', 'venda']) {

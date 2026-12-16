@@ -1,0 +1,31 @@
+/* Nome, percentual e valor complementar ocupam sempre os mesmos espaços. */
+.comparar-figura .comparar-serie {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:1.2em 1.18em 1.13em;
+  align-items:stretch;
+  justify-content:stretch;
+  gap:.08em;
+  line-height:1.14;
+  min-width:0;
+  font-variant-numeric:tabular-nums;
+}
+.comparar-figura .comparar-serie > :is(span,strong,small) {
+  min-width:0;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.comparar-figura .comparar-serie > strong { grid-row:2; }
+.comparar-figura .comparar-serie > small {
+  grid-row:3;
+  font-size:.82em;
+  color:var(--texto-secundario,var(--muted));
+}
+.comparar-figura .comparar-serie > strong.comparar-sem-dados {
+  font-size:.82em;
+  font-weight:500;
+}
+@media(min-width:850px) {
+  .comparar-figura .comparar-valores { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}

@@ -47,8 +47,24 @@
 .lg-marcador { fill: var(--gold); stroke: var(--panel); stroke-width: 1.7; }
 .lg-widget { height: 180px; border: 0; border-radius: 6px; }
 .lg-ibov .lg-widget { height: clamp(240px, 28vw, 340px); }
-.lg-leitura, .lg-grafico-nota { margin: 6px 0 0; font-size: .76rem; }
-.lg-leitura { color: var(--ink); font-variant-numeric: tabular-nums; }
+.lg-plot { position: relative; }
+.lg-plot svg { touch-action: pan-y; }
+.lg-tooltip {
+  position: absolute;
+  box-sizing: border-box;
+  max-width: calc(100% - 8px);
+  padding: 3px 7px;
+  border: 1px solid var(--destaque-vinho, #722f37);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--texto-vinho, var(--ink));
+  font-size: .72rem;
+  line-height: 1.2;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.lg-grafico-nota { margin: 6px 0 0; font-size: .76rem; }
 .lg-grafico-nota { color: var(--texto-secundario,var(--muted)); }
 .lg-grafico-nota:empty { display: none; }
 .lg-agenda h4 { margin: 0; font-size: .9rem; }
