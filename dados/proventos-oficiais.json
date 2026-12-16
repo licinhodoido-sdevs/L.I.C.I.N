@@ -178,6 +178,106 @@
       "ticker": "TAEE11",
       "tipo": "Dividendo",
       "valorPorAcao": 1.05610815696
+    },
+    {
+      "aprovadoEm": "2026-04-30",
+      "dataCom": "2026-04-30",
+      "dataExRi": "2026-05-04",
+      "fonteRi": "https://ri.cemig.com.br/docs/Aviso-aos-Acionistas-Cemig-2026-12-14-zFn6kzBP.pdf",
+      "pagamento": "2026-12-30",
+      "ticker": "CMIG3",
+      "tipo": "Dividendo",
+      "valorPorAcao": 0.118177943
+    },
+    {
+      "aprovadoEm": "2026-04-30",
+      "dataCom": "2026-04-30",
+      "dataExRi": "2026-05-04",
+      "fonteRi": "https://ri.cemig.com.br/docs/Aviso-aos-Acionistas-Cemig-2026-12-14-zFn6kzBP.pdf",
+      "pagamento": "2026-12-30",
+      "ticker": "CMIG4",
+      "tipo": "Dividendo",
+      "valorPorAcao": 0.118177943
+    },
+    {
+      "aprovadoEm": "2025-12-18",
+      "dataCom": "2025-12-23",
+      "dataExRi": "2025-12-26",
+      "fonteRi": "https://ri.cemig.com.br/docs/Aviso-aos-Acionistas-Cemig-2026-12-14-zFn6kzBP.pdf",
+      "pagamento": "2026-12-30",
+      "ticker": "CMIG3",
+      "tipo": "JCP",
+      "valorPorAcao": 0.118401316
+    },
+    {
+      "aprovadoEm": "2025-12-18",
+      "dataCom": "2025-12-23",
+      "dataExRi": "2025-12-26",
+      "fonteRi": "https://ri.cemig.com.br/docs/Aviso-aos-Acionistas-Cemig-2026-12-14-zFn6kzBP.pdf",
+      "pagamento": "2026-12-30",
+      "ticker": "CMIG4",
+      "tipo": "JCP",
+      "valorPorAcao": 0.118401316
+    },
+    {
+      "aprovadoEm": "2025-09-23",
+      "dataCom": "2025-09-29",
+      "dataExRi": "2025-09-30",
+      "fonteRi": "https://ri.cemig.com.br/docs/Aviso-aos-Acionistas-Cemig-2026-12-14-zFn6kzBP.pdf",
+      "pagamento": "2026-12-30",
+      "ticker": "CMIG3",
+      "tipo": "JCP",
+      "valorPorAcao": 0.105698051
+    },
+    {
+      "aprovadoEm": "2025-09-23",
+      "dataCom": "2025-09-29",
+      "dataExRi": "2025-09-30",
+      "fonteRi": "https://ri.cemig.com.br/docs/Aviso-aos-Acionistas-Cemig-2026-12-14-zFn6kzBP.pdf",
+      "pagamento": "2026-12-30",
+      "ticker": "CMIG4",
+      "tipo": "JCP",
+      "valorPorAcao": 0.105698051
+    },
+    {
+      "aprovadoEm": "2025-06-17",
+      "dataCom": "2025-06-23",
+      "dataExRi": "2025-06-24",
+      "fonteRi": "https://ri.cemig.com.br/docs/Aviso-aos-Acionistas-Cemig-2026-12-14-zFn6kzBP.pdf",
+      "pagamento": "2026-12-30",
+      "ticker": "CMIG3",
+      "tipo": "JCP",
+      "valorPorAcao": 0.104303454
+    },
+    {
+      "aprovadoEm": "2025-06-17",
+      "dataCom": "2025-06-23",
+      "dataExRi": "2025-06-24",
+      "fonteRi": "https://ri.cemig.com.br/docs/Aviso-aos-Acionistas-Cemig-2026-12-14-zFn6kzBP.pdf",
+      "pagamento": "2026-12-30",
+      "ticker": "CMIG4",
+      "tipo": "JCP",
+      "valorPorAcao": 0.104303454
+    },
+    {
+      "aprovadoEm": "2025-03-20",
+      "dataCom": "2025-03-25",
+      "dataExRi": "2025-03-26",
+      "fonteRi": "https://ri.cemig.com.br/docs/Aviso-aos-Acionistas-Cemig-2026-12-14-zFn6kzBP.pdf",
+      "pagamento": "2026-12-30",
+      "ticker": "CMIG3",
+      "tipo": "JCP",
+      "valorPorAcao": 0.094558924
+    },
+    {
+      "aprovadoEm": "2025-03-20",
+      "dataCom": "2025-03-25",
+      "dataExRi": "2025-03-26",
+      "fonteRi": "https://ri.cemig.com.br/docs/Aviso-aos-Acionistas-Cemig-2026-12-14-zFn6kzBP.pdf",
+      "pagamento": "2026-12-30",
+      "ticker": "CMIG4",
+      "tipo": "JCP",
+      "valorPorAcao": 0.094558924
     }
   ],
   "fontes": {
@@ -192,13 +292,13 @@
       "url": "https://www.bbseguridaderi.com.br/servicos-aos-acionistas/dividendos-e-recompras"
     },
     "CMIG3": {
-      "cobertura": "declaracoes-em-layout-reconhecido",
+      "cobertura": "declaracoes-e-pagamentos-em-layout-reconhecido",
       "consultadoEm": "2026-12-15",
       "estado": "parcial",
       "url": "https://ri.cemig.com.br/divulgacao-e-resultados/avisos-comunicados-e-fatos-relevantes"
     },
     "CMIG4": {
-      "cobertura": "declaracoes-em-layout-reconhecido",
+      "cobertura": "declaracoes-e-pagamentos-em-layout-reconhecido",
       "consultadoEm": "2026-12-15",
       "estado": "parcial",
       "url": "https://ri.cemig.com.br/divulgacao-e-resultados/avisos-comunicados-e-fatos-relevantes"
