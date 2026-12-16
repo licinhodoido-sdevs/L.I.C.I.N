@@ -8,6 +8,7 @@
   const moedaSinal = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', signDisplay: 'exceptZero' });
   const inteiro = new Intl.NumberFormat('pt-BR');
   const percentual = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
+  const percentualSinal = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 2, signDisplay: 'exceptZero' });
   const horaLocal = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const momentoCotacao = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
   const classeSinal = n => n > 0 ? 'positivo' : n < 0 ? 'negativo' : '';
@@ -394,6 +395,14 @@
     $(id).className = classeSinal(n);
   }
 
+  function preencherPercentualSobreCusto(id, lucro, custo, ocultarSemBase = false) {
+    const elemento = $(id);
+    const taxa = LicinCarteira.taxaSobreCusto(lucro, custo);
+    elemento.className = classeSinal(taxa);
+    elemento.textContent = valor(taxa, percentualSinal);
+    elemento.hidden = ocultarSemBase && taxa === null;
+  }
+
   let cadastroAlocacao=null, consultaAlocacao=null, ultimaAlocacao=null;
   const seletorAlocacao=$('alocacao-modo');
   const coresAlocacao=['#d4af37','#a8576a','#547e9e','#568974','#aa7656','#805989','#7e7d4c','#aa6865'];
@@ -567,8 +576,11 @@
     atualizarPatrimonio(carteira.valor,saldosCdb.total,posicoes.length,cdbs.length);
     $('res-custo').textContent = valor(custoTotal);
     $('aviso-custos-b3').hidden = !temCustosPendentes();
-    preencherResultado('res-aberto', carteira.naoRealizado == null ? null : carteira.naoRealizado + rendimentoCdb);
+    const lucroEmAberto = carteira.naoRealizado == null ? null : carteira.naoRealizado + rendimentoCdb;
+    preencherResultado('res-aberto', lucroEmAberto);
+    preencherPercentualSobreCusto('pat-aberto-percentual', lucroEmAberto, custoTotal);
     preencherResultado('res-vendas', carteira.realizado);
+    preencherPercentualSobreCusto('res-vendas-percentual', carteira.realizado, carteira.custoVendido, true);
     return custoTotal;
   }
 

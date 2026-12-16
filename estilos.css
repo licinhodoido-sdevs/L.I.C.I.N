@@ -138,10 +138,12 @@ main { max-width: 1520px; margin: 0 auto; padding: 31px clamp(18px, 3.4vw, 54px)
 .numero-principal { font-size: clamp(1.65rem, 4.4vw, 3.7rem); font-weight: 650; letter-spacing: -.06em; line-height: 1; font-variant-numeric: tabular-nums; }
 .patrimonio p { color: #efd5d8; margin: 11px 0 0; font-size: .84rem; }
 .cartao { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; min-width: 0; }
-.indicadores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.indicadores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .indicador { display: grid; gap: 7px; padding: 16px 18px; }
 .indicador h2 { color: var(--texto-secundario,var(--muted)); font-size: .82rem; font-weight: 500; margin: 0; }
 .indicador strong { font-size: clamp(1rem, 2.4vw, 1.55rem); font-weight: 640; font-variant-numeric: tabular-nums; }
+.indicador-valores { display: flex; align-items: baseline; gap: .3rem .55rem; flex-wrap: wrap; }
+.indicador-valores span { font-size: .84rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 .indicador small { color: var(--texto-secundario,var(--muted)); font-size: .75rem; }
 .indicador-gelo { background: var(--cartao-gelo); border-color: var(--linha-gelo); color: var(--texto-gelo);
   --up: var(--positivo-gelo); --down: var(--negativo-gelo); }
@@ -251,7 +253,6 @@ dialog::backdrop { background: #120810b0; }
   main { padding-top: 22px; }
   .indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .indicador { padding: 11px; }
-  .indicador:first-child { grid-column: 1 / -1; }
   .grafico-cartao, .proximos-cartao, .alocacao-cartao { padding-inline: 12px; }
   .campo-ativo input { font-size: 16px; }
 }
@@ -328,6 +329,12 @@ dialog::backdrop { background: #120810b0; }
 .pat-dia[data-estado="queda"] { background:#ffe0e2; border-color:#dba3a9; color:#831d2d; }
 .pat-dia[data-estado="indisponivel"] { background:#eadfe3; color:#59404c; }
 .pat-dia small { color:inherit; font-size:.75em; }
+.pat-investido { display: flex; flex-wrap: wrap; align-items: baseline; gap: .65rem 1.5rem; margin-top: .8rem; }
+.pat-investido h3 { margin: 0 0 .2rem; font-size: .79rem; font-weight: 550; color: #f0dcd9; }
+.pat-investido h3 small { font-size: inherit; }
+.pat-investido strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
+.pat-investido .positivo { color: #b9edc7; }
+.pat-investido .negativo { color: #ffbec9; }
 .patrimonio p.pat-dia-ajuda { max-width:58ch; margin-top:5px; font-size:.74rem; }
 
 .pat-cifras { display:inline-grid; justify-items:end; gap:.12rem; }

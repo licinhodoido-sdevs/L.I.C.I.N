@@ -42,8 +42,11 @@
     return { data, tipo, ticker, quantidade, bruto, taxaCentavos, ...(segmento(operacao)!=="acao"?{segmento:segmento(operacao)}:{}), custoIncompleto: taxas === null };
   }
 
+  const taxaSobreCusto = (lucro, custo) => Number.isFinite(lucro) && Number.isFinite(custo) && custo > 0 ? lucro / custo : null;
+
   function calcular(operacoes, cotacoes, { permitirSemCotacao = false } = {}) {
     const saldos = new Map();
+    let custoVendido = 0;
     // O sort estável conserva a ordem informada para operações do mesmo dia.
     const historico = operacoes.map(validar).sort((a, b) => a.data.localeCompare(b.data));
     const novoSaldo = () => ({ quantidade: 0, custo: 0, fluxo: 0, custoIncompleto: false });
@@ -93,7 +96,9 @@
         } else {
           if (quantidade > saldo.quantidade) throw new Error("Saldo insuficiente para a venda de " + ticker + ".");
           const restante = ajustarQtd(saldo.quantidade - quantidade);
-          saldo.custo = saldo.custo * (restante / saldo.quantidade);
+          const custoRestante = saldo.custo * (restante / saldo.quantidade);
+          custoVendido += saldo.custo - custoRestante;
+          saldo.custo = custoRestante;
           saldo.quantidade = restante;
           saldo.fluxo += bruto - taxaCentavos;
         }
@@ -131,7 +136,7 @@
       totais.naoRealizado += naoRealizado;
     }
     return { posicoes, custo: reais(totais.custo), valor: incompleto ? null : reais(totais.valor),
-      realizado: reais(totais.realizado), naoRealizado: incompleto ? null : reais(totais.naoRealizado) };
+      custoVendido: reais(custoVendido), realizado: reais(totais.realizado), naoRealizado: incompleto ? null : reais(totais.naoRealizado) };
   }
 
   // Recebe resultados tributáveis já classificados e prejuízos anteriores em valor positivo.
@@ -151,7 +156,7 @@
     return { base, prejuizos };
   }
 
-  const api = Object.freeze({ calcular, compensarPorModalidade, categorias, segmento, acoesApenas });
+  const api = Object.freeze({ calcular, taxaSobreCusto, compensarPorModalidade, categorias, segmento, acoesApenas });
   globalThis.LicinCarteira = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();
