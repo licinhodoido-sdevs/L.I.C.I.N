@@ -47,6 +47,13 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { background: var(--bg); color: var(--ink); margin: 0; }
+/* A seleção de texto é independente da rolagem e dos gestos dos gráficos. */
+body, body * { -webkit-user-select: none; user-select: none; }
+body :is(input, textarea, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]),
+body :is([contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]) * {
+  -webkit-user-select: text;
+  user-select: text;
+}
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 a { color: inherit; text-decoration: none; }
