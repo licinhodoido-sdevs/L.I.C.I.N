@@ -116,6 +116,7 @@
       const indice=new Map(indiceCarteira(validos).map(p=>[p.data,p]));
       return {carteira:datas.map(data=>indice.get(data)??{data,indice:null,situacao:'sem-cotacao'}),parciais:[...faliu],soDatasObservadas:true};
     }
+    const coberturaGlobal = faliu.size === 0;
     // Para cada intervalo, só usa componentes observados nas duas pontas.
     // Nunca compara o saldo parcial de um dia com o saldo completo do outro.
     let capital=1,resultadoAcumulado=0,antesAtivo=false;
@@ -141,7 +142,8 @@
         }
       }
       antesAtivo=ativo;
-      return {data,indice,situacao,resultadoAcumulado};
+      return {data,indice,situacao,resultadoAcumulado,
+        coberturaCompleta:coberturaGlobal&&componentes.length>0&&validos.length===componentes.length};
     });
     return {carteira,parciais:[...faliu]};
   }
@@ -176,7 +178,8 @@
     const fatia=(nome)=>rel.flatMap(a=>a[nome]??[]).filter(([data])=>data>=de&&data<=ate);
     const cdiDias=fatia('cdi'), ifixDias=fatia('ifix');
     const ateComum=[cdiDias.at(-1)?.[0],ifixDias.at(-1)?.[0],ate].filter(Boolean).sort()[0];
-    const ibov=fatia('ibov').filter(([data])=>data<=ateComum).map(([data,indice])=>({data,indice}));
+    const ibovDias=fatia('ibov');
+    const ibov=ibovDias.filter(([data])=>data<=ateComum).map(([data,indice])=>({data,indice}));
     const extras=categoria==='renda_fixa'?rendaFixa.flatMap(o=>[o.data,o.dataValor]).filter(d=>d>=de&&d<=ateComum):[];
     const datas=[...new Set([...ibov.map(p=>p.data),...extras])].sort();
     const juntar=pts=>{
@@ -217,7 +220,7 @@
     const series=[{nome,pontos:carteira},...referencias];
     const observadas=new Set(carteira.filter(p=>p.indice!=null).map(p=>p.data));
     if(soDatasObservadas&&observadas.size>=2)for(const s of series)s.pontos=s.pontos.filter(p=>observadas.has(p.data));
-    return {series,parciais,soDatasObservadas};
+    return {series,parciais,soDatasObservadas,ateReferencia:ibovDias.at(-1)?.[0]??null};
   }
   raiz.LicinCompararCarteira=Object.freeze({montar,tickerFechamento,indiceCarteira,alinharEventosCotacao,categorias,curvasCategorias});
 })(globalThis);
