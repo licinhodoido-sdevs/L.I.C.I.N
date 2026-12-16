@@ -73,7 +73,7 @@
 
   function estimar(mes, { completa, somenteAcoes, irrf, prejuizo, acumulado }) {
     const bloqueado = motivo => ({ total: null, motivo });
-    if (mes?.ano !== 2026 || !mes.encerrado) return bloqueado('A estimativa abrange apenas meses encerrados de 2026.');
+    if (!Number.isInteger(mes?.ano) || mes.ano < 2026 || !mes.encerrado) return bloqueado('Esta estimativa anual abrange meses encerrados a partir de 2026.');
     if (mes.casoMisto) return bloqueado('Há compra e venda do mesmo ativo no mesmo dia no histórico. A separação de operações comuns e day trade exige as notas da corretora.');
     if (mes.outroTipo) return bloqueado('Há códigos fora da cobertura desta estimativa no mês.');
     if (!completa || !somenteAcoes) return bloqueado('Confirme o histórico e o tipo das operações antes de estimar.');
@@ -118,7 +118,7 @@
     const anos = Array.from({ length: anoAtual - menorAno + 1 }, (_, i) => anoAtual - i);
     const opcoesAno = anos.map(ano => '<option' + (ano === estado.ano ? ' selected' : '') + '>' + ano + '</option>').join('');
     const encerrados = relatorio.meses.filter(m => m.encerrado);
-    const formulario = estado.ano === 2026 && encerrados.length ? '<details class="fiscal-estimativa"><summary>Estimar DARF 6015</summary>' +
+    const formulario = estado.ano >= 2026 && encerrados.length ? '<details class="fiscal-estimativa"><summary>Estimar DARF 6015</summary>' +
       '<p>Estimativa de operações comuns à vista em ações ON e PN, para pessoa física residente fiscal no Brasil. ' +
       'Confira o resultado no ReVar antes de emitir a guia. O vencimento regular é o último dia útil do mês seguinte ao das vendas. ' +
       'O cálculo não inclui juros ou multa por atraso.</p><form data-fiscal-form>' +
@@ -129,7 +129,7 @@
       '<label class="fiscal-checagem"><input name="completa" type="checkbox" required>Conferi o histórico completo de todas as corretoras, as taxas e os custos das posições, inclusive compras anteriores ao ano.</label>' +
       '<label class="fiscal-checagem"><input name="somente" type="checkbox" required>Sou residente fiscal no Brasil. No mês, fiz apenas operações comuns com ações ON ou PN à vista, sem day trade, outras modalidades ou eventos societários pendentes.</label>' +
       '<button type="submit" class="btn principal">Calcular estimativa</button><output class="fiscal-calculo" role="status"></output>' +
-      '</form></details>' : '<p>A estimativa de DARF está disponível para meses encerrados de 2026.</p>';
+      '</form></details>' : '<p>A estimativa de DARF está disponível para meses encerrados a partir de 2026.</p>';
     estado.container.innerHTML = '<section class="cartao fiscal-acoes"><div class="fiscal-topo"><h2>Apoio ao IR anual</h2><label>Ano-calendário <select data-fiscal-ano>' +
       opcoesAno + '</select></label></div><p>Valores do histórico lançado. Confira os saldos e os dados fiscais nos informes antes de entregar a declaração.</p>' +
       '<h3>Compras, vendas e resultado por mês</h3><div class="tabela-area" tabindex="0" role="region" aria-label="Resumo mensal de ações"><table>' +

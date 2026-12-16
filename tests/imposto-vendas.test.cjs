@@ -39,6 +39,12 @@ test('não classifica mistura de grupos, day trade ou ano sem regras como impost
  assert.equal(m.estado,'conferir');assert.equal(m.valores,undefined);
  const dia=I().acompanhar([vendas[0],vendas[1],mov('2026-11-10','compra','ITUB4',1,26)],'2026-11','acoes',conferido);
  assert.equal(dia.estado,'conferir');
- const fora=I().acompanhar([vendas[0],{...vendas[1],data:'2027-01-04'}],'2027-01','acoes',conferido);
+ const fora=I().acompanhar([vendas[0],{...vendas[1],data:'2025-11-04'}],'2025-11','acoes',conferido);
  assert.equal(fora.estado,'conferir');assert.equal(fora.bruto,undefined);
+});
+test('2027 mantém a simulação mensal sem inventar uma data exata de vencimento',()=>{
+ const r=I().calcular({...caso,periodo:'2027-11'});
+ assert.equal(r.recolher,3000);assert.equal(r.vencimento.data,null);
+ assert.ok(I().calcular({...caso,periodo:'2028-01'}).recolher>0);
+ assert.equal(I().calcular({...caso,periodo:'2025-11'}).total,null);
 });

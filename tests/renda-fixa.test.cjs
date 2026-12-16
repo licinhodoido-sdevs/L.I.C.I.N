@@ -37,14 +37,14 @@ test("calcula impostos nulos no prejuízo e no saldo inicial", () => {
   assert.equal(calcular(lote(0, { valorBruto: 10000 })).liquido, 10000);
 });
 
-test("recusa valores e datas inválidas, casos fora do escopo e anos não verificados", () => {
+test("recusa valores e datas inválidas, e produtos fora do escopo", () => {
   for (const campos of [{ classe: "acao" }, { produto: "LCI" }, { emissor: "  " },
     { principal: 0 }, { principal: NaN }, { valorBruto: -1 }, { valorBruto: 1.001 },
-    { data: "2026-11-31" }, { dataValor: "2027-01-01" }, { vencimento: "2026-01-01" },
+    { data: "2026-11-31" }, { vencimento: "2026-01-01" },
     { data: "2026-12-01" }, { dataValor: "2026-11-00" }]) {
     assert.throws(() => calcular(lote(15, campos)));
   }
-  assert.throws(() => calcular(lote(0)), /primeiro dia/);
+  assert.equal(calcular(lote(0)).iof,null);
   assert.equal(calcular(lote(181, { vencimento: "2026-11-30" })).ir, 20);
 });
 
@@ -58,4 +58,14 @@ test('finalidade muda o agrupamento sem mudar cálculo ou duplicar o patrimônio
     {total:1020,renda_fixa:510,caixa_aplicado:510});
   assert.equal(R.separarSaldos([{operacao:comum,calculo:R.calcular(comum)}]).caixa_aplicado,null);
   assert.equal(R.rotulo(tatico),'Caixa tático');
+});
+
+test('CDB e caixa tático atravessam dezembro sem travar nem zerar impostos',()=>{
+  const virada=lote(15,{data:'2026-12-20',dataValor:'2027-01-04',vencimento:'2028-01-01',finalidade:'caixa_tatico'});
+  assert.equal(calcular(virada).dias,15);
+  assert.equal(calcular(virada).iof,50);
+  const maisAdiante={...virada,data:'2028-01-01',dataValor:'2028-01-16',vencimento:'2029-01-01'};
+  assert.deepEqual(calcular(maisAdiante),calcular(virada));
+  const antes={...virada,data:'2025-01-01',dataValor:'2025-01-16'};
+  assert.equal(calcular(antes).bruto,10100);assert.equal(calcular(antes).iof,null);
 });

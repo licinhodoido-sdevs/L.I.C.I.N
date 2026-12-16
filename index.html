@@ -28,7 +28,7 @@
   <script src="avisos.js?v=0.0.39" defer></script>
   <script src="taca.js" defer></script>
   <script src="projeto.js?v=0.0.34" defer></script>
-  <script src="renda-fixa.js?v=0.0.43" defer></script>
+  <script src="renda-fixa.js?v=0.0.44" defer></script>
   <script src="mercado.js?v=0.0.34" defer></script>
   <script src="historico-mercado.js?v=0.0.34" defer></script>
   <script src="historico-ibov.js?v=0.0.34" defer></script>
@@ -49,8 +49,8 @@
   <script src="cripto.js?v=0.0.38" defer></script>
   <script src="patrimonio-dia.js?v=0.0.38" defer></script>
   <script src="balanceamento.js?v=0.0.43" defer></script>
-  <script src="fiscal-acoes.js?v=0.0.34" defer></script>
-  <script src="imposto-vendas.js?v=0.0.42" defer></script>
+  <script src="fiscal-acoes.js?v=0.0.44" defer></script>
+  <script src="imposto-vendas.js?v=0.0.44" defer></script>
   <script src="relatorio-ir-anual.js?v=0.0.34" defer></script>
   <script src="alertas-mercado.js?v=0.0.34" defer></script>
   <script src="busca-ativos.js" defer></script>
@@ -64,7 +64,7 @@
   <script src="recuperar.js?v=0.0.34" defer></script>
   <script src="concentracao.js?v=0.0.40" defer></script>
   <script src="eventos-visuais.js?v=0.0.41" defer></script>
-  <script src="app.js?v=0.0.43" defer></script>
+  <script src="app.js?v=0.0.44" defer></script>
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -111,7 +111,7 @@
           <button type="button" class="icon-btn sino" id="sino" title="Notificações de proventos" aria-label="Notificações de proventos" aria-haspopup="dialog"><svg><use href="#i-bell"/></svg><span id="contador" hidden></span></button>
           <button type="button" class="btn principal" data-novo><svg><use href="#i-plus"/></svg>Novo lançamento</button>
         </div>
-        <span class="versao" aria-label="Versão 0.0.43">v0.0.43</span>
+        <span class="versao" aria-label="Versão 0.0.44">v0.0.44</span>
       </header>
       <main id="conteudo">
         <section id="carteira-entrada" aria-labelledby="titulo-entrada">
@@ -332,7 +332,7 @@
               <li>Se houver imposto a recolher, emita o DARF pelo ReVar ou pelo <a class="text-link" href="https://sicalc.receita.fazenda.gov.br/sicalc/principal" target="_blank" rel="noopener noreferrer">SicalcWeb da Receita</a>, código <strong>6015</strong>, com o mês das vendas.</li>
               <li>Pague a guia no seu banco pelos meios que ela indicar. Se estiver em atraso, use a guia atualizada do SicalcWeb, que calcula os acréscimos.</li>
             </ol>
-            <p>Regras conferidas para 2026. A estimativa de FIIs usa 20%; a de BDRs e ETFs de renda variável em operações comuns usa 15%, sem a isenção de ações. O cálculo por grupo não é para somar guias ou repetir IRRF e compensações; apure o conjunto no ReVar. ETF de renda fixa segue retenção própria.</p>
+            <p>Estimativas conforme as regras conferidas em 15/12/2026. Se a legislação mudar, confira a apuração no ReVar. A estimativa de FIIs usa 20%; a de BDRs e ETFs de renda variável em operações comuns usa 15%, sem a isenção de ações. O cálculo por grupo não é para somar guias ou repetir IRRF e compensações; apure o conjunto no ReVar. ETF de renda fixa segue retenção própria.</p>
             <p>Fontes: <a class="text-link" target="_blank" rel="noopener noreferrer" href="https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/pagamento/renda-variavel/fundos-de-investimento-no-brasil">Receita: fundos imobiliários</a> · <a class="text-link" target="_blank" rel="noopener noreferrer" href="https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/pagamento/renda-variavel/bolsa-de-valores-1/bolsa-de-valores/">Receita: ganhos em bolsa</a>. O app não emite nem paga guias.</p>
           </article>
           <div id="fiscal-acoes"></div>
@@ -455,7 +455,7 @@
         <label>Vencimento<input name="vencimento" type="date" required></label>
         <label>Saldo bruto na referência (R$)<input name="valorBruto" type="number" min="0" max="100000000000" step="0.01" required></label>
         <label>Data de referência<input name="dataValor" type="date" required></label>
-        <p class="subtexto" id="previa-cdb">Informe o saldo bruto que consta no extrato. IR e IOF são estimados para resgate integral na data de referência, em 2026.</p>
+        <p class="subtexto" id="previa-cdb">Informe o saldo bruto que consta no extrato. IR e IOF são estimados para resgate integral, com as regras conferidas em 15/12/2026.</p>
       </fieldset>
       <fieldset class="form-grade" data-classe="provento" hidden disabled>
         <div class="campo-ativo" data-busca-ativo>
