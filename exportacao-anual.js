@@ -46,7 +46,7 @@
     if (!/^\d{4}$/.test(ano) || !Object.hasOwn(cabecalho,modo)) throw new RangeError('Ano ou tipo de exportação inválido.');
     const selecionados = registros(dados, modo).filter(op=>op.data.startsWith(ano+'-')).sort((a,b)=>a.data.localeCompare(b.data));
     const linhas = selecionados.map(op=> modo === 'proventos'
-      ? [dataBR(op.data),op.ticker,op.tipo,numero(op.valorRecebido),'Extrato B3','Bruto e IRRF não informados']
+      ? [dataBR(op.data),op.ticker,op.tipo,numero(op.valorRecebido),'Extrato B3',op.tipo==='Reembolso'?'Classificação fiscal não avaliada':'Bruto e IRRF não informados']
       : linha(op));
     return {nome:'LICIN-'+modo+'-'+ano+'.csv', contagem:linhas.length,
       csv:'\uFEFF'+[cabecalho[modo], ...linhas].map(valores=>valores.map(celula).join(';')).join('\r\n')+'\r\n'};

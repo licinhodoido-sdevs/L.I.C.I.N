@@ -23,10 +23,10 @@
   <link rel="stylesheet" href="alertas-mercado.css?v=0.0.34">
   <script src="carteira.js?v=0.0.34" defer></script>
   <script src="proventos-publicos.js?v=0.0.34" defer></script>
-  <script src="recebidos.js?v=0.0.34" defer></script>
-  <script src="exportacao-anual.js?v=0.0.43" defer></script>
-  <script src="renda-proventos.js?v=0.0.34" defer></script>
-  <script src="avisos.js?v=0.0.46" defer></script>
+  <script src="recebidos.js?v=0.0.48" defer></script>
+  <script src="exportacao-anual.js?v=0.0.48" defer></script>
+  <script src="renda-proventos.js?v=0.0.48" defer></script>
+  <script src="avisos.js?v=0.0.48" defer></script>
   <script src="taca.js" defer></script>
   <script src="projeto.js?v=0.0.34" defer></script>
   <script src="renda-fixa.js?v=0.0.44" defer></script>
@@ -43,16 +43,16 @@
   <script src="oportunidades.js?v=0.0.34" defer></script>
   <script src="destaques-ri.js?v=0.0.34" defer></script>
   <script src="resumo-ri.js?v=0.0.34" defer></script>
-  <script src="linha-tempo-posicao.js?v=0.0.34" defer></script>
+  <script src="linha-tempo-posicao.js?v=0.0.48" defer></script>
   <script src="comparar-balancos.js?v=0.0.34" defer></script>
-  <script src="acompanhamento.js?v=0.0.34" defer></script>
+  <script src="acompanhamento.js?v=0.0.48" defer></script>
   <script src="fluxo-mensal.js?v=0.0.34" defer></script>
   <script src="cripto.js?v=0.0.38" defer></script>
   <script src="patrimonio-dia.js?v=0.0.38" defer></script>
   <script src="balanceamento.js?v=0.0.43" defer></script>
   <script src="fiscal-acoes.js?v=0.0.47" defer></script>
   <script src="imposto-vendas.js?v=0.0.47" defer></script>
-  <script src="relatorio-ir-anual.js?v=0.0.34" defer></script>
+  <script src="relatorio-ir-anual.js?v=0.0.48" defer></script>
   <script src="alertas-mercado.js?v=0.0.34" defer></script>
   <script src="busca-ativos.js" defer></script>
   <script src="pregao.js?v=0.0.34" defer></script>
@@ -66,7 +66,7 @@
   <script src="concentracao.js?v=0.0.40" defer></script>
   <script src="eventos-visuais.js?v=0.0.41" defer></script>
   <script src="imposto-cripto.js?v=0.0.45" defer></script>
-  <script src="app.js?v=0.0.47" defer></script>
+  <script src="app.js?v=0.0.48" defer></script>
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -113,7 +113,7 @@
           <button type="button" class="icon-btn sino" id="sino" title="Notificações de proventos" aria-label="Notificações de proventos" aria-haspopup="dialog"><svg><use href="#i-bell"/></svg><span id="contador" hidden></span></button>
           <button type="button" class="btn principal" data-novo><svg><use href="#i-plus"/></svg>Novo lançamento</button>
         </div>
-        <span class="versao" aria-label="Versão 0.0.47">v0.0.47</span>
+        <span class="versao" aria-label="Versão 0.0.48">v0.0.48</span>
       </header>
       <main id="conteudo">
         <section id="carteira-entrada" aria-labelledby="titulo-entrada">
@@ -376,7 +376,7 @@
         </section>
 
         <section id="proventos" data-pagina hidden aria-labelledby="titulo-proventos">
-          <header class="pagina-cabecalho"><h1 id="titulo-proventos" tabindex="-1">Agenda de proventos</h1><p>Dividendos e JCP informados por você com direito calculado na data-com.</p></header>
+          <header class="pagina-cabecalho"><h1 id="titulo-proventos" tabindex="-1">Agenda de proventos</h1><p>Acompanhe dividendos e JCP previstos, além dos créditos efetivamente recebidos, incluindo reembolsos.</p></header>
           <article class="cartao" id="recebidos">
             <header class="cartao-topo"><div><h2>Proventos recebidos</h2><p>Valores creditados no extrato da B3, sem novo desconto.</p></div><label>Ano <select id="ano-recebidos"><option value="tudo">Todos</option></select></label></header>
             <p id="totais-recebidos"></p>
@@ -384,7 +384,7 @@
             <details><summary>Registrar um crédito confirmado</summary>
               <form class="form-grade" id="form-credito">
                 <label>Ativo<input name="ticker" required pattern="[A-Za-z]{4}[0-9]{1,2}" maxlength="6" placeholder="Ex.: ITUB4"></label>
-                <label>Tipo<select name="tipo"><option>Dividendo</option><option>JCP</option></select></label>
+                <label>Tipo<select name="tipo"><option>Dividendo</option><option>JCP</option><option>Reembolso</option></select></label>
                 <label>Data em que caiu<input name="data" type="date" required></label>
                 <label>Valor creditado (R$)<input name="valor" type="number" inputmode="decimal" required min=".01" max="100000000" step=".01"></label>
                 <div class="form-rodape"><button type="submit" class="btn">Salvar crédito confirmado</button></div>

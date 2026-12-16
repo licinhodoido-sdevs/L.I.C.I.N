@@ -22,7 +22,7 @@
     const itens=validas.filter(e=>janela(e.data)).map(e=>({tipo:e.tipo,data:e.data,ticker:e.ticker,quantidade:e.quantidade,
       preco:Number.isFinite(e.preco)&&e.preco>0?e.preco:null}));
     for(const e of creditos) {
-      if(e?.classe!=='provento_creditado'||!['Dividendo','JCP'].includes(e.tipo)||!daEmpresa(e.ticker)||!janela(e.data)||
+      if(e?.classe!=='provento_creditado'||!['Dividendo','JCP','Reembolso'].includes(e.tipo)||!daEmpresa(e.ticker)||!janela(e.data)||
         !Number.isFinite(e.valorRecebido)||e.valorRecebido<=0) continue;
       itens.push({tipo:e.tipo,data:e.data,ticker:e.ticker,valorRecebido:e.valorRecebido});
     }

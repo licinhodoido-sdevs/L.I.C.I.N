@@ -1,6 +1,6 @@
 (function (raiz) {
   'use strict';
-  const tipos = ['Dividendo', 'JCP'];
+  const tipos = ['Dividendo', 'JCP', 'Reembolso'];
   function valido(item) {
     if (item?.classe !== 'provento_creditado' || !tipos.includes(item.tipo) ||
         !/^[A-Z]{4}[0-9]{1,2}$/.test(item.ticker) ||
@@ -17,7 +17,7 @@
     const itens = confirmados.filter(item => (ano === 'tudo' || item.data.slice(0, 4) === String(ano)) &&
       (!ticker || item.ticker === ticker)).sort((a, b) => b.data.localeCompare(a.data));
     const totais = { JCP: 0, Dividendo: 0 };
-    for (const item of itens) totais[item.tipo] += Math.round(item.valorRecebido * 100);
+    for (const item of itens) totais[item.tipo] = (totais[item.tipo] ?? 0) + Math.round(item.valorRecebido * 100);
     return { anos, itens, totais };
   }
   // Somente classes e códigos antigos cuja identidade é conhecida; códigos desconhecidos ficam separados.
@@ -32,17 +32,17 @@
   });
   function porEmpresa(registros, ano) {
     const {itens,totais} = resumo(registros,ano);
-    const total = totais.Dividendo + totais.JCP;
+    const total = totais.Dividendo + totais.JCP + (totais.Reembolso ?? 0);
     const empresas = new Map();
     for (const item of itens) {
       const ticker = Object.hasOwn(aliases,item.ticker) ? aliases[item.ticker] : item.ticker;
       if (!empresas.has(ticker)) empresas.set(ticker,{ticker,nome:nomes[ticker]??ticker,tickers:new Set(),Dividendo:0,JCP:0});
       const empresa = empresas.get(ticker);
-      empresa[item.tipo] += Math.round(item.valorRecebido*100);
+      empresa[item.tipo] = (empresa[item.tipo] ?? 0) + Math.round(item.valorRecebido*100);
       empresa.tickers.add(item.ticker);
     }
     return [...empresas.values()].map(e=>{
-      const recebido=e.Dividendo+e.JCP;
+      const recebido=e.Dividendo+e.JCP+(e.Reembolso ?? 0);
       return {...e,tickers:[...e.tickers].sort(),total:recebido,fatia:recebido/total};
     }).sort((a,b)=>b.total-a.total || a.ticker.localeCompare(b.ticker));
   }

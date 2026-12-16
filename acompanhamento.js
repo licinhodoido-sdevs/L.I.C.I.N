@@ -164,7 +164,7 @@
         texto=e.ticker+' · '+formataQuantidade.format(e.quantidade)+' '+(e.quantidade===1?'unidade':'unidades')+
           (e.preco==null?'':' · '+unitario.format(e.preco)+' por unidade');
       } else {
-        rotulo=e.tipo==='JCP'?'JCP recebido':'Dividendo recebido';
+        rotulo=e.tipo==='JCP'?'JCP recebido':e.tipo==='Reembolso'?'Reembolso recebido':'Dividendo recebido';
         texto=e.ticker+' · '+fecha(e.valorRecebido);
       }
       return '<li><time datetime="'+html(e.data)+'">'+html(dataBR(e.data))+'</time><div><strong>'+html(rotulo)+'</strong><small>'+html(texto)+'</small>'+fonte+'</div></li>';
