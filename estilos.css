@@ -165,10 +165,12 @@ main { max-width: 1520px; margin: 0 auto; padding: 31px clamp(18px, 3.4vw, 54px)
 #grafico g[data-ponto-ativo] circle:last-of-type,
 #grafico g[aria-pressed="true"] circle:last-of-type { opacity: 1; }
 #grafico g[aria-pressed="true"] circle:last-of-type { stroke-width: 2; }
-.grafico-variacao { min-height: 2.4em; margin-top: 2px; color: var(--texto-secundario,var(--muted)); font-size: .79rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.grafico-variacao[data-sentido] { color: var(--ink); font-weight: 650; }
-.grafico-variacao[data-sentido="alta"] { color: var(--up); }
-.grafico-variacao[data-sentido="queda"] { color: var(--down); }
+.grafico-custo-svg { touch-action: pan-y; user-select: none; }
+.grafico-custo-leitura { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.grafico-custo-delta { display: block; margin-top: .23rem; font-variant-numeric: tabular-nums; }
+.grafico-custo-delta[data-sentido] { font-weight: 650; }
+.grafico-custo-delta[data-sentido="alta"] { color: var(--up); }
+.grafico-custo-delta[data-sentido="queda"] { color: var(--down); }
 .text-link { display: inline-flex; align-items: center; gap: 6px; color: var(--texto-vinho,var(--destaque-vinho)); font-size: .84rem; font-weight: 600; }
 .text-link svg { width: 15px; height: 15px; }
 .text-link:hover { text-decoration: underline; text-underline-offset: 4px; }

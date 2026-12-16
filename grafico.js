@@ -66,8 +66,8 @@
     const passo = Math.max(1, Math.ceil(janela.length / Math.max(3, Math.floor((largura-60)/64))));
     const instrucao = 'Selecione dois pontos para comparar o custo.';
     elemento.innerHTML = `
-      ${pontos.length > 1 ? `<div class="grafico-variacao" data-variacao-custo role="status">${instrucao}</div>` : ''}
-      <svg viewBox="0 0 ${largura} ${altura}" style="height:${altura}px" role="group" aria-label="Custo em carteira por mês">
+      ${pontos.length > 1 ? `<div class="grafico-custo-leitura" data-variacao-custo role="status">${instrucao}</div>` : ''}
+      <svg class="grafico-custo-svg" viewBox="0 0 ${largura} ${altura}" style="height:${altura}px" role="group" aria-label="Custo em carteira por mês">
         <defs><linearGradient id="sombra-grafico" x2="0" y2="1" gradientUnits="objectBoundingBox">
           <stop offset="0%" stop-color="var(--destaque-vinho)" stop-opacity=".26"/>
           <stop offset="100%" stop-color="var(--destaque-vinho)" stop-opacity="0"/>
@@ -90,19 +90,24 @@
     const balao = elemento.querySelector('[data-grafico-balao]');
     const resumo = elemento.querySelector('[data-variacao-custo]');
     const botoes = [...elemento.querySelectorAll('[data-ponto]')];
-    let fixado = null, ativo = null, selecao = [];
-    function aplicarSelecao(indices) {
+    const svg = elemento.querySelector('svg');
+    let fixado = null, ativo = null, selecao = [], gesto = null, bloquearClique = false;
+    let legenda = '', sentido = '';
+    function anunciar() { if (resumo) resumo.textContent = legenda || instrucao; }
+    function aplicarSelecao(indices, narrar = true) {
       for (const i of selecao) botoes[i].setAttribute('aria-pressed', 'false');
       selecao = indices;
       for (const i of selecao) botoes[i].setAttribute('aria-pressed', 'true');
       if (!resumo) return;
-      resumo.removeAttribute('data-sentido');
-      if (!selecao.length) { resumo.textContent = instrucao; return; }
-      if (selecao.length === 1) { resumo.textContent = 'Selecione outro ponto.'; return; }
-      const { diferenca, percentual } = variacaoCusto(pontos[selecao[0]], pontos[selecao[1]]);
-      const taxa = percentual === null ? '' : ' · ' + percentualComSinal.format(percentual / 100);
-      resumo.textContent = 'Variação do custo: ' + moedaComSinal.format(diferenca) + taxa;
-      resumo.dataset.sentido = diferenca > 0 ? 'alta' : diferenca < 0 ? 'queda' : 'estavel';
+      legenda = selecao.length ? 'Selecione outro ponto.' : '';
+      sentido = '';
+      if (selecao.length === 2) {
+        const { diferenca, percentual } = variacaoCusto(pontos[selecao[0]], pontos[selecao[1]]);
+        const taxa = percentual === null ? '' : ' · ' + percentualComSinal.format(percentual / 100);
+        legenda = 'Variação do custo: ' + moedaComSinal.format(diferenca) + taxa;
+        sentido = diferenca > 0 ? 'alta' : diferenca < 0 ? 'queda' : 'estavel';
+      }
+      if (narrar) anunciar();
     }
     function selecionar(ponto, indice) {
       fixado = ponto;
@@ -120,6 +125,13 @@
       const caixa = elemento.getBoundingClientRect();
       if (!caixa.width || !ancora.width) { balao.hidden = true; return; }
       balao.textContent = ponto.dataset.ponto;
+      if (ponto === fixado && legenda) {
+        const detalhe = document.createElement('span');
+        detalhe.className = 'grafico-custo-delta';
+        detalhe.textContent = legenda;
+        if (sentido) detalhe.dataset.sentido = sentido;
+        balao.append(detalhe);
+      }
       balao.hidden = false;
       const x = (ancora.x + ancora.width / 2) - caixa.x;
       const y = (ancora.y + ancora.height / 2) - caixa.y;
@@ -129,12 +141,64 @@
       balao.style.top = Math.max(2, cima >= 2 ? cima : Math.min(y + 10, caixa.height - bh - 2)) + 'px';
       ponto.setAttribute('data-ponto-ativo', '');
     }
+    function pontoEmX(clienteX) {
+      const caixa = svg.getBoundingClientRect();
+      const x = (clienteX - caixa.left) * largura / caixa.width;
+      return Math.max(0, Math.min(pontos.length - 1,
+        Math.round((x - margem) * (pontos.length - 1) / (largura - margem - 14))));
+    }
+    if (resumo) {
+      svg.addEventListener('pointerdown', e => {
+        if (!e.isPrimary || e.button !== 0) return;
+        bloquearClique = false;
+        const caixa = svg.getBoundingClientRect();
+        const y = (e.clientY - caixa.top) * altura / caixa.height;
+        if (y < 0 || y > base + 7) return;
+        gesto = { id: e.pointerId, x: e.clientX, y: e.clientY, inicio: pontoEmX(e.clientX),
+          anterior: selecao, fixadoAnterior: fixado, arrastando: false };
+      });
+      svg.addEventListener('pointermove', e => {
+        if (!gesto || gesto.id !== e.pointerId) return;
+        if (!gesto.arrastando) {
+          const dx = Math.abs(e.clientX - gesto.x), dy = Math.abs(e.clientY - gesto.y);
+          if (dy > 8 && dy > dx) { gesto = null; return; }
+          if (dx < 8) return;
+          gesto.arrastando = true;
+          bloquearClique = true;
+          svg.setPointerCapture(e.pointerId);
+        }
+        const fim = pontoEmX(e.clientX);
+        const indices = fim === gesto.inicio ? [fim] : [gesto.inicio, fim];
+        if (fixado === botoes[fim] && selecao.length === indices.length && indices.every((i, j) => selecao[j] === i)) return;
+        fixado = botoes[fim];
+        aplicarSelecao(indices, false);
+        mostrar(fixado);
+      });
+      svg.addEventListener('pointerup', e => {
+        if (!gesto || gesto.id !== e.pointerId) return;
+        if (gesto.arrastando) {
+          fixado?.focus({ preventScroll: true });
+          anunciar();
+        }
+        gesto = null;
+      });
+      svg.addEventListener('pointercancel', e => {
+        if (!gesto || gesto.id !== e.pointerId) return;
+        if (gesto.arrastando) {
+          fixado = gesto.fixadoAnterior;
+          aplicarSelecao(gesto.anterior);
+          mostrar(fixado);
+        }
+        gesto = null;
+      });
+      svg.addEventListener('pointerleave', () => { if (gesto && !gesto.arrastando) gesto = null; });
+    }
     for (const [indice, ponto] of botoes.entries()) {
-      ponto.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') mostrar(ponto); });
+      ponto.addEventListener('pointerenter', e => { if (!gesto?.arrastando && e.pointerType !== 'touch') mostrar(ponto); });
       ponto.addEventListener('focus', () => mostrar(ponto));
       ponto.addEventListener('pointerleave', () => mostrar(document.activeElement === ponto ? ponto : fixado));
       ponto.addEventListener('blur', () => mostrar(fixado));
-      ponto.addEventListener('click', () => selecionar(ponto, indice));
+      ponto.addEventListener('click', e => { if (!bloquearClique || e.detail === 0) selecionar(ponto, indice); });
       ponto.addEventListener('keydown', e => {
         if (e.key === 'Escape') { fixado = null; aplicarSelecao([]); mostrar(null); }
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selecionar(ponto, indice); }
