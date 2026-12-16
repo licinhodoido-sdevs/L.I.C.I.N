@@ -338,12 +338,14 @@
         { consultar: LicinHistoricoMercado.consultarDolar }).mostrar);
       const btc = comGrafico({ titulo: 'Bitcoin', par: 'BTC/BRL', formato: real }, { consultar: LicinHistoricoMercado.consultarBitcoin });
       const ibov = comGrafico({ titulo: 'Ibovespa', par: 'IBOV', formato: pontosFormato }, {
+        graficoAmpliado: true,
         widgetNoDia: true,
         async consultar(periodo, contexto) {
           const dados = await LicinHistoricoIbov.consultar(periodo, contexto);
           return { ...dados, mensagem: 'Fechamentos diários do Ibovespa.' };
         },
       });
+      ibov.card.classList.add('lg-ibov');
       const selic = comGrafico({ titulo: 'Selic', par: 'Meta do Copom', formato: taxaFormato }, {
         periodoInicial: '1a',
         degraus: true,
