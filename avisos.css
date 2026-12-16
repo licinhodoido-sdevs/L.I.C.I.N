@@ -80,3 +80,39 @@
 .av-rendimento strong { color: var(--verde-cotacao); font-size: 1.12em; }
 
 .av-codigos { display: block; color: var(--texto-secundario,var(--muted)); font-size: .75em; }
+
+/* Visão mensal de proventos; valores líquidos e brutos ficam em barras separadas. */
+.pv-painel{border-block:1px solid var(--line,#795161);margin:1rem 0;padding:1rem 0;min-width:0}
+.pv-painel h3,.pv-painel h4{margin:0 0 .55rem;font-size:1rem}
+.pv-resumo,.pv-grade{display:grid;gap:.65rem;margin:.8rem 0}
+.pv-resumo{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pv-grade{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+.pv-resumo>div,.pv-bloco{padding:.75rem;border:1px solid var(--line,#795161);border-radius:.7rem;min-width:0}
+.pv-resumo dt,.pv-legenda{font-size:.83rem}
+.pv-resumo dd{margin:.4rem 0 0;font-weight:700;overflow-wrap:anywhere}
+.pv-legenda{display:flex;flex-wrap:wrap;gap:.85rem;margin:.25rem 0}
+.pv-legenda span::before,.pv-lista li i{content:"";display:inline-block;width:.65rem;height:.65rem;border-radius:2px;background:#9a3654;margin-right:.3rem}
+.pv-legenda span+span::before{background:#bc8295}
+.pv-barras{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:.1rem;min-width:0}
+.pv-mes{background:none;color:inherit;border:1px solid transparent;border-radius:.25rem;padding:0;min-width:0;font-size:clamp(.56rem,1.4vw,.75rem);cursor:pointer}
+.pv-mes[aria-pressed=true],.pv-mes:focus-visible{border-color:#bc8295;outline:none}
+.pv-colunas{display:flex;justify-content:center;align-items:flex-end;gap:2px;height:5.4rem;border-bottom:1px solid var(--line,#795161);margin-bottom:.3rem}
+.pv-colunas i{width:34%;height:var(--pv-altura);background:#9a3654;border-radius:.23rem .23rem 0 0}
+.pv-colunas i+i{background:#bc8295}
+.pv-distrib{display:flex;align-items:center;flex-wrap:wrap;gap:.8rem}
+.pv-anel{background:var(--pv-distrib);width:5.7rem;aspect-ratio:1;flex:none;border-radius:50%;mask-image:radial-gradient(circle,transparent 39%,#000 41%)}
+.pv-lista{flex:1 1 8rem;list-style:none;margin:0;padding:0;min-width:0}
+.pv-lista li{display:grid;grid-template-columns:auto 1fr auto;gap:.35rem;align-items:start;padding:.2rem 0;font-size:.8rem}
+.pv-lista li i{margin:.18rem 0 0;background:var(--pv-cor)}
+.pv-lista small{display:block;overflow-wrap:anywhere}
+.pv-lista li>span:last-child{text-align:right}
+.pv-filtros{display:flex;gap:.6rem;justify-content:flex-end;align-items:end;flex-wrap:wrap;margin:1rem 0 .6rem}
+.pv-filtros h4{margin:0 auto .4rem 0}
+.pv-tabela{min-width:38rem}
+.pv-situacao{display:inline-block;border-radius:.35rem;border:1px solid var(--line,#795161);padding:.1rem .25rem}
+.pv-recebido{font-weight:700}
+@media(max-width:650px){.pv-grade{grid-template-columns:1fr}.pv-resumo>div,.pv-bloco{padding:.5rem}.pv-resumo dt{font-size:.72rem}}
+
+.pv-evolucao{display:flex;gap:.55rem;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.pv-evolucao h4{margin:0}
+.pv-barras[data-modo=anual]{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(2rem,1fr);overflow:auto}

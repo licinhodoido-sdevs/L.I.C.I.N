@@ -158,6 +158,73 @@
       prazos:abertos.filter(doTipo).map(e=>({...e,limites:e.limites.filter(doAno)})).filter(e=>e.limites.length),
     };
   }
+  function painelProventos(entradas, direitos, referencia, ano) {
+    const creditos = recebidos.resumo(entradas).itens.filter(e=>e.data<=referencia);
+    const inicio12 = new Date(referencia.slice(0,7)+'-01T00:00:00Z');
+    inicio12.setUTCMonth(inicio12.getUTCMonth()-11);
+    const piso = inicio12.toISOString().slice(0,10);
+    const ultimos = creditos.filter(e=>e.data>=piso);
+    const soma = itens=>itens.reduce((n,e)=>n+Math.round(e.valorRecebido*100),0);
+    const total12 = soma(ultimos);
+    const meses = mesesAno.map((_,i)=>({mes:ano+'-'+String(i+1).padStart(2,'0'),recebido:0,previsto:0}));
+    const detalhes = [];
+    for(const e of creditos) {
+      if(!e.data.startsWith(ano+'-')) continue;
+      const valor = Math.round(e.valorRecebido*100);
+      meses[Number(e.data.slice(5,7))-1].recebido += valor;
+      detalhes.push({...e,status:'recebido',valor,data:e.data});
+    }
+    for(const e of direitos) {
+      if(e.pagamento < referencia || !e.pagamento.startsWith(ano+'-')) continue;
+      const valor = totalBrutoCentavos(e);
+      meses[Number(e.pagamento.slice(5,7))-1].previsto += valor;
+      detalhes.push({...e,status:'previsto',valor,data:e.pagamento});
+    }
+    detalhes.sort((a,b)=>b.data.localeCompare(a.data)||a.ticker.localeCompare(b.ticker));
+    return {meses,detalhes,empresas:recebidos.porEmpresa(ultimos,'tudo'),
+      resumo:{total12,media12:Math.round(total12/12),totalHistorico:soma(creditos)}};
+  }
+  const escapePainel = s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+  const coresPainel = ['#9a3654','#677abf','#369477','#b88543','#896ab5','#bb6271','#3f8496'];
+  const brl = n=>moeda.format(n/100);
+
+  function renderPainel(painel, modelo, mes, filtro, serieAnual, ano) {
+    const {resumo,empresas,detalhes,meses}=modelo;
+    painel.querySelector('[data-pv-resumo]').innerHTML =
+      [['Média mensal · últimos 12 meses',resumo.media12],['Recebido nos últimos 12 meses',resumo.total12],['Histórico recebido',resumo.totalHistorico]]
+        .map(([nome,n])=>'<div><dt>'+nome+'</dt><dd>'+brl(n)+'</dd></div>').join('');
+    const pontos=serieAnual??meses;
+    const max = Math.max(1,...pontos.flatMap(e=>[e.recebido,e.previsto]));
+    const barras=painel.querySelector('[data-pv-barras]');
+    barras.dataset.modo=serieAnual?'anual':'mensal';
+    barras.setAttribute('aria-label',serieAnual?'Anos da carteira':'Meses do ano');
+    barras.innerHTML = pontos.map((e,i)=>{
+      const rotulo=serieAnual?e.ano:mesesAno[i];
+      const titulo=rotulo+' · recebido líquido '+brl(e.recebido)+' · previsto bruto '+brl(e.previsto);
+      const atributo = serieAnual?'data-pv-ano="'+e.ano+'"':'data-pv-mes="'+e.mes+'"';
+      return '<button type="button" class="pv-mes" '+atributo+' aria-pressed="'+(serieAnual?ano===e.ano:mes===e.mes)+'" aria-label="'+titulo+'" title="'+titulo+'"><span class="pv-colunas" aria-hidden="true"><i style="--pv-altura:'+(e.recebido/max*100)+'%"></i><i style="--pv-altura:'+(e.previsto/max*100)+'%"></i></span><span>'+rotulo+'</span></button>';
+    }).join('');
+    const m=meses.find(e=>e.mes===mes);
+    const a=serieAnual?.find(e=>e.ano===ano);
+    painel.querySelector('[data-pv-valores]').textContent=a
+      ? ano+' · Recebido líquido: '+brl(a.recebido)+' · Previsto bruto: '+brl(a.previsto)
+      : m
+      ? mesesAno[Number(m.mes.slice(5))-1]+' · Recebido líquido: '+brl(m.recebido)+' · Previsto bruto: '+brl(m.previsto)
+      : 'Selecione um mês no gráfico para ver os valores.';
+    let acumulado=0;
+    const cores=empresas.map((e,i)=>{
+      const inicio=acumulado;
+      acumulado+=(e.fatia*100);
+      return coresPainel[i%coresPainel.length]+' '+Math.min(100,inicio)+'% '+(i===empresas.length-1?100:Math.min(100,acumulado))+'%';
+    });
+    const distrib=painel.querySelector('[data-pv-distrib]');
+    distrib.innerHTML=empresas.length ? '<div class="pv-anel" aria-hidden="true" style="--pv-distrib:conic-gradient('+cores.join(',')+')"></div><ul class="pv-lista">'+empresas.map((e,i)=>
+      '<li><i style="--pv-cor:'+coresPainel[i%coresPainel.length]+'"></i><span><strong>'+escapePainel(e.nome)+'</strong><small>'+escapePainel(e.tickers.join(' / '))+'</small></span><span>'+taxaProventos.format(e.fatia)+'<small>'+brl(e.total)+'</small></span></li>').join('')+'</ul>' : '<p class="av-contexto">Nenhum crédito confirmado nos últimos 12 meses.</p>';
+    painel.querySelector('[data-pv-detalhes]').innerHTML=detalhes.filter(e=>(!mes||e.data.startsWith(mes))&&(!filtro||e.status===filtro)).map(e=>
+      '<tr><th scope="row">'+escapePainel(e.ticker)+'</th><td>'+escapePainel(e.tipo)+'</td><td><span class="pv-situacao pv-'+e.status+'">'+(e.status==='recebido'?'Recebido':'Previsto')+'</span></td><td>'+ (e.dataCom?escapePainel(dataBR(e.dataCom)):'—')+'</td><td>'+escapePainel(dataBR(e.data))+'</td><td>'+(e.quantidadeElegivel??'—')+'</td><td>'+(e.status==='previsto'?brl(e.valor):'—')+'</td><td>'+(e.status==='recebido'?brl(e.valor):'—')+'</td></tr>').join('') ||
+      '<tr><td colspan="8">Nenhum lançamento para o filtro selecionado.</td></tr>';
+  }
+
   function montar({ agenda, painel, contador, resumo, dataReferencia, quantidadeNaData, obterAnuncios, obterRecebidos = () => [], obterOperacoes = () => [] }) {
     const lidos = new Set();
     let oficiais = null;
@@ -170,6 +237,30 @@
       <p class="av-contexto">Só entram no total os pagamentos que constam como creditados no extrato.</p>
       <p data-av-rendimento class="av-rendimento" aria-live="polite"></p>
       <p class="av-contexto">Percentual = dividendos e JCP creditados ÷ média diária do custo das ações no período. Não inclui valorização e não é uma previsão.</p>
+      <section class="pv-painel" aria-labelledby="pv-titulo">
+        <h3 id="pv-titulo">Visão dos proventos</h3>
+        <p class="av-contexto">O resumo e a distribuição usam somente créditos confirmados. O gráfico e a tabela seguem o ano selecionado acima.</p>
+        <dl class="pv-resumo" data-pv-resumo></dl>
+        <div class="pv-grade">
+          <div class="pv-bloco"><div class="pv-evolucao"><h4>Evolução de proventos</h4><label class="av-filtro">Período
+            <select name="pv-modo"><option value="mensal">Mensal</option><option value="anual">Anual</option></select></label></div>
+            <p class="pv-legenda"><span>Recebido líquido</span><span>Previsto bruto</span></p>
+            <div class="pv-barras" data-pv-barras aria-label="Meses do ano"></div>
+            <p class="av-contexto" data-pv-valores aria-live="polite"></p>
+          </div>
+          <div class="pv-bloco"><h4>Distribuição por empresa · últimos 12 meses</h4>
+            <div class="pv-distrib" data-pv-distrib></div>
+          </div>
+        </div>
+        <div class="pv-filtros"><h4>Detalhes dos proventos</h4>
+          <label class="av-filtro">Mês <select name="pv-filtro-mes"><option value="">Todos os meses</option></select></label>
+          <label class="av-filtro">Situação <select name="pv-filtro"><option value="">Todas</option><option value="recebido">Recebidos</option><option value="previsto">Previstos</option></select></label>
+        </div>
+        <div class="av-rolagem" tabindex="0" role="region" aria-label="Detalhes dos proventos">
+          <table class="av-mensal pv-tabela"><thead><tr><th scope="col">Ativo</th><th scope="col">Tipo</th><th scope="col">Situação</th><th scope="col">Data-com</th><th scope="col">Pagamento</th><th scope="col">Qtd.</th><th scope="col">Bruto previsto</th><th scope="col">Líquido recebido</th></tr></thead><tbody data-pv-detalhes></tbody></table>
+        </div>
+        <p class="av-contexto">Previsões e créditos não são somados. Uma data prevista não confirma pagamento; anúncios só com prazo aparecem em Próximos pagamentos.</p>
+      </section>
       <details class="av-detalhes"><summary>Comparar anos</summary>
         <div class="av-rolagem"><table class="av-mensal"><thead><tr><th>Ano</th><th>Proventos recebidos</th><th>Custo médio</th><th>% sobre o custo</th></tr></thead><tbody data-av-comparacao></tbody></table></div>
       </details>
@@ -219,6 +310,28 @@
       <p data-status class="av-contexto" role="status"></p><div data-avisos-lista></div></div>`;
 
     const seletorAno = agenda.querySelector('[name="av-ano"]');
+    const painelProvs = agenda.querySelector('.pv-painel');
+    const modoPainel = painelProvs.querySelector('[name="pv-modo"]');
+    const filtroPainel = painelProvs.querySelector('[name="pv-filtro"]');
+    const mesPainel = painelProvs.querySelector('[name="pv-filtro-mes"]');
+    painelProvs.addEventListener('change',atualizar);
+    painelProvs.addEventListener('click',evento=>{
+      const anual=evento.target.closest('[data-pv-ano]');
+      if(anual) {
+        const ano=anual.dataset.pvAno;
+        seletorAno.value=ano;
+        mesPainel.value='';
+        atualizar();
+        painelProvs.querySelector('[data-pv-ano="'+ano+'"]')?.focus();
+        return;
+      }
+      const alvo = evento.target.closest('[data-pv-mes]');
+      if(!alvo) return;
+      const mes=alvo.dataset.pvMes;
+      mesPainel.value=mesPainel.value===mes?'':mes;
+      atualizar();
+      painelProvs.querySelector('[data-pv-mes="'+mes+'"]')?.focus();
+    });
     const filtroAgenda = agenda.querySelector('[name="av-agenda-tipo"]');
     const anoAgenda = agenda.querySelector('[name="av-agenda-ano"]');
     const listaAgenda = agenda.querySelector('[data-agenda-lista]');
@@ -237,6 +350,18 @@
         seletorAno.dataset.anos = anos.join(',');
       }
       seletorAno.value = selecionado;
+      if(mesPainel.dataset.ano!==selecionado) {
+        const atual=mesPainel.value.slice(5);
+        mesPainel.replaceChildren(new Option('Todos os meses',''),...mesesAno.map((m,i)=>new Option(m,selecionado+'-'+String(i+1).padStart(2,'0'))));
+        mesPainel.dataset.ano=selecionado;
+        mesPainel.value=atual?selecionado+'-'+atual:'';
+      }
+      const modelo=painelProventos(creditos,direitos,dataReferencia,selecionado);
+      const serieAnual = modoPainel.value==='anual' ? [...anos].reverse().map(ano=>{
+        const {meses}=ano===selecionado?modelo:painelProventos(creditos,direitos,dataReferencia,ano);
+        return meses.reduce((n,m)=>({ano,recebido:n.recebido+m.recebido,previsto:n.previsto+m.previsto}),{ano,recebido:0,previsto:0});
+      }) : null;
+      renderPainel(painelProvs,modelo,mesPainel.value,filtroPainel.value,serieAnual,selecionado);
       const anteriores=anos.filter(a=>a<=anoAtual);
       const operacoes=obterOperacoes();
       if (operacoes !== baseRendimento || creditos !== creditosRendimento) {
@@ -346,7 +471,7 @@
     };
   }
 
-  const api = { calcularAvisos, obterDireitos, totalBrutoCentavos, resumoAnual, resumoCreditos, montar, irrfJcpEstimado, linhaAgenda, filtrarAgenda };
+  const api = { calcularAvisos, obterDireitos, totalBrutoCentavos, resumoAnual, resumoCreditos, montar, irrfJcpEstimado, linhaAgenda, filtrarAgenda, painelProventos };
   globalThis.LicinAvisos = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

@@ -132,6 +132,50 @@ def aviso(texto, publicado, fonte, corrigido=False):
         return None
 
 
+def aviso_pagamento(texto, publicado, fonte):
+    """Lê o quadro de parcelas confirmadas, preservando aprovação e data-com por linha."""
+    s = normal(texto)
+    titulo = re.search(r'pagamento da ([12])a parcela dos proventos\b', s)
+    datas = re.findall(r'cemig efetuara\s*,\s*no dia\s+' + DATA, s)
+    cabecalho = re.search(r'por acao.{0,120}?\bon/pn\s*\(r\$\)', s)
+    if IDENT not in s or 'aviso aos acionistas' not in s or not titulo or len(datas) != 1 or not cabecalho:
+        return None
+    numero = r'(\d{1,5},\d{1,14})'
+    linha = re.compile(r'(dividendo[s]?|jscp|jcp)\s+' + (DATA + r'\s+') * 3 + numero + r'\s+\d[\d.]*')
+    tabela = re.search(r'\btotal\s+' + numero + r'\s+\d[\d.]*', s[cabecalho.end():])
+    if not tabela:
+        return None
+    corpo = s[cabecalho.end():cabecalho.end() + tabela.start()]
+    encontros = list(linha.finditer(corpo))
+    if not encontros or corpo[encontros[-1].end():].strip() or any(
+        corpo[x.end():y.start()].strip() for x,y in zip(encontros,encontros[1:])
+    ):
+        return None
+    try:
+        pagamento = dia(datas[0])
+        if pagamento < publicado:
+            return None
+        eventos = {}
+        total = Decimal(0)
+        for e in encontros:
+            tipo, aprovacao, base, data_ex, valor = e.groups()
+            tipo = 'Dividendo' if tipo.startswith('dividendo') else 'JCP'
+            aprovado, base, data_ex = map(dia, (aprovacao, base, data_ex))
+            bruto = Decimal(valor.replace(',','.'))
+            chave = tipo, base
+            if chave in eventos or bruto <= 0 or not aprovado <= base < data_ex <= publicado:
+                return None
+            total += bruto
+            eventos[chave] = dict(ticker='CMIG4', tipo=tipo, aprovadoEm=aprovado, dataCom=base,
+                                  dataExRi=data_ex, pagamento=pagamento, valorPorAcao=float(bruto), fonteRi=fonte)
+        # O total publicado pode arredondar independentemente das linhas.
+        if abs(total - Decimal(tabela[1].replace(',','.'))) > Decimal('0.00000001'):
+            return None
+        return int(titulo[1]), eventos
+    except ValueError:
+        return None
+
+
 class OrigemCemig(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, novo):
         u = urlsplit(novo)
@@ -174,9 +218,11 @@ def coletar_cemig(hoje, baixar=baixar_cemig, extrair=texto_pdf):
             estado = 'indisponivel'
     por_chave = {}
     bloqueados = set()
+    confirmados = {}
     for n in sorted(fontes.values(),key=lambda x:(x['data'],x['url'])):
         t = n['titulo']
-        if not re.search(r'declara|retifica|republica|corrige',t):
+        pagamento_parcela = bool(re.search(r'pagamento da [12]a parcela dos proventos', t))
+        if not (pagamento_parcela or re.search(r'declara|retifica|republica|corrige',t)):
             continue
         corrigido = bool(re.search(r'retifica|republica|corrige',t))
         try:
@@ -184,6 +230,13 @@ def coletar_cemig(hoje, baixar=baixar_cemig, extrair=texto_pdf):
                 txt = extrair(baixar(n['url'],3_000_000))
             except Exception:
                 txt = extrair(baixar(n['origem'],3_000_000))
+            if pagamento_parcela:
+                pagamento = aviso_pagamento(txt,n['data'],n['url'])
+                if not pagamento:
+                    raise ValueError('Quadro de pagamento fora do modelo conhecido.')
+                parcela, eventos = pagamento
+                confirmados.update({(chave,parcela):evento for chave,evento in eventos.items()})
+                continue
             a = aviso(txt,n['data'],n['url'],corrigido)
             if not a:
                 raise ValueError('Aviso fora do modelo conhecido.')
@@ -203,8 +256,23 @@ def coletar_cemig(hoje, baixar=baixar_cemig, extrair=texto_pdf):
             por_chave[chave] = a
             if corrigido:
                 bloqueados.discard(chave)
-    return {'fonte':{'estado':estado,'url':FONTE_CEMIG,'consultadoEm':hoje if fontes else None,'cobertura':'declaracoes-em-layout-reconhecido'},
-            'eventos':[e for k,a in por_chave.items() if k not in bloqueados
-                       for e in a['eventos'] if e['pagamento'] >= hoje],
-            'prazos':[e for k,a in por_chave.items() if k not in bloqueados
-                      for e in a['prazos'] if e['limite'] >= hoje]}
+    eventos = {}
+    prazos = []
+    for k,a in por_chave.items():
+        if k in bloqueados:
+            continue
+        for e in a['eventos']:
+            if e['pagamento'] >= hoje:
+                eventos[k,e['pagamento']] = e
+        for e in a['prazos']:
+            confirmado = confirmados.get((k,e['parcela']))
+            mesmo_credito = confirmado and confirmado['dataExRi'] == e['dataExRi'] and (
+                date.fromisoformat(e['limite'])-date.fromisoformat(confirmado['pagamento'])).days in range(32)
+            if e['limite'] >= hoje and not mesmo_credito:
+                prazos.append(e)
+    for (k,_),e in confirmados.items():
+        if k not in bloqueados and e['pagamento'] >= hoje:
+            eventos[k,e['pagamento']] = e
+    return {'fonte':{'estado':estado,'url':FONTE_CEMIG,'consultadoEm':hoje if fontes else None,
+                     'cobertura':'declaracoes-e-pagamentos-em-layout-reconhecido'},
+            'eventos':list(eventos.values()), 'prazos':prazos}
