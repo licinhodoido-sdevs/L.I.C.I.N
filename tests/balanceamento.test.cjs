@@ -43,3 +43,13 @@ test('as metas em centavos distribuem todo o patrimônio mesmo com arredondament
   assert.deepEqual(linhas.map(linha => linha.alvo), [2, 1, 0, 0]);
   assert.equal(linhas.reduce((soma, linha) => soma + linha.diferenca, 0), 0);
 });
+
+test('CDBs marcados como caixa tático entram uma vez e substituem o saldo manual do caixa',()=>{
+  const {total,linhas,caixaPeloCdb}=resumir({acoes:1000,renda_fixa:500,caixa_aplicado:500,btc:0},
+    {...padrao,saldo_caixa:50_000});
+  assert.equal(total,200_000);
+  assert.equal(caixaPeloCdb,true);
+  assert.equal(linhas[1].valor,50_000);
+  assert.equal(linhas[3].valor,50_000);
+  assert.equal(linhas[3].atual,.25);
+});

@@ -47,3 +47,15 @@ test("recusa valores e datas inválidas, casos fora do escopo e anos não verifi
   assert.throws(() => calcular(lote(0)), /primeiro dia/);
   assert.equal(calcular(lote(181, { vencimento: "2026-11-30" })).ir, 20);
 });
+
+test('finalidade muda o agrupamento sem mudar cálculo ou duplicar o patrimônio',()=>{
+  const R=globalThis.LicinRendaFixa;
+  const comum={classe:'renda_fixa',produto:'CDB',emissor:'Banco teste',data:'2026-01-02',
+    principal:500,valorBruto:510,dataValor:'2026-07-02',vencimento:'2026-12-31'};
+  const tatico={...comum,finalidade:'caixa_tatico'};
+  assert.deepEqual(R.calcular(tatico),R.calcular(comum));
+  assert.deepEqual(R.separarSaldos([comum,tatico].map(operacao=>({operacao,calculo:R.calcular(operacao)}))),
+    {total:1020,renda_fixa:510,caixa_aplicado:510});
+  assert.equal(R.separarSaldos([{operacao:comum,calculo:R.calcular(comum)}]).caixa_aplicado,null);
+  assert.equal(R.rotulo(tatico),'Caixa tático');
+});

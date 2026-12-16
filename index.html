@@ -23,12 +23,12 @@
   <script src="carteira.js?v=0.0.34" defer></script>
   <script src="proventos-publicos.js?v=0.0.34" defer></script>
   <script src="recebidos.js?v=0.0.34" defer></script>
-  <script src="exportacao-anual.js?v=0.0.34" defer></script>
+  <script src="exportacao-anual.js?v=0.0.43" defer></script>
   <script src="renda-proventos.js?v=0.0.34" defer></script>
   <script src="avisos.js?v=0.0.39" defer></script>
   <script src="taca.js" defer></script>
   <script src="projeto.js?v=0.0.34" defer></script>
-  <script src="renda-fixa.js" defer></script>
+  <script src="renda-fixa.js?v=0.0.43" defer></script>
   <script src="mercado.js?v=0.0.34" defer></script>
   <script src="historico-mercado.js?v=0.0.34" defer></script>
   <script src="historico-ibov.js?v=0.0.34" defer></script>
@@ -48,7 +48,7 @@
   <script src="fluxo-mensal.js?v=0.0.34" defer></script>
   <script src="cripto.js?v=0.0.38" defer></script>
   <script src="patrimonio-dia.js?v=0.0.38" defer></script>
-  <script src="balanceamento.js?v=0.0.34" defer></script>
+  <script src="balanceamento.js?v=0.0.43" defer></script>
   <script src="fiscal-acoes.js?v=0.0.34" defer></script>
   <script src="imposto-vendas.js?v=0.0.42" defer></script>
   <script src="relatorio-ir-anual.js?v=0.0.34" defer></script>
@@ -64,7 +64,7 @@
   <script src="recuperar.js?v=0.0.34" defer></script>
   <script src="concentracao.js?v=0.0.40" defer></script>
   <script src="eventos-visuais.js?v=0.0.41" defer></script>
-  <script src="app.js?v=0.0.42" defer></script>
+  <script src="app.js?v=0.0.43" defer></script>
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -111,7 +111,7 @@
           <button type="button" class="icon-btn sino" id="sino" title="Notificações de proventos" aria-label="Notificações de proventos" aria-haspopup="dialog"><svg><use href="#i-bell"/></svg><span id="contador" hidden></span></button>
           <button type="button" class="btn principal" data-novo><svg><use href="#i-plus"/></svg>Novo lançamento</button>
         </div>
-        <span class="versao" aria-label="Versão 0.0.42">v0.0.42</span>
+        <span class="versao" aria-label="Versão 0.0.43">v0.0.43</span>
       </header>
       <main id="conteudo">
         <section id="carteira-entrada" aria-labelledby="titulo-entrada">
@@ -236,7 +236,7 @@
                 <legend>Saldos informados por você</legend>
                 <p class="subtexto">Preencha só os saldos que o app não busca sozinho. Use R$ 0 se não tiver saldo; campo vazio significa não informado.</p>
                 <label>Valor do Bitcoin que você já tem (R$)<input name="saldo_btc" type="number" inputmode="decimal" min="0" max="999999999999.99" step=".01"></label>
-                <label>Dinheiro reservado para investir (R$)<input name="saldo_caixa" type="number" inputmode="decimal" min="0" max="999999999999.99" step=".01"></label>
+                <label>Dinheiro reservado para investir (R$)<input name="saldo_caixa" type="number" inputmode="decimal" min="0" max="999999999999.99" step=".01"><small>Não é somado quando você cadastra um CDB como Caixa tático.</small></label>
                 <label>Valor total das suas ações (R$, opcional)<input aria-describedby="saldo-acoes-ajuda" name="saldo_acoes" type="number" inputmode="decimal" min="0" max="999999999999.99" step=".01"><small id="saldo-acoes-ajuda">Só é usado se faltar cotação para calcular sua carteira. Se as cotações aparecem, deixe em branco.</small></label>
               </fieldset>
               <p class="subtexto" id="status-balanceamento" role="status"></p>
@@ -448,6 +448,7 @@
         <button type="button" class="btn principal" id="abrir-lancamento-cripto">Novo lançamento de cripto</button>
       </fieldset>
       <fieldset class="form-grade" data-classe="renda_fixa" hidden disabled>
+        <label>Como mostrar no app <select name="finalidadeCdb"><option value="normal">CDB normal</option><option value="caixa_tatico">Caixa tático (CDB)</option></select><small>Para separar as duas finalidades, registre cada aplicação uma única vez.</small></label>
         <label>Emissor<input name="emissor" maxlength="160" required></label>
         <label>Data da aplicação<input name="aplicacaoData" type="date" required></label>
         <label>Valor aplicado (R$)<input name="principal" type="number" min="0.01" max="100000000000" step="0.01" required></label>
