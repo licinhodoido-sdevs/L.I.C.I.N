@@ -116,12 +116,18 @@
     iframe.title = 'Gráfico do Ibovespa no dia via TradingView';
     iframe.referrerPolicy = 'no-referrer';
     iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
+    // A versão mini pode ficar reduzida dentro do iframe; o comparador de símbolo
+    // suporta ocupar o contêiner e mantém a leitura da cotação sobre a linha.
     const config = {
-      symbol: 'BMFBOVESPA:IBOV', dateRange: '1D', locale: 'br', autosize: true, width: '100%', height: '100%',
-      chartOnly: true, noTimeScale: false, colorTheme: document.documentElement.dataset.tema === 'claro' ? 'light' : 'dark',
-      isTransparent: false, trendLineColor: '#e0bb61', underLineColor: '#e0bb6133',
+      symbols: [['Ibovespa', 'BMFBOVESPA:IBOV|1D']], dateRanges: ['1d|5'],
+      autosize: true, width: '100%', height: '100%',
+      chartOnly: true, hideDateRanges: true, hideMarketStatus: true, hideSymbolLogo: true,
+      showVolume: false, showMA: false, noTimeScale: false, timeHoursFormat: '24-hours',
+      valuesTracking: '1', changeMode: 'price-only', scaleMode: 'Normal', chartType: 'area',
+      colorTheme: document.documentElement.dataset.tema === 'claro' ? 'light' : 'dark',
+      lineColor: '#e0bb61', topColor: 'rgba(224, 187, 97, 0.2)', bottomColor: 'rgba(224, 187, 97, 0.02)',
     };
-    const url = new URL('https://www.tradingview-widget.com/embed-widget/mini-symbol-overview/?locale=br');
+    const url = new URL('https://www.tradingview-widget.com/embed-widget/symbol-overview/?locale=br');
     url.hash = encodeURIComponent(JSON.stringify(config));
     iframe.src = url.href;
     return iframe;
@@ -182,7 +188,7 @@
           credito.rel = 'noopener noreferrer';
           saida.replaceChildren(widgetIbov(), credito);
         }
-        nota.textContent = 'Dados da B3 com atraso de 15 minutos. Horários do gráfico em UTC.';
+        nota.textContent = 'Dados da B3 com atraso de 15 minutos.';
         mostrarFonte({ nome: 'TradingView · Ibovespa', url: linkIbov });
         return;
       }

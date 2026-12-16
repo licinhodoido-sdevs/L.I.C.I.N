@@ -10,3 +10,15 @@ test('Tudo começa no primeiro mês registrado e Ano filtra pelo calendário',()
  assert.equal(selecionarPeriodo(s,'2022').length,1);
  assert.deepEqual(selecionarPeriodo(s,'2021'),[]);
 });
+
+test('variação do custo compara datas em ordem cronológica, não ordem dos cliques',()=>{
+ const janeiro={data:'2026-01-31',valor:500};
+ const fevereiro={data:'2026-02-28',valor:625};
+ const marco={data:'2026-03-31',valor:450};
+ assert.deepEqual(LicinGrafico.variacaoCusto(fevereiro,janeiro),{diferenca:125,percentual:25});
+ assert.deepEqual(LicinGrafico.variacaoCusto(janeiro,marco),{diferenca:-50,percentual:-10});
+});
+test('variação do custo não inventa percentual quando o saldo inicial é zero',()=>{
+ assert.deepEqual(LicinGrafico.variacaoCusto({data:'2026-01-31',valor:0},{data:'2026-02-28',valor:50}),{diferenca:50,percentual:null});
+ assert.deepEqual(LicinGrafico.variacaoCusto({data:'2026-01-31',valor:50},{data:'2026-02-28',valor:50}),{diferenca:0,percentual:0});
+});

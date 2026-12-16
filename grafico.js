@@ -24,8 +24,16 @@
     return serie.slice(-(Number.isInteger(periodo)&&periodo>0 ? periodo : 12));
   }
 
+  function variacaoCusto(a, b) {
+    const [inicio, fim] = a.data <= b.data ? [a, b] : [b, a];
+    const diferenca = fim.valor - inicio.valor;
+    return { diferenca, percentual: inicio.valor > 0 ? diferenca / inicio.valor * 100 : null };
+  }
+
   const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
   const decimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+  const moedaComSinal = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', signDisplay: 'exceptZero' });
+  const percentualComSinal = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 2, signDisplay: 'exceptZero' });
   const dataBR = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
   function grafico(elemento, historicoMensal, periodo) {
@@ -56,7 +64,9 @@
     const linha = pontos.map(p => `${p.x},${p.y}`).join(' ');
     const area = `${pontos[0].x},${base} ${linha} ${pontos.at(-1).x},${base}`;
     const passo = Math.max(1, Math.ceil(janela.length / Math.max(3, Math.floor((largura-60)/64))));
+    const instrucao = 'Selecione dois pontos para comparar o custo.';
     elemento.innerHTML = `
+      ${pontos.length > 1 ? `<div class="grafico-variacao" data-variacao-custo role="status">${instrucao}</div>` : ''}
       <svg viewBox="0 0 ${largura} ${altura}" style="height:${altura}px" role="group" aria-label="Custo em carteira por mês">
         <defs><linearGradient id="sombra-grafico" x2="0" y2="1" gradientUnits="objectBoundingBox">
           <stop offset="0%" stop-color="var(--destaque-vinho)" stop-opacity=".26"/>
@@ -68,7 +78,7 @@
         ${pontos.map(({ x, y, data, mes, valor }, indice) => {
           const descricao = `${dataBR.format(new Date(data))} · ${moeda.format(valor)}`;
           const rotulo = indice % passo === (janela.length - 1) % passo;
-          return `<g tabindex="0" role="img" aria-label="${descricao}" data-ponto="${descricao}">
+          return `<g tabindex="0" role="button" aria-pressed="false" aria-label="${descricao}" data-ponto="${descricao}">
             <line x1="${x}" x2="${x}" y1="10" y2="${base}" stroke="transparent" stroke-width="18"/>
             <circle cx="${x}" cy="${y}" r="2.7" fill="var(--destaque-vinho)"/>
             <circle cx="${x}" cy="${y}" r="6" fill="var(--panel)" stroke="var(--destaque-vinho)" opacity="0" pointer-events="none"/>
@@ -78,7 +88,30 @@
       </svg>
       <span class="grafico-ponto-balao" data-grafico-balao aria-hidden="true" hidden></span>`;
     const balao = elemento.querySelector('[data-grafico-balao]');
-    let fixado = null, ativo = null;
+    const resumo = elemento.querySelector('[data-variacao-custo]');
+    const botoes = [...elemento.querySelectorAll('[data-ponto]')];
+    let fixado = null, ativo = null, selecao = [];
+    function aplicarSelecao(indices) {
+      for (const i of selecao) botoes[i].setAttribute('aria-pressed', 'false');
+      selecao = indices;
+      for (const i of selecao) botoes[i].setAttribute('aria-pressed', 'true');
+      if (!resumo) return;
+      resumo.removeAttribute('data-sentido');
+      if (!selecao.length) { resumo.textContent = instrucao; return; }
+      if (selecao.length === 1) { resumo.textContent = 'Selecione outro ponto.'; return; }
+      const { diferenca, percentual } = variacaoCusto(pontos[selecao[0]], pontos[selecao[1]]);
+      const taxa = percentual === null ? '' : ' · ' + percentualComSinal.format(percentual / 100);
+      resumo.textContent = 'Variação do custo: ' + moedaComSinal.format(diferenca) + taxa;
+      resumo.dataset.sentido = diferenca > 0 ? 'alta' : diferenca < 0 ? 'queda' : 'estavel';
+    }
+    function selecionar(ponto, indice) {
+      fixado = ponto;
+      if (resumo) {
+        if (selecao.length !== 1) aplicarSelecao([indice]);
+        else if (selecao[0] !== indice) aplicarSelecao([selecao[0], indice]);
+      }
+      mostrar(ponto);
+    }
     function mostrar(ponto) {
       if (ativo) ativo.removeAttribute('data-ponto-ativo');
       ativo = ponto;
@@ -96,18 +129,18 @@
       balao.style.top = Math.max(2, cima >= 2 ? cima : Math.min(y + 10, caixa.height - bh - 2)) + 'px';
       ponto.setAttribute('data-ponto-ativo', '');
     }
-    for (const ponto of elemento.querySelectorAll('[data-ponto]')) {
+    for (const [indice, ponto] of botoes.entries()) {
       ponto.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') mostrar(ponto); });
       ponto.addEventListener('focus', () => mostrar(ponto));
       ponto.addEventListener('pointerleave', () => mostrar(document.activeElement === ponto ? ponto : fixado));
       ponto.addEventListener('blur', () => mostrar(fixado));
-      ponto.addEventListener('click', () => { fixado = ponto; mostrar(ponto); });
+      ponto.addEventListener('click', () => selecionar(ponto, indice));
       ponto.addEventListener('keydown', e => {
-        if (e.key === 'Escape') { fixado = null; mostrar(null); }
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fixado = ponto; mostrar(ponto); }
+        if (e.key === 'Escape') { fixado = null; aplicarSelecao([]); mostrar(null); }
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selecionar(ponto, indice); }
       });
     }
   }
 
-  globalThis.LicinGrafico = { serie, grafico, selecionarPeriodo };
+  globalThis.LicinGrafico = { serie, grafico, selecionarPeriodo, variacaoCusto };
 })();

@@ -162,7 +162,13 @@ main { max-width: 1520px; margin: 0 auto; padding: 31px clamp(18px, 3.4vw, 54px)
 #grafico g[data-ponto]:focus circle:last-of-type, #grafico g[data-ponto]:hover circle:last-of-type { opacity: 1; }
 #grafico:has(> [data-grafico-balao]) { min-height: 0; }
 .grafico-ponto-balao { position: absolute; z-index: 2; pointer-events: none; max-width: calc(100% - 4px); padding: .36rem .52rem; border: 1px solid var(--line); border-radius: .4rem; background: var(--panel); color: var(--ink); font-size: .78rem; line-height: 1.25; box-shadow: 0 3px 12px #0003; }
-#grafico g[data-ponto-ativo] circle:last-of-type { opacity: 1; }
+#grafico g[data-ponto-ativo] circle:last-of-type,
+#grafico g[aria-pressed="true"] circle:last-of-type { opacity: 1; }
+#grafico g[aria-pressed="true"] circle:last-of-type { stroke-width: 2; }
+.grafico-variacao { min-height: 2.4em; margin-top: 2px; color: var(--texto-secundario,var(--muted)); font-size: .79rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.grafico-variacao[data-sentido] { color: var(--ink); font-weight: 650; }
+.grafico-variacao[data-sentido="alta"] { color: var(--up); }
+.grafico-variacao[data-sentido="queda"] { color: var(--down); }
 .text-link { display: inline-flex; align-items: center; gap: 6px; color: var(--texto-vinho,var(--destaque-vinho)); font-size: .84rem; font-weight: 600; }
 .text-link svg { width: 15px; height: 15px; }
 .text-link:hover { text-decoration: underline; text-underline-offset: 4px; }
