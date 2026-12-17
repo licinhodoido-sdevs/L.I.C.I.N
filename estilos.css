@@ -330,7 +330,8 @@ dialog::backdrop { background: #120810b0; }
 
 .patrimonio-dados { flex:1; min-width:0; container-type:inline-size; }
 .pat-valor-linha { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 8px; }
-#pat-valor { font-size:clamp(2.25rem, 13cqi, 5rem); font-weight:700; overflow-wrap:anywhere; }
+#pat-valor { font-size:clamp(2.25rem, 13.4cqi, 5.12rem); font-weight:700; overflow-wrap:anywhere; }
+#pat-valor .nv-janela { font: inherit; line-height: 1; }
 #pat-dia { margin-inline-start:auto; }
 .pat-dia { display:inline-flex; align-items:center; gap:4px; padding:.28em .55em; border-radius:9px;
   background:#e8d2d9; border:1px solid #ca9ead; color:#59263f; font-size:.88rem; }

@@ -46,6 +46,42 @@ function saldosHistorico(ops){
     return [m,(v<0n?'-':'')+(n/escala)+'.'+String(n%escala).padStart(8,'0')];
   }));
 }
+// Custo médio da posição aberta: compras aumentam a base; vendas retiram a parte proporcional.
+function custoEmCarteira(ops, linhas) {
+  if(!Array.isArray(ops)||!Array.isArray(linhas))return null;
+  const incertos=new Set(), mapa=new Map();
+  const parse=v=>/^[0-9]{1,12}(?:[.][0-9]{1,8})?$/.test(String(v))?decimas(v):null;
+  for(const o of [...ops].sort((a,b)=>String(a.data).localeCompare(String(b.data)))) {
+    const m=String(o.moeda??'').toLowerCase(), q=parse(o.quantidade);
+    if(!simbolo(m))return null;
+    const p=mapa.get(m)??{q:0n,c:0n};
+    if(q===null||q<=0n){incertos.add(m);continue;}
+    if(o.tipo==='compra'){
+      const v=parse(o.total), f=o.taxas==null?0n:parse(o.taxas);
+      if(v==null||v<=0n||f==null){incertos.add(m);continue;}
+      p.q+=q;p.c+=v+f;
+    } else if(o.tipo==='venda'&&q<=p.q) {
+      const saldo=p.q-q;
+      p.c=saldo===0n?0n:(p.c*saldo+p.q/2n)/p.q;
+      p.q=saldo;
+    } else {incertos.add(m);continue;}
+    mapa.set(m,p);
+  }
+  let custo=0n;
+  for(const pos of linhas){
+    if(!(pos.quantidade>0))continue;
+    const p=mapa.get(pos.moeda);
+    if(!p||incertos.has(pos.moeda)||Math.abs(Number(p.q)/1e8-pos.quantidade)>=0.5e-8)return null;
+    custo+=p.c;
+  }
+  return Number((custo+500000n)/1000000n)/100;
+}
+function resumoTotal({saldoB3,saldoRendaFixa,saldoCripto,custoB3,custoRendaFixa,custoCripto}){
+  const somar=itens=>itens.every(x=>Number.isFinite(x)&&x>=0)?Math.round(itens.reduce((a,b)=>a+b,0)*100)/100:null;
+  const patrimonio=somar([saldoB3,saldoRendaFixa,saldoCripto]);
+  const investido=somar([custoB3,custoRendaFixa,custoCripto]);
+  return {patrimonio,investido,emAberto:patrimonio===null||investido===null?null:Math.round((patrimonio-investido)*100)/100};
+}
 function combinarSaldos(manuais,saldos){
   return Object.fromEntries([
     ...ativos.map(m=>[m,manuais[m]]),
@@ -67,7 +103,7 @@ function montarHistorico({painel,ler,salvar,aoMudar}){
       const t=tabela.insertRow();
       for(const v of [o.data.split('-').reverse().join('/'),o.moeda,o.tipo==='venda'?'Venda':'Compra',quant.format(Number(o.quantidade)),valor.format(Number(o.preco)),valor.format(Number(o.total)),o.taxas==null?'Não informadas':valor.format(Number(o.taxas))])t.insertCell().textContent=v;
     }
-    aoMudar(saldos);
+    aoMudar(saldos,carregado?operacoes.slice():null);
   }
   async function atualizar(atual){
     const ops=await ler();
@@ -134,7 +170,7 @@ function montar({painel,form,corpo,status,ler,salvar,emBitcoin}){
         else row.cells[n+2].textContent=valores[n];
       }
     }
-    emBitcoin(linhas[0].valor,linhas.some(p=>p.quantidade>0&&p.valor==null)?null:linhas.reduce((t,p)=>t+(p.valor??0),0));
+    emBitcoin(linhas[0].valor,linhas.some(p=>p.quantidade>0&&p.valor==null)?null:linhas.reduce((t,p)=>t+(p.valor??0),0),linhas);
   }
   async function consultar(){
     if(!conta||!navigator.onLine||document.hidden||carregando||Date.now()-quando<55000)return;
@@ -194,6 +230,6 @@ function montar({painel,form,corpo,status,ler,salvar,emBitcoin}){
   }
   return {conectar,consultar,definirSaldos,definirCotacoesDia,saldosManuaisSemHistorico};
 }
-const api=Object.freeze({cotacoes,posicoes,montar,validarOperacao,saldosHistorico,combinarSaldos,montarHistorico});
+const api=Object.freeze({cotacoes,posicoes,montar,validarOperacao,saldosHistorico,combinarSaldos,montarHistorico,custoEmCarteira,resumoTotal});
 if(typeof module==='object'&&module.exports)module.exports=api;else raiz.LicinCripto=api;
 })(globalThis);

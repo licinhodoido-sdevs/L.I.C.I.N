@@ -35,6 +35,19 @@
     mudou.forEach((x,i)=>Object.assign(x,{espera:i*duracao,duracao}));
     return fim;
   }
+  function janelaFixa(doc,valor){
+    const janela=doc.createElement('span'); janela.className='nv-janela';
+    janela.textContent=valor;
+    return janela;
+  }
+  function assentar(el,texto){
+    if(el.id!=='pat-valor'||!/[0-9]/.test(texto)){el.textContent=texto;return;}
+    const doc=el.ownerDocument;
+    const leitor=doc.createElement('span'); leitor.className='nv-acessivel'; leitor.textContent=texto;
+    const visual=doc.createElement('span'); visual.className='nv-visual'; visual.setAttribute('aria-hidden','true');
+    for(const letra of texto) visual.append(digito.test(letra)?janelaFixa(doc,letra):letra);
+    el.replaceChildren(leitor,visual);
+  }
   function mostrar(el,texto){
     if(!el)return;
     texto=String(texto);
@@ -48,19 +61,19 @@
     const item={texto,rolos:[],timer:null};
     estado.set(el,item);
     const doc=el.ownerDocument;
-    if(de===texto&& !antes)return;
+    if(de===texto&& !antes){if(el.id==='pat-valor')assentar(el,texto);return;}
     const plano=planejar(de,texto);
     if(!plano.some(p=>p.duracao)||doc.hidden||!el.getClientRects().length||
        raiz.matchMedia?.('(prefers-reduced-motion: reduce)').matches||
        typeof el.animate!=='function'){
-      el.textContent=texto;return;
+      assentar(el,texto);return;
     }
     const novo=doc.createElement('span'); novo.className='nv-acessivel';novo.textContent=texto;
     const visual=doc.createElement('span');visual.className='nv-visual';visual.setAttribute('aria-hidden','true');
     el.replaceChildren(novo,visual);
     let total=0;
     for(const p of plano){
-      if(!p.duracao){visual.append(p.valor);continue;}
+      if(!p.duracao){visual.append(el.id==='pat-valor'&&digito.test(p.valor)?janelaFixa(doc,p.valor):p.valor);continue;}
       const janela=doc.createElement('span');janela.className='nv-janela';
       const faixa=doc.createElement('span');faixa.className='nv-faixa';
       const cai=p.direcao==='baixo';
@@ -75,7 +88,7 @@
     }
     item.timer=setTimeout(()=>{
       if(estado.get(el)!==item)return;
-      el.textContent=texto;
+      assentar(el,texto);
       item.rolos.forEach(a=>a.cancel());item.rolos=[];
     },total+30);
   }
