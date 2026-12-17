@@ -31,7 +31,7 @@
   let consultaProventos = 0;
   let focoFichaEmpresa = false;
   let valorBitcoin = null;
-  let saldoCriptoTotal = 0;
+  let saldoCriptoTotal = 0, operacoesCriptoResumo=null, posicoesCriptoResumo=[];
   let cotacoesDiaCripto={}, consultaDiaCripto={chave:'',quando:0,pendente:false};
 
   let informesNovidades = [], proventosNovidades = [], novidadesParciais = false;
@@ -162,19 +162,21 @@
   const cripto = LicinCripto.montar({
     painel:$('painel-cripto'),form:$('form-cripto'),corpo:$('posicoes-cripto'),status:$('status-cripto'),
     ler:nuvem.lerCripto,salvar:nuvem.salvarCripto,
-    emBitcoin(saldo,totalCripto) {
+    emBitcoin(saldo,totalCripto,linhas) {
       valorBitcoin=saldo;
       saldoCriptoTotal=totalCripto;
-      const {valor,posicoes}=carteiraAtual();
-      const saldos=LicinRendaFixa.separarSaldos(dados.rendaFixa.map(operacao=>({operacao,calculo:LicinRendaFixa.calcular(operacao)})));
+      posicoesCriptoResumo=linhas;
+      const carteira=carteiraAtual(), {valor,posicoes}=carteira;
+      const cdbs=dados.rendaFixa.map(operacao=>({operacao,calculo:LicinRendaFixa.calcular(operacao)}));
+      const saldos=LicinRendaFixa.separarSaldos(cdbs);
       balanceamento.atualizar({acoes:valor,renda_fixa:saldos.renda_fixa,caixa_aplicado:saldos.caixa_aplicado,btc:valorBitcoin});
-      atualizarPatrimonio(valor,saldos.total,posicoes.filter(p=>p.quantidade>0).length,dados.rendaFixa.length);
+      mostrarResumoCompleto(carteira,posicoes.filter(p=>p.quantidade>0),cdbs,saldos.total);
       consultarDiaCripto();
     },
   });
 
   const historicoCripto = LicinCripto.montarHistorico({
-    painel:$('historico-cripto'),ler:nuvem.lerHistoricoCripto,salvar:nuvem.salvarOperacaoCripto,aoMudar(saldos){cripto.definirSaldos(saldos);if(comparar)atualizarGrafico();},
+    painel:$('historico-cripto'),ler:nuvem.lerHistoricoCripto,salvar:nuvem.salvarOperacaoCripto,aoMudar(saldos,ops){operacoesCriptoResumo=ops;cripto.definirSaldos(saldos);if(comparar)atualizarGrafico();},
   });
 
   const impostoCripto = LicinImpostoCripto.montar({
@@ -399,7 +401,8 @@
     const elemento = $(id);
     const taxa = LicinCarteira.taxaSobreCusto(lucro, custo);
     elemento.className = classeSinal(taxa);
-    elemento.textContent = valor(taxa, percentualSinal);
+    if(id==='pat-aberto-percentual')LicinNumerosVivos.mostrar(elemento,valor(taxa,percentualSinal));
+    else elemento.textContent = valor(taxa, percentualSinal);
     elemento.hidden = ocultarSemBase && taxa === null;
   }
 
@@ -567,18 +570,27 @@
        `${nB3} ${nB3===1?'ativo':'ativos'} da B3 · ${nCdb} ${nCdb===1?'aplicação':'aplicações'}${saldoCriptoTotal>0?' · inclui criptomoedas':''}`;
     LicinTaca.render($('taca-marca'),patrimonio??0);
   }
+  function mostrarResumoCompleto(carteira,posicoes,cdbs,saldoRendaFixa){
+    const custoCripto=LicinCripto.custoEmCarteira(operacoesCriptoResumo,posicoesCriptoResumo);
+    const {investido,emAberto}=LicinCripto.resumoTotal({
+      saldoB3:carteira.valor,saldoRendaFixa,saldoCripto:saldoCriptoTotal,
+      custoB3:carteira.custo,
+      custoRendaFixa:cdbs.reduce((total,p)=>total+p.calculo.principal,0),custoCripto,
+    });
+    atualizarPatrimonio(carteira.valor,saldoRendaFixa,posicoes.length,cdbs.length);
+    LicinNumerosVivos.mostrar($('res-custo'),valor(investido));
+    preencherResultado('res-aberto',emAberto);
+    preencherPercentualSobreCusto('pat-aberto-percentual',emAberto,investido);
+    $('res-aberto-escopo').textContent=investido==null?'Custo de parte da carteira indisponível':
+      emAberto==null?'Aguardando cotações da carteira inteira':'Carteira inteira, incluindo criptomoedas';
+  }
   function mostrarValores(carteira, posicoes, cdbs) {
     const custoTotal = carteira.custo + cdbs.reduce((total, p) => total + p.calculo.principal, 0);
     const saldosCdb = LicinRendaFixa.separarSaldos(cdbs);
     oportunidades.atualizar({ ativa:nuvem.conectado,posicoes,acoes:dados.acoes });
     balanceamento.atualizar({ acoes:carteira.valor,renda_fixa:saldosCdb.renda_fixa,caixa_aplicado:saldosCdb.caixa_aplicado,btc:valorBitcoin });
-    const rendimentoCdb = cdbs.reduce((total, p) => total + p.calculo.rendimento, 0);
-    atualizarPatrimonio(carteira.valor,saldosCdb.total,posicoes.length,cdbs.length);
-    $('res-custo').textContent = valor(custoTotal);
+    mostrarResumoCompleto(carteira,posicoes,cdbs,saldosCdb.total);
     $('aviso-custos-b3').hidden = !temCustosPendentes();
-    const lucroEmAberto = carteira.naoRealizado == null ? null : carteira.naoRealizado + rendimentoCdb;
-    preencherResultado('res-aberto', lucroEmAberto);
-    preencherPercentualSobreCusto('pat-aberto-percentual', lucroEmAberto, custoTotal);
     preencherResultado('res-vendas', carteira.realizado);
     preencherPercentualSobreCusto('res-vendas-percentual', carteira.realizado, carteira.custoVendido, true);
     return custoTotal;
