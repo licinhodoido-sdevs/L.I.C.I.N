@@ -10,15 +10,6 @@
       "valorPorAcao": 0.36
     },
     {
-      "dataCom": "2026-12-10",
-      "dataExRi": "2026-12-11",
-      "fonteRi": "https://ri.isaenergiabrasil.com.br/pt/informacoes-financeiras/remuneracao-aos-acionistas",
-      "pagamento": "2026-12-22",
-      "ticker": "ISAE4",
-      "tipo": "JCP",
-      "valorPorAcao": 0.302575
-    },
-    {
       "dataCom": "2027-01-28",
       "dataExRi": "2027-01-29",
       "fonteRi": "https://ri.isaenergiabrasil.com.br/pt/informacoes-financeiras/remuneracao-aos-acionistas",
@@ -282,54 +273,54 @@
   ],
   "fontes": {
     "BBAS3": {
-      "consultadoEm": "2026-12-22",
+      "consultadoEm": "2026-12-23",
       "estado": "ok",
       "url": "https://ri.bb.com.br/"
     },
     "BBSE3": {
-      "consultadoEm": "2026-12-22",
+      "consultadoEm": "2026-12-23",
       "estado": "ok",
       "url": "https://www.bbseguridaderi.com.br/servicos-aos-acionistas/dividendos-e-recompras"
     },
     "CMIG3": {
       "cobertura": "declaracoes-e-pagamentos-em-layout-reconhecido",
-      "consultadoEm": "2026-12-22",
+      "consultadoEm": "2026-12-23",
       "estado": "parcial",
       "url": "https://ri.cemig.com.br/divulgacao-e-resultados/avisos-comunicados-e-fatos-relevantes"
     },
     "CMIG4": {
       "cobertura": "declaracoes-e-pagamentos-em-layout-reconhecido",
-      "consultadoEm": "2026-12-22",
+      "consultadoEm": "2026-12-23",
       "estado": "parcial",
       "url": "https://ri.cemig.com.br/divulgacao-e-resultados/avisos-comunicados-e-fatos-relevantes"
     },
     "CXSE3": {
-      "consultadoEm": "2026-12-22",
+      "consultadoEm": "2026-12-23",
       "estado": "ok",
       "url": "https://www.ri.caixaseguridade.com.br/informacoes-aos-investidores/historico-de-dividendos-2/"
     },
     "ISAE4": {
-      "consultadoEm": "2026-12-22",
+      "consultadoEm": "2026-12-23",
       "estado": "ok",
       "url": "https://ri.isaenergiabrasil.com.br/pt/informacoes-financeiras/remuneracao-aos-acionistas"
     },
     "ITUB4": {
-      "consultadoEm": "2026-12-22",
+      "consultadoEm": "2026-12-23",
       "estado": "ok",
       "url": "https://migr-itau.mz-customers.com/relacoes-com-investidores/informacoes-ao-mercado/dividendos-e-jcp/"
     },
     "TAEE11": {
-      "consultadoEm": "2026-12-22",
+      "consultadoEm": "2026-12-23",
       "estado": "parcial",
       "url": "https://ri.taesa.com.br/informacoes-financeiras/dividendos/"
     },
     "TAEE3": {
-      "consultadoEm": "2026-12-22",
+      "consultadoEm": "2026-12-23",
       "estado": "parcial",
       "url": "https://ri.taesa.com.br/informacoes-financeiras/dividendos/"
     },
     "TAEE4": {
-      "consultadoEm": "2026-12-22",
+      "consultadoEm": "2026-12-23",
       "estado": "parcial",
       "url": "https://ri.taesa.com.br/informacoes-financeiras/dividendos/"
     }
