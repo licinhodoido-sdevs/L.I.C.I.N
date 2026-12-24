@@ -1,0 +1,4 @@
+# CDB: correção e aportes por Porquinho
+Objetivo: um cartão por investimento, sem transformar novos aportes em rendimento. Manter lançamentos e auditoria; nenhuma migração automática de dados reais.
+Abordagem: manter os registros originais; abrir edição autenticada para CDB com trilha anterior/novo e trava contra concorrência. Em etapa separada, associar lotes a um identificador explícito de Porquinho (não agrupar por banco). Cada aporte tem data e principal; saldo confirmado do extrato e resgates são eventos distintos. Não deduzir impostos por lote se o extrato só trouxer valor consolidado sem base suficiente.
+Interface: Editar (corrigir cadastro), Novo aporte, Atualizar saldo, Resgatar. Manter identidade vinho e histórico. Usar somente dados fictícios em testes; nada de produção ou publicação nesta cópia.

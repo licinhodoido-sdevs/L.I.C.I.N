@@ -28,6 +28,8 @@
   let tempoMensagem;
   let pendente;
   let edicao = null;
+  let cdbMovimento = null;
+  let cdbGrafico = null;
   let consultaProventos = 0;
   let focoFichaEmpresa = false;
   let valorBitcoin = null;
@@ -92,6 +94,9 @@
         edicao = null;
         $('operacao').close();
         $('form-operacao').reset();
+        cdbMovimento=null; $('cdb-movimento').close(); $('form-cdb-movimento').reset();
+        cdbGrafico=null; $('cdb-rendimentos').close(); $('grafico-cdb-rendimentos').textContent=''; $('cdb-grafico-estimativa').textContent='';
+        $('cdb-mov-atual').textContent=''; $('cdb-lotes-resgate').replaceChildren();
         $('notificacoes').close();
         $('confirmacao').hidden = true;
         consultaProventos++;
@@ -670,11 +675,12 @@
     $('posicoes').innerHTML = abertas.join('') || '<tr><td data-posicoes-vazias colspan="8">Nenhuma posição em aberto.</td></tr>';
     aplicarColunas();
     $('renda-fixa').innerHTML = cdbs.map(({ operacao, calculo }) => `<tr>
-      <td><strong>${LicinRendaFixa.rotulo(operacao)}</strong><small>${escapeHTML(operacao.emissor)}${LicinRendaFixa.caixaTatico(operacao) ? ' · CDB' : ''}</small></td>
+      <td><strong>${LicinRendaFixa.rotulo(operacao)}</strong><small>${escapeHTML(operacao.emissor)}${LicinRendaFixa.caixaTatico(operacao) ? ' · CDB' : ''}</small>${Number.isFinite(operacao.percentualCdi) ? '<small>' + fracionario.format(operacao.percentualCdi) + '% CDI</small>' : ''}</td>
       <td>${dataBR(operacao.vencimento)}</td><td>${valor(calculo.principal)}</td>
       <td>${valor(calculo.bruto)}<small>Em ${dataBR(operacao.dataValor)}</small></td>
       <td>${valor(calculo.iof)}</td><td>${valor(calculo.ir)}</td><td>${valor(calculo.liquido)}</td>
-    </tr>`).join('') || '<tr><td colspan="7">Nenhuma aplicação registrada.</td></tr>';
+      <td>${operacao.id ? '<button type="button" class="btn" data-editar="' + escapeHTML(operacao.id) + '" aria-label="Editar CDB de ' + escapeHTML(operacao.emissor) + '">Editar</button>' + '<div class="cdb-acoes">'+['aporte','saldo','resgate'].map(tipo=>'<button type="button" class="btn" data-cdb-mov="'+tipo+'" data-cdb-id="'+escapeHTML(operacao.id)+'">'+({aporte:'Novo aporte',saldo:'Atualizar saldo',resgate:'Resgatar'})[tipo]+'</button>').join('')+'<button type="button" class="btn" data-cdb-grafico="'+escapeHTML(operacao.id)+'">Rendimento</button></div>' : '—'}</td>
+    </tr>`).join('') || '<tr><td colspan="8">Nenhuma aplicação registrada.</td></tr>';
 
     const historico = [
       ...dados.acoes.map(op => {
@@ -683,7 +689,7 @@
         return { ...op, nome: op.tipo === 'troca_codigo' ? op.ticker + ' → ' + op.destino : op.ticker,
           tipo: rotulos[op.tipo] ?? 'Evento', quantidade: op.quantidadePosterior ?? op.quantidade, preco: '—' };
       }),
-      ...dados.rendaFixa.map(op => ({ data: op.data, nome: LicinRendaFixa.rotulo(op) + ' · ' + op.emissor, tipo: 'Aplicação', preco: valor(op.principal) })),
+      ...dados.rendaFixa.flatMap(op => LicinRendaFixa.movimentosCdb(op).map(m=>({ ...op,data:m.data,nome: LicinRendaFixa.rotulo(op) + ' · ' + op.emissor, tipo:m.tipo==='resgate'?'Resgate':'Aplicação', preco: valor(m.valorBruto) }))),
       ...dados.proventos.filter(op => diaValido.test(op.dataCom) && ['Dividendo', 'JCP'].includes(op.tipo))
         .map(op => ({ data: op.dataCom, nome: op.ticker, tipo: 'Aviso · ' + op.tipo, preco: valor(op.valorPorAcao, moedaUnitario) })),
     ].reverse().sort((a, b) => b.data.localeCompare(a.data));
@@ -691,7 +697,7 @@
       <td><time datetime="${escapeHTML(op.data)}">${escapeHTML(dataBR(op.data))}</time></td>
       <td><strong>${escapeHTML(op.nome)}</strong></td><td>${escapeHTML(op.tipo)}</td>
       <td>${op.quantidade ? fracionario.format(op.quantidade) : '—'}</td><td>${op.preco}</td><td>${op.taxas === null ? 'Não informada' : valor(op.taxas)}</td>
-      <td>${op.classe === 'acao' && op.id ? '<button type="button" class="btn" data-editar="' + escapeHTML(op.id) + '" aria-label="Editar ' + escapeHTML(op.tipo) + ' de ' + escapeHTML(op.ticker) + '">Editar</button>' : '—'}</td>
+      <td>${['acao','renda_fixa'].includes(op.classe) && op.id ? '<button type="button" class="btn" data-editar="' + escapeHTML(op.id) + '" aria-label="Editar ' + (op.classe === 'renda_fixa' ? 'CDB de ' + escapeHTML(op.emissor) : escapeHTML(op.tipo) + ' de ' + escapeHTML(op.ticker)) + '">Editar</button>' : '—'}</td>
     </tr>`).join('') || '<tr><td colspan="7">Nenhum lançamento registrado.</td></tr>';
     eventosVisuais.atualizar(dados.acoes);
     LicinFluxoMensal.mostrar($('fluxo-mensal'), dados.acoes.filter(op => !eventosAcoes.has(op.tipo)), hoje);
@@ -902,11 +908,53 @@
       ...(dadosForm.get('finalidadeCdb')==='caixa_tatico'?{finalidade:'caixa_tatico'}:{}), emissor: String(dadosForm.get('emissor')).trim(),
       data: dadosForm.get('aplicacaoData'), principal: Number(dadosForm.get('principal')),
       valorBruto: Number(dadosForm.get('valorBruto')), dataValor: dadosForm.get('dataValor'), vencimento: dadosForm.get('vencimento'),
+      ...(dadosForm.get('percentualCdi') !== '' && dadosForm.get('percentualCdi') != null ? {percentualCdi: Number(dadosForm.get('percentualCdi'))} : {}),
     };
+  }
+  let consultaTaxaCdi, taxaCdi = null;
+  function carregarTaxaCdi() {
+    if(consultaTaxaCdi)return consultaTaxaCdi;
+    consultaTaxaCdi=(async()=>{
+      for(const ano of [Number(hoje.slice(0,4)),Number(hoje.slice(0,4))-1]) {
+        const relativo='dados/referencias/'+ano+'.json';
+        const caminhos=location.origin==='https://appassets.androidplatform.net'?
+          ['https://licinhodoido-sdevs.github.io/L.I.C.I.N/'+relativo,relativo]:[relativo];
+        for(const caminho of caminhos){
+          try {
+            const resposta=await fetch(caminho,{credentials:'omit',signal:AbortSignal.timeout(8000)});
+            if(!resposta.ok)continue;
+            const dados=await resposta.json();
+            const taxa=LicinRendaFixa.taxaCdiRecente(dados.cdi,hoje);
+            if(taxa)return taxa;
+          }catch{/* CDI indisponível não impede o lançamento. */}
+        }
+      }
+      return null;
+    })().then(taxa=>{taxaCdi=taxa??false;return taxaCdi;});
+    return consultaTaxaCdi;
+  }
+
+  function previaCdi(dadosForm) {
+    const saida = $('previa-cdi');
+    saida.textContent = '';
+    const percent = Number(dadosForm.get('percentualCdi'));
+    const saldo = dadosForm.get('valorBruto');
+    if (!(percent > 0) || saldo == null || saldo === '') return;
+    if (!consultaTaxaCdi) void carregarTaxaCdi().then(()=>previaCdb());
+    if (!taxaCdi) {
+      saida.textContent = taxaCdi === false ? 'Estimativa CDI indisponível: sem taxa publicada.' : 'Consultando CDI de referência…';
+      return;
+    }
+    const base = {saldoBruto:Number(saldo),percentualCdi:percent,...taxaCdi};
+    const dia = LicinRendaFixa.estimarCdi({...base,diasUteis:1});
+    const mes = LicinRendaFixa.estimarCdi({...base,diasUteis:21});
+    if (!dia || !mes) return;
+    saida.textContent = 'Estimativa bruta (não confirmada) a partir do saldo informado: '+valor(dia.rendimentoEstimado)+' em 1 dia útil; '+valor(mes.rendimentoEstimado)+' em 21 dias úteis. CDI de '+dataBR(taxaCdi.dataTaxa)+' mantido constante no cenário.';
   }
   function previaCdb() {
     if (campos.classe.value !== 'renda_fixa') return;
     const dadosForm = new FormData(formulario);
+    previaCdi(dadosForm);
     const obrigatorios = ['emissor', 'aplicacaoData', 'principal', 'valorBruto', 'dataValor', 'vencimento'];
     $('previa-cdb').textContent = previa;
     if (!obrigatorios.every(campo => dadosForm.get(campo))) return;
@@ -940,6 +988,7 @@
     edicao = original;
     formulario.reset();
     campos.classe.disabled = Boolean(edicao);
+    for(const nome of ['aplicacaoData','principal','valorBruto','dataValor','vencimento','percentualCdi']) campos[nome].disabled=Boolean(edicao?.historicoCdb);
     campos.taxas.required = edicao?.taxas !== null;
     $('titulo-operacao').textContent = edicao ? 'Editar lançamento' : 'Novo lançamento';
     registrar.textContent = edicao ? 'Salvar edição' : 'Registrar';
@@ -949,12 +998,19 @@
       campos[nome].max = dataOperacao;
     }
     if (edicao) {
-      campos.classe.value = edicao.segmento ?? 'acao';
-      for (const nome of ['ticker','tipo','data','quantidade','preco','taxas']) campos[nome].value = edicao[nome];
+      campos.classe.value = edicao.classe === 'renda_fixa' ? 'renda_fixa' : edicao.segmento ?? 'acao';
+      if (edicao.classe === 'renda_fixa') {
+        campos.finalidadeCdb.value = edicao.finalidade === 'caixa_tatico' ? 'caixa_tatico' : 'normal';
+        campos.aplicacaoData.value = edicao.data;
+        campos.percentualCdi.value = edicao.percentualCdi ?? '';
+        for (const nome of ['emissor','principal','valorBruto','dataValor','vencimento']) campos[nome].value = edicao[nome];
+      } else {
+        for (const nome of ['ticker','tipo','data','quantidade','preco','taxas']) campos[nome].value = edicao[nome];
+      }
     }
     selecionarClasse();
     $('operacao').showModal();
-    (edicao ? campos.ticker : campos.classe).focus();
+    (edicao?.classe === 'renda_fixa' ? campos.emissor : edicao ? campos.ticker : campos.classe).focus();
   }
   document.querySelector('[data-novo]').addEventListener('click', () => abrirOperacao());
   $('abrir-lancamento-cripto').addEventListener('click',()=>{
@@ -964,19 +1020,125 @@
     if(location.hash!=='#lancamentos')location.hash='lancamentos';
     requestAnimationFrame(()=>{detalhes.scrollIntoView({block:'nearest'});detalhes.querySelector('[name=moeda]').focus();});
   });
-  $('historico').addEventListener('click', evento => {
+  const formCdbMov = $('form-cdb-movimento');
+  function criarMovimentoCdb(original,tipo,dadosForm,id) {
+    const data=dadosForm.get('data'), saldo={data,valorBruto:Number(dadosForm.get('saldoBruto'))};
+    if(dadosForm.get('saldoBruto')==null||dadosForm.get('saldoBruto')==='')throw new Error('Informe o saldo bruto após o movimento.');
+    let movimento={tipo,id,data};
+    if(tipo==='aporte'){
+      movimento={...movimento,principal:Number(dadosForm.get('principal')),vencimento:dadosForm.get('vencimento'),
+        ...(dadosForm.get('percentualCdi')!==''&&dadosForm.get('percentualCdi')!=null?{percentualCdi:Number(dadosForm.get('percentualCdi'))}:{})};
+    }else if(tipo==='resgate'){
+      movimento={...movimento,valorBruto:Number(dadosForm.get('resgateBruto')),valorLiquido:Number(dadosForm.get('resgateLiquido')),
+        alocacoes:[...dadosForm.entries()].filter(([k,v])=>k.startsWith('lote:')&&v!==''&&Number(v)>0).map(([k,v])=>({loteId:k.slice(5),principal:Number(v)}))};
+    }
+    return LicinRendaFixa.reaplicarCdb(original,movimento,saldo);
+  }
+  function abrirMovimentoCdb(operacao,tipo) {
+    if(!nuvem.conectado||!operacao||!['aporte','saldo','resgate'].includes(tipo))return;
+    cdbMovimento={operacao:{...operacao},tipo,id:crypto.randomUUID()};
+    formCdbMov.reset();
+    const c=formCdbMov.elements;
+    c.data.value=diaLocal.format(new Date());c.data.max=c.data.value;c.data.min=operacao.dataValor;
+    c.vencimento.value=operacao.vencimento;c.percentualCdi.value=operacao.percentualCdi??'';
+    for(const f of formCdbMov.querySelectorAll('[data-cdb-tipo]')){f.hidden=f.dataset.cdbTipo!==tipo;f.disabled=f.hidden;}
+    $('titulo-cdb-movimento').textContent=({aporte:'Novo aporte',saldo:'Atualizar saldo',resgate:'Registrar resgate'})[tipo]+' — '+operacao.emissor;
+    $('cdb-mov-atual').textContent='Saldo anterior: '+valor(operacao.valorBruto)+' em '+dataBR(operacao.dataValor)+'. Principal: '+valor(operacao.principal)+'.';
+    $('erro-cdb-movimento').hidden=true;
+    const lotes=operacao.historicoCdb?.lotes??[{id:operacao.id,data:operacao.data,principal:operacao.principal}];
+    const restantes=new Map(lotes.map(l=>[l.id,Math.round(l.principal*100)]));
+    for(const r of operacao.historicoCdb?.resgates??[])for(const a of r.alocacoes)restantes.set(a.loteId,restantes.get(a.loteId)-Math.round(a.principal*100));
+    $('cdb-lotes-resgate').innerHTML=lotes.filter(l=>restantes.get(l.id)>0).map(l=>{
+      const restante=restantes.get(l.id)/100;
+      return '<label>Lote de '+escapeHTML(dataBR(l.data))+' (principal '+escapeHTML(valor(restante))+')<input type="number" name="lote:'+escapeHTML(l.id)+'" min="0" max="'+restante+'" step="0.01" placeholder="Principal retirado"></label>';
+    }).join('');
+    $('cdb-movimento').showModal();
+    c.data.focus();
+  }
+  $('cdb-resgatar-tudo').addEventListener('click',()=>{
+    for(const input of $('cdb-lotes-resgate').querySelectorAll('input'))input.value=input.max;
+  });
+  formCdbMov.addEventListener('submit',async evento=>{
+    evento.preventDefault();const botao=formCdbMov.querySelector('button[type="submit"]');
+    if(!cdbMovimento||botao.disabled)return;
+    const {operacao,tipo,id:movimentoId}=cdbMovimento;
+    botao.disabled=true;
+    try{
+      const {id,...novo}=criarMovimentoCdb(operacao,tipo,new FormData(formCdbMov),movimentoId);
+      const {id:_,...esperado}=operacao;
+      await nuvem.editar(novo,id,esperado);
+      $('cdb-movimento').close();cdbMovimento=null;
+      $('confirmacao').hidden=false;$('confirmacao').textContent='Movimento do CDB salvo no Supabase.';
+      clearTimeout(tempoMensagem);tempoMensagem=setTimeout(()=>{$('confirmacao').hidden=true;},4500);
+      atualizarCotacoes();
+    }catch(erro){$('erro-cdb-movimento').textContent=erro.message;$('erro-cdb-movimento').hidden=false;}
+    finally{botao.disabled=false;}
+  });
+  $('cdb-movimento').addEventListener('cancel',evento=>{if(formCdbMov.querySelector('button[type="submit"]').disabled)evento.preventDefault();});
+
+  let cdbPeriodo = 'dia';
+  function abrirRendimentosCdb(operacao){
+    if(!operacao||!nuvem.conectado)return;
+    cdbGrafico=operacao;cdbPeriodo='dia';
+    $('titulo-cdb-rendimentos').textContent='Rendimentos — '+operacao.emissor;
+    mostrarRendimentosCdb();$('cdb-rendimentos').showModal();
+  }
+  function mostrarEstimativaGraficoCdb(){
+    const alvo=$('cdb-grafico-estimativa');
+    const operacao=cdbGrafico;
+    if(!operacao||!Number.isFinite(operacao.percentualCdi)){
+      alvo.textContent='Estimativa CDI indisponível sem um percentual comum conhecido para os lotes.';return;
+    }
+    if(!taxaCdi){
+      alvo.textContent=taxaCdi===false?'Estimativa CDI indisponível: sem taxa publicada.':'Consultando CDI de referência…';
+      if(taxaCdi!==false)void carregarTaxaCdi().then(()=>{if(cdbGrafico===operacao&&$('cdb-rendimentos').open)mostrarEstimativaGraficoCdb();});
+      return;
+    }
+    const base={saldoBruto:operacao.valorBruto,percentualCdi:operacao.percentualCdi,...taxaCdi};
+    const dia=LicinRendaFixa.estimarCdi({...base,diasUteis:1}),mes=LicinRendaFixa.estimarCdi({...base,diasUteis:21});
+    alvo.textContent=dia&&mes?'Estimativa bruta (não confirmada): '+valor(dia.rendimentoEstimado)+' em 1 dia útil; '+valor(mes.rendimentoEstimado)+' em 21 dias úteis, usando CDI de '+dataBR(taxaCdi.dataTaxa)+' e saldo de '+dataBR(operacao.dataValor)+'.':'Estimativa indisponível.';
+
+  }
+  function mostrarRendimentosCdb(){
+    mostrarEstimativaGraficoCdb();
+    const alvo=$('grafico-cdb-rendimentos');
+    for(const b of $('cdb-rendimentos').querySelectorAll('[data-cdb-periodo]'))b.setAttribute('aria-pressed',String(b.dataset.cdbPeriodo===cdbPeriodo));
+    const h=cdbGrafico?.historicoCdb;
+    if(!h||h.saldos.length<2){alvo.textContent='Registre pelo menos dois saldos do mesmo CDB para acompanhar o rendimento confirmado.';return;}
+    const movimentos=[...h.lotes.map(l=>({id:l.id,data:l.data,tipo:'aporte',valorBruto:l.principal})),...h.resgates.map(r=>({id:r.id,data:r.data,tipo:'resgate',valorBruto:r.valorBruto}))];
+    const serie=LicinRendaFixa.serieRendimentoConfirmado(h.saldos,movimentos,true);
+    const itens=cdbPeriodo==='mes'?serie.meses.map(m=>({rotulo:m.mes.split('-').reverse().join('/')+(m.parcial?' · parcial':''),rendimento:m.rendimento})):
+      serie.intervalos.map(p=>({rotulo:p.diario?dataBR(p.ate):dataBR(p.de)+' a '+dataBR(p.ate),rendimento:p.rendimento}));
+    if(!itens.length){alvo.textContent='Ainda não há cobertura suficiente neste período.';return;}
+    const max=Math.max(0.01,...itens.map(x=>Math.abs(x.rendimento)));
+    alvo.innerHTML=itens.slice(-31).map(x=>'<div class="cdb-barra-linha"><span>'+escapeHTML(x.rotulo)+'</span><strong class="'+classeSinal(x.rendimento)+'">'+escapeHTML(valor(x.rendimento,moedaSinal))+'</strong><div class="cdb-barra-trilho"><span class="cdb-barra '+(x.rendimento<0?'negativa':'')+'" style="width:'+Math.min(100,Math.abs(x.rendimento)/max*100).toFixed(2)+'%"></span></div></div>').join('');
+  }
+  for(const botao of $('cdb-rendimentos').querySelectorAll('[data-cdb-periodo]'))botao.addEventListener('click',()=>{cdbPeriodo=botao.dataset.cdbPeriodo;mostrarRendimentosCdb();});
+
+  $('historico').addEventListener('click', abrirEdicao);
+  $('renda-fixa').addEventListener('click', abrirEdicao);
+  function abrirEdicao(evento) {
+    const grafico = evento.target.closest('[data-cdb-grafico]');
+    if(grafico){abrirRendimentosCdb(dados.rendaFixa.find(op=>op.id===grafico.dataset.cdbGrafico));return;}
+    const movimento = evento.target.closest('[data-cdb-mov]');
+    if (movimento) {const original=dados.rendaFixa.find(op=>op.id===movimento.dataset.cdbId);abrirMovimentoCdb(original,movimento.dataset.cdbMov);return;}
     const botao = evento.target.closest('[data-editar]');
     if (!botao) return;
-    const original = dados.acoes.find(op => op.id === botao.dataset.editar);
+    const original = dados.acoes.find(op => op.classe === 'acao' && op.id === botao.dataset.editar) ?? dados.rendaFixa.find(op => op.id === botao.dataset.editar);
     if (original) abrirOperacao({ ...original });
-  });
+  }
   $('operacao').addEventListener('cancel', evento => {
     if (registrar.disabled) evento.preventDefault();
   });
 
   function criarOperacao(dadosForm) {
-    const classe = edicao ? edicao.segmento ?? 'acao' : dadosForm.get('classe');
+    const classe = edicao ? (edicao.classe === 'renda_fixa' ? 'renda_fixa' : edicao.segmento ?? 'acao') : dadosForm.get('classe');
     if (classe === 'renda_fixa') {
+      if(edicao?.historicoCdb){
+        const {id,finalidade,...original}=edicao;
+        const cdb={...original,emissor:String(dadosForm.get('emissor')).trim(),...(dadosForm.get('finalidadeCdb')==='caixa_tatico'?{finalidade:'caixa_tatico'}:{})};
+        LicinRendaFixa.calcular(cdb);return cdb;
+      }
       const cdb = criarCdb(dadosForm);
       LicinRendaFixa.calcular(cdb);
       return cdb;

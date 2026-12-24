@@ -372,3 +372,12 @@ dialog::backdrop { background: #120810b0; }
 .historico-mudancas-lista li > div { display:flex; justify-content:space-between; gap:4px 12px; flex-wrap:wrap; }
 .historico-mudancas-lista time,.historico-mudancas-lista p { font-size:.85rem; color:var(--texto-secundario,var(--muted)); }
 .historico-mudancas-lista p { margin:4px 0 0; }
+
+/* Renda fixa: ações e gráfico de rendimento confirmado. */
+.cdb-acoes { display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
+.cdb-acoes .btn { font-size:.77rem; white-space:normal; }
+.cdb-barra-linha { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px 10px; margin:12px 0; font-size:.85rem; }
+.cdb-barra-trilho { grid-column:1/-1; height:8px; background:var(--line); border-radius:8px; overflow:hidden; }
+.cdb-barra { display:block; height:100%; background:#62af83; border-radius:8px; }
+.cdb-barra.negativa { background:#d66b7c; }
+[data-cdb-periodo][aria-pressed="true"] { border-color:var(--wine); font-weight:700; }
