@@ -29,6 +29,7 @@
   let pendente;
   let edicao = null;
   let cdbMovimento = null;
+  let cdbVinculo = null;
   let cdbGrafico = null;
   let consultaProventos = 0;
   let focoFichaEmpresa = false;
@@ -95,6 +96,7 @@
         $('operacao').close();
         $('form-operacao').reset();
         cdbMovimento=null; $('cdb-movimento').close(); $('form-cdb-movimento').reset();
+        cdbVinculo=null; $('cdb-vinculo').close(); $('form-cdb-vinculo').reset();
         cdbGrafico=null; $('cdb-rendimentos').close(); $('grafico-cdb-rendimentos').textContent=''; $('cdb-grafico-estimativa').textContent='';
         $('cdb-mov-atual').textContent=''; $('cdb-lotes-resgate').replaceChildren();
         $('notificacoes').close();
@@ -679,7 +681,7 @@
       <td>${dataBR(operacao.vencimento)}</td><td>${valor(calculo.principal)}</td>
       <td>${valor(calculo.bruto)}<small>Em ${dataBR(operacao.dataValor)}</small></td>
       <td>${valor(calculo.iof)}</td><td>${valor(calculo.ir)}</td><td>${valor(calculo.liquido)}</td>
-      <td>${operacao.id ? '<button type="button" class="btn" data-editar="' + escapeHTML(operacao.id) + '" aria-label="Editar CDB de ' + escapeHTML(operacao.emissor) + '">Editar</button>' + '<div class="cdb-acoes">'+['aporte','saldo','resgate'].map(tipo=>'<button type="button" class="btn" data-cdb-mov="'+tipo+'" data-cdb-id="'+escapeHTML(operacao.id)+'">'+({aporte:'Novo aporte',saldo:'Atualizar saldo',resgate:'Resgatar'})[tipo]+'</button>').join('')+'<button type="button" class="btn" data-cdb-grafico="'+escapeHTML(operacao.id)+'">Rendimento</button></div>' : '—'}</td>
+      <td>${operacao.id ? '<button type="button" class="btn" data-editar="' + escapeHTML(operacao.id) + '" aria-label="Editar CDB de ' + escapeHTML(operacao.emissor) + '">Editar</button>' + '<div class="cdb-acoes">'+['aporte','saldo','resgate'].map(tipo=>'<button type="button" class="btn" data-cdb-mov="'+tipo+'" data-cdb-id="'+escapeHTML(operacao.id)+'">'+({aporte:'Novo aporte',saldo:'Atualizar saldo',resgate:'Resgatar'})[tipo]+'</button>').join('')+'<button type="button" class="btn" data-cdb-vincular="'+escapeHTML(operacao.id)+'">Vincular aporte existente</button><button type="button" class="btn" data-cdb-grafico="'+escapeHTML(operacao.id)+'">Rendimento</button></div>' : '—'}</td>
     </tr>`).join('') || '<tr><td colspan="8">Nenhuma aplicação registrada.</td></tr>';
 
     const historico = [
@@ -689,7 +691,7 @@
         return { ...op, nome: op.tipo === 'troca_codigo' ? op.ticker + ' → ' + op.destino : op.ticker,
           tipo: rotulos[op.tipo] ?? 'Evento', quantidade: op.quantidadePosterior ?? op.quantidade, preco: '—' };
       }),
-      ...dados.rendaFixa.flatMap(op => LicinRendaFixa.movimentosCdb(op).map(m=>({ ...op,data:m.data,nome: LicinRendaFixa.rotulo(op) + ' · ' + op.emissor, tipo:m.tipo==='resgate'?'Resgate':'Aplicação', preco: valor(m.valorBruto) }))),
+      ...dados.rendaFixa.flatMap(op => LicinRendaFixa.movimentosCdb(op).map(m=>({ ...op,movimentoId:op.historicoCdb?m.id:null,data:m.data,nome: LicinRendaFixa.rotulo(op) + ' · ' + op.emissor, tipo:m.tipo==='resgate'?'Resgate':'Aplicação', preco: valor(m.valorBruto) }))),
       ...dados.proventos.filter(op => diaValido.test(op.dataCom) && ['Dividendo', 'JCP'].includes(op.tipo))
         .map(op => ({ data: op.dataCom, nome: op.ticker, tipo: 'Aviso · ' + op.tipo, preco: valor(op.valorPorAcao, moedaUnitario) })),
     ].reverse().sort((a, b) => b.data.localeCompare(a.data));
@@ -697,7 +699,7 @@
       <td><time datetime="${escapeHTML(op.data)}">${escapeHTML(dataBR(op.data))}</time></td>
       <td><strong>${escapeHTML(op.nome)}</strong></td><td>${escapeHTML(op.tipo)}</td>
       <td>${op.quantidade ? fracionario.format(op.quantidade) : '—'}</td><td>${op.preco}</td><td>${op.taxas === null ? 'Não informada' : valor(op.taxas)}</td>
-      <td>${['acao','renda_fixa'].includes(op.classe) && op.id ? '<button type="button" class="btn" data-editar="' + escapeHTML(op.id) + '" aria-label="Editar ' + (op.classe === 'renda_fixa' ? 'CDB de ' + escapeHTML(op.emissor) : escapeHTML(op.tipo) + ' de ' + escapeHTML(op.ticker)) + '">Editar</button>' : '—'}</td>
+      <td>${op.movimentoId ? '<button type="button" class="btn" data-cdb-corrigir="'+escapeHTML(op.movimentoId)+'" data-cdb-id="'+escapeHTML(op.id)+'">Editar</button>' : ['acao','renda_fixa'].includes(op.classe) && op.id ? '<button type="button" class="btn" data-editar="' + escapeHTML(op.id) + '" aria-label="Editar ' + (op.classe === 'renda_fixa' ? 'CDB de ' + escapeHTML(op.emissor) : escapeHTML(op.tipo) + ' de ' + escapeHTML(op.ticker)) + '">Editar</button>' : '—'}</td>
     </tr>`).join('') || '<tr><td colspan="7">Nenhum lançamento registrado.</td></tr>';
     eventosVisuais.atualizar(dados.acoes);
     LicinFluxoMensal.mostrar($('fluxo-mensal'), dados.acoes.filter(op => !eventosAcoes.has(op.tipo)), hoje);
@@ -1021,7 +1023,7 @@
     requestAnimationFrame(()=>{detalhes.scrollIntoView({block:'nearest'});detalhes.querySelector('[name=moeda]').focus();});
   });
   const formCdbMov = $('form-cdb-movimento');
-  function criarMovimentoCdb(original,tipo,dadosForm,id) {
+  function criarMovimentoCdb(original,tipo,dadosForm,id,corrigir=false) {
     const data=dadosForm.get('data'), saldo={data,valorBruto:Number(dadosForm.get('saldoBruto'))};
     if(dadosForm.get('saldoBruto')==null||dadosForm.get('saldoBruto')==='')throw new Error('Informe o saldo bruto após o movimento.');
     let movimento={tipo,id,data};
@@ -1032,28 +1034,49 @@
       movimento={...movimento,valorBruto:Number(dadosForm.get('resgateBruto')),valorLiquido:Number(dadosForm.get('resgateLiquido')),
         alocacoes:[...dadosForm.entries()].filter(([k,v])=>k.startsWith('lote:')&&v!==''&&Number(v)>0).map(([k,v])=>({loteId:k.slice(5),principal:Number(v)}))};
     }
-    return LicinRendaFixa.reaplicarCdb(original,movimento,saldo);
+    return corrigir ? LicinRendaFixa.corrigirMovimentoCdb(original,id,movimento,saldo) : LicinRendaFixa.reaplicarCdb(original,movimento,saldo);
   }
-  function abrirMovimentoCdb(operacao,tipo) {
+  function abrirMovimentoCdb(operacao,tipo,correcao=null) {
     if(!nuvem.conectado||!operacao||!['aporte','saldo','resgate'].includes(tipo))return;
-    cdbMovimento={operacao:{...operacao},tipo,id:crypto.randomUUID()};
+    cdbMovimento={operacao:{...operacao},tipo,id:correcao?.id??crypto.randomUUID(),corrigir:Boolean(correcao)};
     formCdbMov.reset();
     const c=formCdbMov.elements;
     c.data.value=diaLocal.format(new Date());c.data.max=c.data.value;c.data.min=operacao.dataValor;
     c.vencimento.value=operacao.vencimento;c.percentualCdi.value=operacao.percentualCdi??'';
+    c.data.readOnly=Boolean(correcao);
+    $('cdb-tipo-correcao').hidden=!correcao;c.tipoCorrecao.disabled=!correcao;c.tipoCorrecao.value=tipo;
+    if(correcao){
+      c.data.value=correcao.data;c.data.min=correcao.data;
+      c.saldoBruto.value=operacao.historicoCdb.saldos.find(x=>x.data===correcao.data)?.valorBruto??'';
+      c.principal.value=correcao.principal??'';c.vencimento.value=correcao.vencimento??operacao.vencimento;
+      c.percentualCdi.value=correcao.percentualCdi??'';
+      c.resgateBruto.value=tipo==='resgate'?correcao.valorBruto:'';
+      c.resgateLiquido.value=tipo==='resgate'?correcao.valorLiquido:'';
+    }
     for(const f of formCdbMov.querySelectorAll('[data-cdb-tipo]')){f.hidden=f.dataset.cdbTipo!==tipo;f.disabled=f.hidden;}
-    $('titulo-cdb-movimento').textContent=({aporte:'Novo aporte',saldo:'Atualizar saldo',resgate:'Registrar resgate'})[tipo]+' — '+operacao.emissor;
+    $('titulo-cdb-movimento').textContent=correcao?'Corrigir movimento — '+operacao.emissor:({aporte:'Novo aporte',saldo:'Atualizar saldo',resgate:'Registrar resgate'})[tipo]+' — '+operacao.emissor;
     $('cdb-mov-atual').textContent='Saldo anterior: '+valor(operacao.valorBruto)+' em '+dataBR(operacao.dataValor)+'. Principal: '+valor(operacao.principal)+'.';
     $('erro-cdb-movimento').hidden=true;
     const lotes=operacao.historicoCdb?.lotes??[{id:operacao.id,data:operacao.data,principal:operacao.principal}];
     const restantes=new Map(lotes.map(l=>[l.id,Math.round(l.principal*100)]));
-    for(const r of operacao.historicoCdb?.resgates??[])for(const a of r.alocacoes)restantes.set(a.loteId,restantes.get(a.loteId)-Math.round(a.principal*100));
-    $('cdb-lotes-resgate').innerHTML=lotes.filter(l=>restantes.get(l.id)>0).map(l=>{
+    for(const r of operacao.historicoCdb?.resgates??[])if(r.id!==correcao?.id)for(const a of r.alocacoes)restantes.set(a.loteId,restantes.get(a.loteId)-Math.round(a.principal*100));
+    $('cdb-lotes-resgate').innerHTML=lotes.filter(l=>restantes.get(l.id)>0&&(!correcao||(l.id!==correcao.id&&l.data<=correcao.data))).map(l=>{
       const restante=restantes.get(l.id)/100;
       return '<label>Lote de '+escapeHTML(dataBR(l.data))+' (principal '+escapeHTML(valor(restante))+')<input type="number" name="lote:'+escapeHTML(l.id)+'" min="0" max="'+restante+'" step="0.01" placeholder="Principal retirado"></label>';
     }).join('');
+    if(correcao?.alocacoes)for(const aloc of correcao.alocacoes){const input=c.namedItem('lote:'+aloc.loteId);if(input)input.value=aloc.principal;}
+    formCdbMov.querySelector('button[type="submit"]').textContent=correcao?'Salvar correção':'Salvar movimento';
     $('cdb-movimento').showModal();
-    c.data.focus();
+    (correcao?c.tipoCorrecao:c.data).focus();
+  }
+  formCdbMov.elements.tipoCorrecao.addEventListener('change',()=>{
+    if(!cdbMovimento?.corrigir)return;
+    cdbMovimento.tipo=formCdbMov.elements.tipoCorrecao.value;
+    for(const f of formCdbMov.querySelectorAll('[data-cdb-tipo]')){f.hidden=f.dataset.cdbTipo!==cdbMovimento.tipo;f.disabled=f.hidden;}
+  });
+  function abrirCorrecaoCdb(operacao,id){
+    const m=operacao&&LicinRendaFixa.movimentosCdb(operacao).find(x=>x.id===id);
+    if(m&&operacao.historicoCdb)abrirMovimentoCdb(operacao,m.tipo,m);
   }
   $('cdb-resgatar-tudo').addEventListener('click',()=>{
     for(const input of $('cdb-lotes-resgate').querySelectorAll('input'))input.value=input.max;
@@ -1061,12 +1084,13 @@
   formCdbMov.addEventListener('submit',async evento=>{
     evento.preventDefault();const botao=formCdbMov.querySelector('button[type="submit"]');
     if(!cdbMovimento||botao.disabled)return;
-    const {operacao,tipo,id:movimentoId}=cdbMovimento;
+    const {operacao,tipo,id:movimentoId,corrigir}=cdbMovimento;
     botao.disabled=true;
     try{
-      const {id,...novo}=criarMovimentoCdb(operacao,tipo,new FormData(formCdbMov),movimentoId);
+      const {id,...novo}=criarMovimentoCdb(operacao,tipo,new FormData(formCdbMov),movimentoId,corrigir);
       const {id:_,...esperado}=operacao;
-      await nuvem.editar(novo,id,esperado);
+      if(corrigir)await nuvem.corrigirMovimentoCdb(id,movimentoId,esperado,novo);
+      else await nuvem.editar(novo,id,esperado);
       $('cdb-movimento').close();cdbMovimento=null;
       $('confirmacao').hidden=false;$('confirmacao').textContent='Movimento do CDB salvo no Supabase.';
       clearTimeout(tempoMensagem);tempoMensagem=setTimeout(()=>{$('confirmacao').hidden=true;},4500);
@@ -1075,6 +1099,43 @@
     finally{botao.disabled=false;}
   });
   $('cdb-movimento').addEventListener('cancel',evento=>{if(formCdbMov.querySelector('button[type="submit"]').disabled)evento.preventDefault();});
+
+  const formCdbVinculo=$('form-cdb-vinculo');
+  function previaVinculoCdb(){
+    const c=formCdbVinculo.elements, previa=$('cdb-vinculo-previa');
+    const origem=cdbVinculo?.opcoes.find(x=>x.id===c.origem.value);
+    if(!origem){previa.textContent='Selecione um aporte posterior e confira os valores.';return;}
+    const novo=LicinRendaFixa.vincularCdbs(cdbVinculo.destino,origem);
+    previa.textContent='Principal total: '+valor(novo.principal)+' · Saldo bruto atualizado: '+valor(novo.valorBruto)+' · Rendimento: '+valor(LicinRendaFixa.calcular(novo).rendimento)+'. Saldo anterior mantido apenas no histórico.';
+  }
+  function abrirVinculoCdb(destino){
+    if(!destino||!nuvem.conectado)return;
+    const opcoes=dados.rendaFixa.filter(op=>{try{LicinRendaFixa.vincularCdbs(destino,op);return true;}catch{return false;}});
+    cdbVinculo={destino,opcoes};
+    formCdbVinculo.reset();
+    const select=formCdbVinculo.elements.origem;
+    select.replaceChildren(new Option(opcoes.length?'Selecione o segundo aporte':'Nenhum aporte posterior compatível',''),...opcoes.map(op=>new Option(dataBR(op.data)+' · Aplicação '+valor(op.principal)+' · Saldo '+valor(op.valorBruto),op.id)));
+    $('cdb-vinculo-destino').textContent=destino.emissor+' · Principal atual '+valor(destino.principal)+' · Saldo '+valor(destino.valorBruto)+' em '+dataBR(destino.dataValor)+'.';
+    $('erro-cdb-vinculo').hidden=true;formCdbVinculo.querySelector('button[type="submit"]').disabled=!opcoes.length;
+    previaVinculoCdb();$('cdb-vinculo').showModal();
+  }
+  formCdbVinculo.elements.origem.addEventListener('change',()=>{formCdbVinculo.elements.confirmarVinculo.checked=false;previaVinculoCdb();});
+  formCdbVinculo.addEventListener('submit',async e=>{
+    e.preventDefault();const botao=formCdbVinculo.querySelector('button[type="submit"]'),c=formCdbVinculo.elements;
+    if(!cdbVinculo||botao.disabled||!c.confirmarVinculo.checked)return;
+    const origem=cdbVinculo.opcoes.find(x=>x.id===c.origem.value);if(!origem)return;
+    const destino=cdbVinculo.destino;botao.disabled=true;
+    try{
+      const {id,...novo}=LicinRendaFixa.vincularCdbs(destino,origem);
+      const {id:_,...a}=destino,{id:bId,...b}=origem;
+      await nuvem.vincularCdb(id,bId,a,b,novo);
+      $('cdb-vinculo').close();cdbVinculo=null;$('confirmacao').hidden=false;$('confirmacao').textContent='Aportes vinculados. Saldo consolidado, originais preservados.';
+      clearTimeout(tempoMensagem);tempoMensagem=setTimeout(()=>{$('confirmacao').hidden=true;},4500);
+      atualizarCotacoes();
+    }catch(erro){$('erro-cdb-vinculo').textContent=erro.message;$('erro-cdb-vinculo').hidden=false;}
+    finally{botao.disabled=false;}
+  });
+  $('cdb-vinculo').addEventListener('cancel',e=>{if(formCdbVinculo.querySelector('button[type="submit"]').disabled&&cdbVinculo?.opcoes.length)e.preventDefault();});
 
   let cdbPeriodo = 'dia';
   function abrirRendimentosCdb(operacao){
@@ -1118,6 +1179,10 @@
   $('historico').addEventListener('click', abrirEdicao);
   $('renda-fixa').addEventListener('click', abrirEdicao);
   function abrirEdicao(evento) {
+    const vinculo=evento.target.closest('[data-cdb-vincular]');
+    if(vinculo){abrirVinculoCdb(dados.rendaFixa.find(op=>op.id===vinculo.dataset.cdbVincular));return;}
+    const correcao=evento.target.closest('[data-cdb-corrigir]');
+    if(correcao){abrirCorrecaoCdb(dados.rendaFixa.find(op=>op.id===correcao.dataset.cdbId),correcao.dataset.cdbCorrigir);return;}
     const grafico = evento.target.closest('[data-cdb-grafico]');
     if(grafico){abrirRendimentosCdb(dados.rendaFixa.find(op=>op.id===grafico.dataset.cdbGrafico));return;}
     const movimento = evento.target.closest('[data-cdb-mov]');
