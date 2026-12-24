@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest?v=0.0.34" crossorigin="use-credentials">
   <link rel="icon" href="icons/licin-192.png?v=0.1.1" type="image/png">
   <link rel="apple-touch-icon" href="icons/licin-apple-180.png?v=0.1.1" sizes="180x180">
-  <link rel="stylesheet" href="estilos.css?v=0.0.56">
+  <link rel="stylesheet" href="estilos.css?v=0.0.57">
   <link rel="stylesheet" href="grafico-comparar-legenda.css?v=0.0.51">
   <link rel="stylesheet" href="avisos.css?v=0.0.51">
   <link rel="stylesheet" href="taca.css">
@@ -25,12 +25,12 @@
   <script src="carteira.js?v=0.0.54" defer></script>
   <script src="proventos-publicos.js?v=0.0.34" defer></script>
   <script src="recebidos.js?v=0.0.48" defer></script>
-  <script src="exportacao-anual.js?v=0.0.48" defer></script>
+  <script src="exportacao-anual.js?v=0.0.57" defer></script>
   <script src="renda-proventos.js?v=0.0.48" defer></script>
   <script src="avisos.js?v=0.0.51" defer></script>
   <script src="taca.js" defer></script>
   <script src="projeto.js?v=0.0.34" defer></script>
-  <script src="renda-fixa.js?v=0.0.44" defer></script>
+  <script src="renda-fixa.js?v=0.0.57" defer></script>
   <script src="mercado.js?v=0.0.34" defer></script>
   <script src="historico-mercado.js?v=0.0.34" defer></script>
   <script src="historico-ibov.js?v=0.0.34" defer></script>
@@ -50,7 +50,7 @@
   <script src="acompanhamento.js?v=0.0.48" defer></script>
   <script src="fluxo-mensal.js?v=0.0.51" defer></script>
   <script src="cripto.js?v=0.0.56" defer></script>
-  <script src="patrimonio-dia.js?v=0.0.38" defer></script>
+  <script src="patrimonio-dia.js?v=0.0.57" defer></script>
   <script src="balanceamento.js?v=0.0.43" defer></script>
   <script src="fiscal-acoes.js?v=0.0.47" defer></script>
   <script src="imposto-vendas.js?v=0.0.47" defer></script>
@@ -59,16 +59,16 @@
   <script src="busca-ativos.js" defer></script>
   <script src="pregao.js?v=0.0.34" defer></script>
   <script src="rentabilidade.js?v=0.0.47" defer></script>
-  <script src="comparar-carteira.js?v=0.0.47" defer></script>
+  <script src="comparar-carteira.js?v=0.0.57" defer></script>
   <script src="grafico-comparar.js?v=0.0.51" defer></script>
-  <script src="grafico.js?v=0.0.53" defer></script>
+  <script src="grafico.js?v=0.0.57" defer></script>
   <script src="nuvem.js?v=0.0.34" defer></script>
   <script src="posicoes.js?v=0.0.37" defer></script>
   <script src="recuperar.js?v=0.0.34" defer></script>
   <script src="concentracao.js?v=0.0.40" defer></script>
   <script src="eventos-visuais.js?v=0.0.41" defer></script>
   <script src="imposto-cripto.js?v=0.0.45" defer></script>
-  <script src="app.js?v=0.0.56" defer></script>
+  <script src="app.js?v=0.0.57" defer></script>
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -214,7 +214,7 @@
           </div>
           <h2 class="titulo-tabela">Renda fixa</h2>
           <div class="cartao tabela-area" tabindex="0" role="region" aria-label="Aplicações de renda fixa">
-            <table><thead><tr><th>Aplicação</th><th>Vencimento</th><th>Principal</th><th>Saldo bruto informado</th><th>IOF estimado</th><th>IR estimado</th><th>Líquido estimado</th></tr></thead><tbody id="renda-fixa"></tbody></table>
+            <table><thead><tr><th>Aplicação</th><th>Vencimento</th><th>Principal</th><th>Saldo bruto informado</th><th>IOF estimado</th><th>IR estimado</th><th>Líquido estimado</th><th>Edição</th></tr></thead><tbody id="renda-fixa"></tbody></table>
           </div>
           <article class="cartao balanceamento-cartao" id="painel-cripto" hidden>
             <header class="cartao-topo"><div><h2>Criptomoedas</h2><p>Registre as quantidades que você já tem. O app só consulta cotações; não conecta sua corretora.</p></div></header>
@@ -491,11 +491,13 @@
       <fieldset class="form-grade" data-classe="renda_fixa" hidden disabled>
         <label>Como mostrar no app <select name="finalidadeCdb"><option value="normal">CDB normal</option><option value="caixa_tatico">Caixa tático (CDB)</option></select><small>Para separar as duas finalidades, registre cada aplicação uma única vez.</small></label>
         <label>Emissor<input name="emissor" maxlength="160" required></label>
+        <label>Percentual do CDI (opcional)<input name="percentualCdi" type="number" min="0.01" max="1000" step="0.01" placeholder="Ex.: 100"><small>Informe a taxa contratada. Deixe em branco se não souber.</small></label>
         <label>Data da aplicação<input name="aplicacaoData" type="date" required></label>
         <label>Valor aplicado (R$)<input name="principal" type="number" min="0.01" max="100000000000" step="0.01" required></label>
         <label>Vencimento<input name="vencimento" type="date" required></label>
         <label>Saldo bruto na referência (R$)<input name="valorBruto" type="number" min="0" max="100000000000" step="0.01" required></label>
         <label>Data de referência<input name="dataValor" type="date" required></label>
+        <p class="subtexto" id="previa-cdi" aria-live="polite"></p>
         <p class="subtexto" id="previa-cdb">Informe o saldo bruto que consta no extrato. IR e IOF são estimados para resgate integral, com as regras conferidas em 15/12/2026.</p>
       </fieldset>
       <fieldset class="form-grade" data-classe="provento" hidden disabled>
@@ -514,6 +516,40 @@
       <div class="form-rodape"><button type="button" class="btn" data-fechar>Cancelar</button><button type="submit" class="btn principal">Registrar</button></div>
     </form>
   </dialog>
+  <dialog id="cdb-movimento" aria-labelledby="titulo-cdb-movimento">
+    <div class="dialog-topo"><h2 id="titulo-cdb-movimento">Movimento CDB</h2><button type="button" class="icon-btn" data-fechar aria-label="Fechar"><svg><use href="#i-fechar"/></svg></button></div>
+    <div class="subtexto" id="cdb-mov-atual"></div>
+    <form id="form-cdb-movimento">
+      <fieldset class="form-grade">
+        <label>Data do movimento<input name="data" type="date" required></label>
+        <label>Saldo bruto total após o movimento (R$)<input name="saldoBruto" type="number" min="0" max="100000000000" step="0.01" required></label>
+      </fieldset>
+      <fieldset class="form-grade" data-cdb-tipo="aporte" hidden disabled>
+        <label>Valor do novo aporte (R$)<input name="principal" type="number" min="0.01" max="100000000000" step="0.01" required></label>
+        <label>Percentual CDI do aporte<input name="percentualCdi" type="number" min="0.01" max="1000" step="0.01" placeholder="Ex.: 100"></label>
+        <label>Vencimento deste lote<input name="vencimento" type="date" required></label>
+        <p class="subtexto">O aporte entra no mesmo CDB, sem repetir o saldo anterior.</p>
+      </fieldset>
+      <fieldset class="form-grade" data-cdb-tipo="resgate" hidden disabled>
+        <label>Valor bruto resgatado (R$)<input name="resgateBruto" type="number" min="0.01" max="100000000000" step="0.01" required></label>
+        <label>Valor líquido recebido (R$)<input name="resgateLiquido" type="number" min="0" max="100000000000" step="0.01" required></label>
+        <p class="subtexto">Informe o principal retirado de cada lote conforme o comprovante, não o valor bruto resgatado. Se todo o CDB foi resgatado, preencha todos os lotes.</p>
+        <button class="btn" type="button" id="cdb-resgatar-tudo">Preencher principal de todos os lotes</button>
+        <div class="form-grade" id="cdb-lotes-resgate" style="grid-column:1/-1"></div>
+      </fieldset>
+      <p id="erro-cdb-movimento" class="negativo" role="alert" hidden></p>
+      <div class="form-rodape"><button class="btn" type="button" data-fechar>Cancelar</button><button class="btn principal" type="submit">Salvar movimento</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="cdb-rendimentos" aria-labelledby="titulo-cdb-rendimentos">
+    <div class="dialog-topo"><h2 id="titulo-cdb-rendimentos">Rendimentos do CDB</h2><button type="button" class="icon-btn" data-fechar aria-label="Fechar"><svg><use href="#i-fechar"/></svg></button></div>
+    <div class="cdb-acoes" role="group" aria-label="Período de rendimento"><button class="btn" type="button" data-cdb-periodo="dia" aria-pressed="true">Diário</button><button class="btn" type="button" data-cdb-periodo="mes" aria-pressed="false">Mensal</button></div>
+    <p class="subtexto">Rendimento confirmado em reais. Aportes e resgates não são lucro. Intervalos sem saldos confirmados não são preenchidos com estimativas.</p>
+    <div id="grafico-cdb-rendimentos" aria-live="polite"></div>
+    <p id="cdb-grafico-estimativa" class="subtexto" aria-live="polite"></p>
+  </dialog>
+
   <div role="status" id="confirmacao" hidden></div>
 </body>
 </html>

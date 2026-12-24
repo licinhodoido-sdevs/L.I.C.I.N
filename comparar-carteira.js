@@ -73,9 +73,9 @@
     let anterior='';
     return datas.map(data=>{
       const abertas=ops.filter(o=>o.data<=data);
-      const valores=abertas.map(o=>o.dataValor===data?o.valorBruto:o.data===data?o.principal:null);
+      const valores=abertas.map(o=>o.historicoCdb?raiz.LicinRendaFixa.saldoCdbNaData(o,data):o.dataValor===data?o.valorBruto:o.data===data?o.principal:null);
       const valor=valores.some(v=>!Number.isFinite(v))?null:valores.reduce((s,v)=>s+v,0);
-      const fluxo=soma(ops.filter(o=>o.data>anterior&&o.data<=data),'principal');
+      const fluxo=ops.reduce((s,o)=>{if(o.historicoCdb){const f=raiz.LicinRendaFixa.fluxosCdb(o,anterior,data); return s+f.aportes-f.resgates;}return s+(o.data>anterior&&o.data<=data?o.principal:0);},0);
       anterior=data;
       return {data,valor,fluxo};
     });
@@ -180,7 +180,7 @@
     const ateComum=[cdiDias.at(-1)?.[0],ifixDias.at(-1)?.[0],ate].filter(Boolean).sort()[0];
     const ibovDias=fatia('ibov');
     const ibov=ibovDias.filter(([data])=>data<=ateComum).map(([data,indice])=>({data,indice}));
-    const extras=categoria==='renda_fixa'?rendaFixa.flatMap(o=>[o.data,o.dataValor]).filter(d=>d>=de&&d<=ateComum):[];
+    const extras=categoria==='renda_fixa'?rendaFixa.flatMap(o=>o.historicoCdb?[...o.historicoCdb.lotes,...o.historicoCdb.saldos,...o.historicoCdb.resgates].map(x=>x.data):[o.data,o.dataValor]).filter(d=>d>=de&&d<=ateComum):[];
     const datas=[...new Set([...ibov.map(p=>p.data),...extras])].sort();
     const juntar=pts=>{
       const m=new Map(pts.map(p=>[p.data,p.indice]));

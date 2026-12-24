@@ -13,7 +13,7 @@
       const data = i === total - 1 ? hoje : ultimoDia.toISOString().slice(0, 10);
       const acoesNaData = acoes.filter(op => op.data <= data);
       const { custo } = LicinCarteira.calcular(acoesNaData, {}, { permitirSemCotacao: true });
-      const principal = rendaFixa.filter(op => op.data <= data).reduce((soma, op) => soma + op.principal, 0);
+      const principal = rendaFixa.filter(op => op.data <= data).reduce((soma, op) => soma + (op.historicoCdb ? LicinRendaFixa.principalCdbNaData(op,data) : op.principal), 0);
       return { data, mes: nomeMes.format(ultimoDia).replace('.', ''), valor: custo + principal };
     });
   }

@@ -45,7 +45,13 @@
       somar(Number(antesCripto[m]??0),Number(hojeCripto[m]??0),cot?.abertura,cot?.preco,
         opsCripto.filter(o=>o.data===dia&&o.moeda===m),o=>Number(o.total));
     }
-    for(const o of rendaFixa.filter(o=>o.data<=dia&&o.principal>0)){
+    for(const o of rendaFixa.filter(o=>o.data<=dia&&(o.principal>0||o.historicoCdb))){
+      if(o.historicoCdb){
+        const R=raiz.LicinRendaFixa, inicio=R.saldoCdbNaData(o,ontem(dia)), fim=R.saldoCdbNaData(o,dia);
+        if(!Number.isFinite(inicio)||!Number.isFinite(fim)){incompleto=true;continue;}
+        const {aportes,resgates}=R.fluxosCdb(o,ontem(dia),dia);
+        cap+=inicio+aportes;delta+=fim-inicio-aportes+resgates;continue;
+      }
       // Uma aplicação de hoje entra pelo principal, não como retorno. Para as
       // anteriores não se presume o saldo de ontem a partir de uma foto isolada.
       if (o.data===dia && o.dataValor===dia && Number.isFinite(o.valorBruto)){
