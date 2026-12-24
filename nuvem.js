@@ -72,6 +72,7 @@
     if (path.endsWith('grant_type=password')) mensagem = 'Não foi possível entrar. Confira o e-mail e a senha do usuário do app.';
     else if (path.endsWith('grant_type=refresh_token')) mensagem = 'Não foi possível renovar a sessão agora.';
     else if (codigo === 'PT409') mensagem = 'O lançamento mudou em outra sessão. Feche e reabra a edição.';
+    else if (codigo === 'PT400' && typeof dados?.message==='string') mensagem = dados.message;
     else if (codigo === 'PT404') mensagem = 'O lançamento não está disponível na sua carteira.';
     else if (dados?.message?.startsWith('Saldo insuficiente')) mensagem = dados.message;
     else if (codigo === 'PGRST202') mensagem = 'A estrutura do Licin ainda precisa ser instalada no Supabase.';
@@ -323,6 +324,8 @@
     return {
       inserir: (dados, id) => gravar('/rest/v1/rpc/licin_registrar', { p_id: id, p_dados: dados }),
       editar: (dados, id, esperado) => gravar('/rest/v1/rpc/licin_editar', { p_id: id, p_dados: dados, p_esperado: esperado }),
+      vincularCdb: (destino, origem, esperadoDestino, esperadoOrigem, novo) => gravar('/rest/v1/rpc/licin_vincular_cdb', {p_destino:destino,p_origem:origem,p_esperado_destino:esperadoDestino,p_esperado_origem:esperadoOrigem,p_novo:novo}),
+      corrigirMovimentoCdb: (id, movimento, esperado, novo) => gravar('/rest/v1/rpc/licin_corrigir_movimento_cdb', {p_id:id,p_movimento:movimento,p_esperado:esperado,p_novo:novo}),
       lerCripto: () => cripto(),
       salvarCripto: dados => cripto(dados),
       lerHistoricoCripto: () => historicoCripto(),

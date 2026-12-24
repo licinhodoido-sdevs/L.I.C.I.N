@@ -289,6 +289,53 @@
     return resultado;
   }
 
+  function historicoInicialCdb(op) {
+    return op.historicoCdb ?? {
+      lotes:[{id:op.id,data:op.data,principal:op.principal,vencimento:op.vencimento,
+        ...(op.percentualCdi!=null?{percentualCdi:op.percentualCdi}:{})}],
+      saldos:[{data:op.dataValor,valorBruto:op.valorBruto}],resgates:[]};
+  }
+  function comHistoricoCdb(op,historico) {
+    if(!historico.lotes.length)throw new Error("O CDB deve ter principal de uma aplicação anterior.");
+    const dataValor=historico.saldos.map(x=>x.data).sort().at(-1);
+    const resumo=consolidarHistoricoCdb(historico,dataValor);
+    if(resumo.bruto===null)throw new Error("Informe o saldo bruto atualizado.");
+    const resultado={...op,historicoCdb:historico,principal:resumo.principal,valorBruto:resumo.bruto,dataValor,
+      data:historico.lotes.map(l=>l.data).sort()[0],vencimento:historico.lotes.map(l=>l.vencimento).sort().at(-1)};
+    const taxas=new Set(historico.lotes.map(l=>l.percentualCdi));
+    if(taxas.size===1&&!taxas.has(undefined))resultado.percentualCdi=historico.lotes[0].percentualCdi;
+    else delete resultado.percentualCdi;
+    calcular(resultado);
+    return resultado;
+  }
+  function vincularCdbs(destino,origem) {
+    calcular(destino);calcular(origem);
+    if(!destino.id||!origem.id||destino.id===origem.id||destino.emissor!==origem.emissor||caixaTatico(destino)!==caixaTatico(origem))
+      throw new Error("Selecione dois registros distintos do mesmo CDB.");
+    if(origem.historicoCdb)throw new Error("Selecione como novo aporte um lançamento ainda sem histórico.");
+    if(origem.data<destino.dataValor||origem.dataValor<destino.dataValor)throw new Error("Selecione o aporte mais novo em ordem de data.");
+    const a=historicoInicialCdb(destino),b=historicoInicialCdb(origem);
+    const saldo=b.saldos[0];
+    return comHistoricoCdb(destino,{lotes:[...a.lotes,...b.lotes],resgates:[...a.resgates],
+      saldos:[...a.saldos.filter(x=>x.data!==saldo.data),saldo]});
+  }
+  function corrigirMovimentoCdb(op,id,movimento,saldo) {
+    calcular(op);
+    const h=op.historicoCdb;
+    if(!h)throw new Error("Vincule o aporte ao CDB antes de corrigir seu tipo.");
+    const anterior=[...h.lotes,...h.resgates].find(x=>x.id===id);
+    if(!anterior||movimento?.id!==id||movimento.data!==anterior.data||saldo?.data!==anterior.data)
+      throw new Error("Mantenha a data e o identificador do movimento que está corrigindo.");
+    centavos(saldo.valorBruto,"O saldo bruto confirmado");
+    const {tipo,...item}=movimento;
+    const novo={lotes:h.lotes.filter(x=>x.id!==id),resgates:h.resgates.filter(x=>x.id!==id),
+      saldos:[...h.saldos.filter(x=>x.data!==saldo.data),{data:saldo.data,valorBruto:saldo.valorBruto}]};
+    if(tipo==="aporte")novo.lotes.push(item);
+    else if(tipo==="resgate")novo.resgates.push(item);
+    else throw new Error("Tipo de movimento inválido.");
+    return comHistoricoCdb(op,novo);
+  }
+
   function movimentosCdb(operacao) {
     const h=operacao.historicoCdb;
     if(!h)return [{id:operacao.id,data:operacao.data,tipo:'aporte',principal:operacao.principal,valorBruto:operacao.principal,vencimento:operacao.vencimento}];
@@ -313,7 +360,7 @@
     return {aportes,resgates};
   }
 
-  const api = Object.freeze({ calcular, caixaTatico, rotulo, separarSaldos, resumirPorquinho, estimarCdi, taxaCdiRecente, serieRendimentoConfirmado, consolidarHistoricoCdb, registrarMovimentoCdb, reaplicarCdb, movimentosCdb, principalCdbNaData, saldoCdbNaData, fluxosCdb });
+  const api = Object.freeze({ calcular, caixaTatico, rotulo, separarSaldos, resumirPorquinho, estimarCdi, taxaCdiRecente, serieRendimentoConfirmado, consolidarHistoricoCdb, registrarMovimentoCdb, reaplicarCdb, movimentosCdb, principalCdbNaData, saldoCdbNaData, fluxosCdb, vincularCdbs, corrigirMovimentoCdb });
   globalThis.LicinRendaFixa = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

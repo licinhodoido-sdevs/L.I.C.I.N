@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest?v=0.0.34" crossorigin="use-credentials">
   <link rel="icon" href="icons/licin-192.png?v=0.1.1" type="image/png">
   <link rel="apple-touch-icon" href="icons/licin-apple-180.png?v=0.1.1" sizes="180x180">
-  <link rel="stylesheet" href="estilos.css?v=0.0.57">
+  <link rel="stylesheet" href="estilos.css?v=0.0.58">
   <link rel="stylesheet" href="grafico-comparar-legenda.css?v=0.0.51">
   <link rel="stylesheet" href="avisos.css?v=0.0.51">
   <link rel="stylesheet" href="taca.css">
@@ -25,12 +25,12 @@
   <script src="carteira.js?v=0.0.54" defer></script>
   <script src="proventos-publicos.js?v=0.0.34" defer></script>
   <script src="recebidos.js?v=0.0.48" defer></script>
-  <script src="exportacao-anual.js?v=0.0.57" defer></script>
+  <script src="exportacao-anual.js?v=0.0.58" defer></script>
   <script src="renda-proventos.js?v=0.0.48" defer></script>
   <script src="avisos.js?v=0.0.51" defer></script>
   <script src="taca.js" defer></script>
   <script src="projeto.js?v=0.0.34" defer></script>
-  <script src="renda-fixa.js?v=0.0.57" defer></script>
+  <script src="renda-fixa.js?v=0.0.58" defer></script>
   <script src="mercado.js?v=0.0.34" defer></script>
   <script src="historico-mercado.js?v=0.0.34" defer></script>
   <script src="historico-ibov.js?v=0.0.34" defer></script>
@@ -50,7 +50,7 @@
   <script src="acompanhamento.js?v=0.0.48" defer></script>
   <script src="fluxo-mensal.js?v=0.0.51" defer></script>
   <script src="cripto.js?v=0.0.56" defer></script>
-  <script src="patrimonio-dia.js?v=0.0.57" defer></script>
+  <script src="patrimonio-dia.js?v=0.0.58" defer></script>
   <script src="balanceamento.js?v=0.0.43" defer></script>
   <script src="fiscal-acoes.js?v=0.0.47" defer></script>
   <script src="imposto-vendas.js?v=0.0.47" defer></script>
@@ -59,16 +59,16 @@
   <script src="busca-ativos.js" defer></script>
   <script src="pregao.js?v=0.0.34" defer></script>
   <script src="rentabilidade.js?v=0.0.47" defer></script>
-  <script src="comparar-carteira.js?v=0.0.57" defer></script>
+  <script src="comparar-carteira.js?v=0.0.58" defer></script>
   <script src="grafico-comparar.js?v=0.0.51" defer></script>
-  <script src="grafico.js?v=0.0.57" defer></script>
+  <script src="grafico.js?v=0.0.58" defer></script>
   <script src="nuvem.js?v=0.0.34" defer></script>
   <script src="posicoes.js?v=0.0.37" defer></script>
   <script src="recuperar.js?v=0.0.34" defer></script>
   <script src="concentracao.js?v=0.0.40" defer></script>
   <script src="eventos-visuais.js?v=0.0.41" defer></script>
   <script src="imposto-cripto.js?v=0.0.45" defer></script>
-  <script src="app.js?v=0.0.57" defer></script>
+  <script src="app.js?v=0.0.58" defer></script>
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -489,6 +489,7 @@
         <button type="button" class="btn principal" id="abrir-lancamento-cripto">Novo lançamento de cripto</button>
       </fieldset>
       <fieldset class="form-grade" data-classe="renda_fixa" hidden disabled>
+        <p class="subtexto">Para reaplicar no mesmo CDB, use <strong>Novo aporte</strong> em Meus Ativos → Renda fixa. Este formulário cadastra um CDB separado ou edita um cadastro.</p>
         <label>Como mostrar no app <select name="finalidadeCdb"><option value="normal">CDB normal</option><option value="caixa_tatico">Caixa tático (CDB)</option></select><small>Para separar as duas finalidades, registre cada aplicação uma única vez.</small></label>
         <label>Emissor<input name="emissor" maxlength="160" required></label>
         <label>Percentual do CDI (opcional)<input name="percentualCdi" type="number" min="0.01" max="1000" step="0.01" placeholder="Ex.: 100"><small>Informe a taxa contratada. Deixe em branco se não souber.</small></label>
@@ -520,6 +521,9 @@
     <div class="dialog-topo"><h2 id="titulo-cdb-movimento">Movimento CDB</h2><button type="button" class="icon-btn" data-fechar aria-label="Fechar"><svg><use href="#i-fechar"/></svg></button></div>
     <div class="subtexto" id="cdb-mov-atual"></div>
     <form id="form-cdb-movimento">
+      <label id="cdb-tipo-correcao" hidden>Tipo da movimentação
+        <select name="tipoCorrecao" disabled><option value="aporte">Aplicação / aporte</option><option value="resgate">Resgate</option></select>
+      </label>
       <fieldset class="form-grade">
         <label>Data do movimento<input name="data" type="date" required></label>
         <label>Saldo bruto total após o movimento (R$)<input name="saldoBruto" type="number" min="0" max="100000000000" step="0.01" required></label>
@@ -542,6 +546,18 @@
     </form>
   </dialog>
 
+  <dialog id="cdb-vinculo" aria-labelledby="titulo-cdb-vinculo">
+    <div class="dialog-topo"><h2 id="titulo-cdb-vinculo">Vincular aporte existente</h2><button type="button" class="icon-btn" data-fechar aria-label="Fechar"><svg><use href="#i-fechar"/></svg></button></div>
+    <p class="subtexto" id="cdb-vinculo-destino"></p>
+    <form id="form-cdb-vinculo">
+      <label>Escolha o aporte posterior do mesmo CDB<select name="origem" required></select></label>
+      <p id="cdb-vinculo-previa" aria-live="polite"></p>
+      <label><input type="checkbox" name="confirmarVinculo" required> Confirmo: são aportes do mesmo CDB, o valor aplicado de cada lançamento é o aporte novo, e o último saldo bruto já inclui o anterior.</label>
+      <p class="subtexto">O lançamento original continua guardado. Só o saldo mais recente entra no patrimônio.</p>
+      <p id="erro-cdb-vinculo" class="negativo" role="alert" hidden></p>
+      <div class="form-rodape"><button class="btn" type="button" data-fechar>Cancelar</button><button class="btn principal" type="submit">Vincular aportes</button></div>
+    </form>
+  </dialog>
   <dialog id="cdb-rendimentos" aria-labelledby="titulo-cdb-rendimentos">
     <div class="dialog-topo"><h2 id="titulo-cdb-rendimentos">Rendimentos do CDB</h2><button type="button" class="icon-btn" data-fechar aria-label="Fechar"><svg><use href="#i-fechar"/></svg></button></div>
     <div class="cdb-acoes" role="group" aria-label="Período de rendimento"><button class="btn" type="button" data-cdb-periodo="dia" aria-pressed="true">Diário</button><button class="btn" type="button" data-cdb-periodo="mes" aria-pressed="false">Mensal</button></div>
