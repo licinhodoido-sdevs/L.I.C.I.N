@@ -97,6 +97,7 @@
         $('form-operacao').reset();
         cdbMovimento=null; $('cdb-movimento').close(); $('form-cdb-movimento').reset();
         cdbVinculo=null; $('cdb-vinculo').close(); $('form-cdb-vinculo').reset();
+        $('cdb-opcoes').close(); delete $('cdb-opcoes').dataset.id; $('cdb-opcoes-detalhe').textContent='';
         cdbGrafico=null; $('cdb-rendimentos').close(); $('grafico-cdb-rendimentos').textContent=''; $('cdb-grafico-estimativa').textContent='';
         $('cdb-mov-atual').textContent=''; $('cdb-lotes-resgate').replaceChildren();
         $('notificacoes').close();
@@ -681,7 +682,7 @@
       <td>${dataBR(operacao.vencimento)}</td><td>${valor(calculo.principal)}</td>
       <td>${valor(calculo.bruto)}<small>Em ${dataBR(operacao.dataValor)}</small></td>
       <td>${valor(calculo.iof)}</td><td>${valor(calculo.ir)}</td><td>${valor(calculo.liquido)}</td>
-      <td>${operacao.id ? '<button type="button" class="btn" data-editar="' + escapeHTML(operacao.id) + '" aria-label="Editar CDB de ' + escapeHTML(operacao.emissor) + '">Editar</button>' + '<div class="cdb-acoes">'+['aporte','saldo','resgate'].map(tipo=>'<button type="button" class="btn" data-cdb-mov="'+tipo+'" data-cdb-id="'+escapeHTML(operacao.id)+'">'+({aporte:'Novo aporte',saldo:'Atualizar saldo',resgate:'Resgatar'})[tipo]+'</button>').join('')+'<button type="button" class="btn" data-cdb-vincular="'+escapeHTML(operacao.id)+'">Vincular aporte existente</button><button type="button" class="btn" data-cdb-grafico="'+escapeHTML(operacao.id)+'">Rendimento</button></div>' : '—'}</td>
+      <td>${operacao.id ? '<button type="button" class="btn cdb-menu-botao" data-cdb-opcoes="' + escapeHTML(operacao.id) + '" aria-label="Ações do CDB de ' + escapeHTML(operacao.emissor) + '">Ações</button>' : '—'}</td>
     </tr>`).join('') || '<tr><td colspan="8">Nenhuma aplicação registrada.</td></tr>';
 
     const historico = [
@@ -1178,7 +1179,30 @@
 
   $('historico').addEventListener('click', abrirEdicao);
   $('renda-fixa').addEventListener('click', abrirEdicao);
+  const menuCdb=$('cdb-opcoes');
+  menuCdb.addEventListener('click',evento=>{
+    const botao=evento.target.closest('[data-acao-cdb]');
+    if(!botao)return;
+    const original=dados.rendaFixa.find(op=>op.id===menuCdb.dataset.id);
+    menuCdb.close();
+    if(!original)return;
+    const acao=botao.dataset.acaoCdb;
+    if(acao==='editar')abrirOperacao({...original});
+    else if(acao==='vincular')abrirVinculoCdb(original);
+    else if(acao==='grafico')abrirRendimentosCdb(original);
+    else if(['aporte','saldo','resgate'].includes(acao))abrirMovimentoCdb(original,acao);
+  });
   function abrirEdicao(evento) {
+    const opcoes=evento.target.closest('[data-cdb-opcoes]');
+    if(opcoes){
+      const original=dados.rendaFixa.find(op=>op.id===opcoes.dataset.cdbOpcoes);
+      if(original){
+        menuCdb.dataset.id=original.id;
+        $('cdb-opcoes-detalhe').textContent=original.emissor+' · Saldo bruto '+valor(original.valorBruto);
+        menuCdb.showModal();
+      }
+      return;
+    }
     const vinculo=evento.target.closest('[data-cdb-vincular]');
     if(vinculo){abrirVinculoCdb(dados.rendaFixa.find(op=>op.id===vinculo.dataset.cdbVincular));return;}
     const correcao=evento.target.closest('[data-cdb-corrigir]');
