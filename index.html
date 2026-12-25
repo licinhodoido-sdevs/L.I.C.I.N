@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest?v=0.0.34" crossorigin="use-credentials">
   <link rel="icon" href="icons/licin-192.png?v=0.1.1" type="image/png">
   <link rel="apple-touch-icon" href="icons/licin-apple-180.png?v=0.1.1" sizes="180x180">
-  <link rel="stylesheet" href="estilos.css?v=0.0.58">
+  <link rel="stylesheet" href="estilos.css?v=0.0.59">
   <link rel="stylesheet" href="grafico-comparar-legenda.css?v=0.0.51">
   <link rel="stylesheet" href="avisos.css?v=0.0.51">
   <link rel="stylesheet" href="taca.css">
@@ -25,12 +25,12 @@
   <script src="carteira.js?v=0.0.54" defer></script>
   <script src="proventos-publicos.js?v=0.0.34" defer></script>
   <script src="recebidos.js?v=0.0.48" defer></script>
-  <script src="exportacao-anual.js?v=0.0.58" defer></script>
+  <script src="exportacao-anual.js?v=0.0.59" defer></script>
   <script src="renda-proventos.js?v=0.0.48" defer></script>
   <script src="avisos.js?v=0.0.51" defer></script>
   <script src="taca.js" defer></script>
   <script src="projeto.js?v=0.0.34" defer></script>
-  <script src="renda-fixa.js?v=0.0.58" defer></script>
+  <script src="renda-fixa.js?v=0.0.59" defer></script>
   <script src="mercado.js?v=0.0.34" defer></script>
   <script src="historico-mercado.js?v=0.0.34" defer></script>
   <script src="historico-ibov.js?v=0.0.34" defer></script>
@@ -50,7 +50,7 @@
   <script src="acompanhamento.js?v=0.0.48" defer></script>
   <script src="fluxo-mensal.js?v=0.0.51" defer></script>
   <script src="cripto.js?v=0.0.56" defer></script>
-  <script src="patrimonio-dia.js?v=0.0.58" defer></script>
+  <script src="patrimonio-dia.js?v=0.0.59" defer></script>
   <script src="balanceamento.js?v=0.0.43" defer></script>
   <script src="fiscal-acoes.js?v=0.0.47" defer></script>
   <script src="imposto-vendas.js?v=0.0.47" defer></script>
@@ -59,16 +59,16 @@
   <script src="busca-ativos.js" defer></script>
   <script src="pregao.js?v=0.0.34" defer></script>
   <script src="rentabilidade.js?v=0.0.47" defer></script>
-  <script src="comparar-carteira.js?v=0.0.58" defer></script>
+  <script src="comparar-carteira.js?v=0.0.59" defer></script>
   <script src="grafico-comparar.js?v=0.0.51" defer></script>
-  <script src="grafico.js?v=0.0.58" defer></script>
+  <script src="grafico.js?v=0.0.59" defer></script>
   <script src="nuvem.js?v=0.0.34" defer></script>
   <script src="posicoes.js?v=0.0.37" defer></script>
   <script src="recuperar.js?v=0.0.34" defer></script>
   <script src="concentracao.js?v=0.0.40" defer></script>
   <script src="eventos-visuais.js?v=0.0.41" defer></script>
   <script src="imposto-cripto.js?v=0.0.45" defer></script>
-  <script src="app.js?v=0.0.58" defer></script>
+  <script src="app.js?v=0.0.59" defer></script>
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -115,7 +115,7 @@
           <button type="button" class="icon-btn sino" id="sino" title="Notificações de proventos" aria-label="Notificações de proventos" aria-haspopup="dialog"><svg><use href="#i-bell"/></svg><span id="contador" hidden></span></button>
           <button type="button" class="btn principal" data-novo><svg><use href="#i-plus"/></svg>Novo lançamento</button>
         </div>
-        <span class="versao" aria-label="Versão 0.0.56">v0.0.56</span>
+        <span class="versao" aria-label="Versão 0.0.59">v0.0.59</span>
       </header>
       <main id="conteudo">
         <section id="carteira-entrada" aria-labelledby="titulo-entrada">
@@ -214,7 +214,7 @@
           </div>
           <h2 class="titulo-tabela">Renda fixa</h2>
           <div class="cartao tabela-area" tabindex="0" role="region" aria-label="Aplicações de renda fixa">
-            <table><thead><tr><th>Aplicação</th><th>Vencimento</th><th>Principal</th><th>Saldo bruto informado</th><th>IOF estimado</th><th>IR estimado</th><th>Líquido estimado</th><th>Edição</th></tr></thead><tbody id="renda-fixa"></tbody></table>
+            <table><thead><tr><th>Aplicação</th><th>Vencimento</th><th>Principal</th><th>Saldo bruto informado</th><th>IOF estimado</th><th>IR estimado</th><th>Líquido estimado</th><th>Ações</th></tr></thead><tbody id="renda-fixa"></tbody></table>
           </div>
           <article class="cartao balanceamento-cartao" id="painel-cripto" hidden>
             <header class="cartao-topo"><div><h2>Criptomoedas</h2><p>Registre as quantidades que você já tem. O app só consulta cotações; não conecta sua corretora.</p></div></header>
@@ -546,6 +546,18 @@
     </form>
   </dialog>
 
+  <dialog id="cdb-opcoes" aria-labelledby="titulo-cdb-opcoes">
+    <div class="dialog-topo"><h2 id="titulo-cdb-opcoes">Ações do CDB</h2><button type="button" class="icon-btn" data-fechar aria-label="Fechar"><svg><use href="#i-fechar"/></svg></button></div>
+    <p class="subtexto" id="cdb-opcoes-detalhe"></p>
+    <div class="cdb-menu">
+      <button type="button" class="btn" data-acao-cdb="editar">Editar</button>
+      <button type="button" class="btn" data-acao-cdb="aporte">Novo aporte</button>
+      <button type="button" class="btn" data-acao-cdb="saldo">Atualizar saldo</button>
+      <button type="button" class="btn" data-acao-cdb="resgate">Resgatar</button>
+      <button type="button" class="btn" data-acao-cdb="vincular">Vincular aporte existente</button>
+      <button type="button" class="btn" data-acao-cdb="grafico">Rendimento</button>
+    </div>
+  </dialog>
   <dialog id="cdb-vinculo" aria-labelledby="titulo-cdb-vinculo">
     <div class="dialog-topo"><h2 id="titulo-cdb-vinculo">Vincular aporte existente</h2><button type="button" class="icon-btn" data-fechar aria-label="Fechar"><svg><use href="#i-fechar"/></svg></button></div>
     <p class="subtexto" id="cdb-vinculo-destino"></p>

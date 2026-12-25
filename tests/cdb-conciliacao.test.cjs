@@ -34,3 +34,12 @@ test('não corrigir primeira aplicação em resgate sem principal anterior ou mo
  assert.throws(()=>R.corrigirMovimentoCdb(c,'a',{tipo:'resgate',id:'a',data:a.data,valorBruto:100,valorLiquido:100,alocacoes:[{loteId:'b',principal:100}]},{data:a.data,valorBruto:2700}),/principal/i);
  assert.throws(()=>R.corrigirMovimentoCdb(c,'b',{tipo:'aporte',id:'b',data:a.data,principal:200,vencimento:b.vencimento},{data:a.data,valorBruto:3000}),/data/i);
 });
+test('terceiro aporte após conciliação legada aumenta apenas principal e saldo bruto',()=>{
+ const primeiro={...a,principal:2766.14,valorBruto:2767.10};
+ const segundo={...b,principal:3936.50,valorBruto:6703.60};
+ const vinculado=R.vincularCdbs(primeiro,segundo);
+ const terceiro=R.reaplicarCdb(vinculado,{tipo:'aporte',id:'c',data:'2026-12-24',principal:1000,vencimento:'2028-12-12'},{data:'2026-12-24',valorBruto:7703.60});
+ assert.equal(terceiro.id,'a');assert.equal(terceiro.principal,7702.64);assert.equal(terceiro.valorBruto,7703.60);
+ assert.equal(R.calcular(terceiro).rendimento,0.96);assert.equal(terceiro.historicoCdb.lotes.length,3);
+ assert.equal(vinculado.valorBruto,6703.60);
+});

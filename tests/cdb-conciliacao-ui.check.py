@@ -45,7 +45,17 @@ with sync_playwright() as p:
     page.locator('[data-login] button[type=submit]').click()
     page.wait_for_function("document.querySelector('#renda-fixa').textContent.includes('6.800,96')")
     page.evaluate("document.querySelector('#conta-dialog').close(); location.hash='ativos'")
-    page.locator('[data-cdb-vincular="a"]').click()
+    assert page.locator('#renda-fixa tr').first.locator('button').count()==1, 'Uma única ação compacta por linha'
+    page.locator('[data-cdb-opcoes="a"]').click()
+    assert page.locator('#cdb-opcoes').is_visible()
+    assert [b.inner_text() for b in page.locator('#cdb-opcoes [data-acao-cdb]').all()]==['Editar','Novo aporte','Atualizar saldo','Resgatar','Vincular aporte existente','Rendimento']
+    assert page.locator('#renda-fixa tr').first.locator('button').evaluate("(e)=>getComputedStyle(e).whiteSpace")=='nowrap'
+    for acao,dialogo in [('editar','operacao'),('aporte','cdb-movimento'),('saldo','cdb-movimento'),('resgate','cdb-movimento'),('grafico','cdb-rendimentos')]:
+        page.locator('#cdb-opcoes [data-acao-cdb="'+acao+'"]').click()
+        assert page.locator('#'+dialogo).is_visible(),acao
+        page.locator('#'+dialogo+' [data-fechar]').first.click()
+        page.locator('[data-cdb-opcoes="a"]').click()
+    page.locator('#cdb-opcoes [data-acao-cdb="vincular"]').click()
     page.locator('#form-cdb-vinculo [name=origem]').select_option('b')
     assert '6.800,96' in page.inner_text('#cdb-vinculo-previa') and '0,96' in page.inner_text('#cdb-vinculo-previa')
     page.locator('#form-cdb-vinculo [name=confirmarVinculo]').check()
@@ -60,6 +70,10 @@ with sync_playwright() as p:
     page.locator('#form-cdb-movimento [name="lote:a"]').fill('1000')
     page.locator('#form-cdb-movimento button[type=submit]').click()
     page.wait_for_function("document.querySelector('#renda-fixa').textContent.includes('1.800,96')")
+    page.evaluate("location.hash='ativos'")
+    page.locator('[data-cdb-opcoes="a"]').click()
+    page.evaluate("document.querySelector('[data-sair]').click()")
+    page.wait_for_function("!document.querySelector('#cdb-opcoes').open && !document.querySelector('#cdb-opcoes').dataset.id && document.querySelector('#cdb-opcoes-detalhe').textContent === ''")
     assert len(calls)==2, calls
     assert not errs,errs
     print('Interface 360px: vínculo confirmado, saldo único, editar aporte em resgate, principal e saldo atualizados; sem rede real.')
