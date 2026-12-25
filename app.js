@@ -681,9 +681,8 @@
       <td><strong>${LicinRendaFixa.rotulo(operacao)}</strong><small>${escapeHTML(operacao.emissor)}${LicinRendaFixa.caixaTatico(operacao) ? ' · CDB' : ''}</small>${Number.isFinite(operacao.percentualCdi) ? '<small>' + fracionario.format(operacao.percentualCdi) + '% CDI</small>' : ''}</td>
       <td>${dataBR(operacao.vencimento)}</td><td>${valor(calculo.principal)}</td>
       <td>${valor(calculo.bruto)}<small>Em ${dataBR(operacao.dataValor)}</small></td>
-      <td>${valor(calculo.iof)}</td><td>${valor(calculo.ir)}</td><td>${valor(calculo.liquido)}</td>
       <td>${operacao.id ? '<button type="button" class="btn cdb-menu-botao" data-cdb-opcoes="' + escapeHTML(operacao.id) + '" aria-label="Ações do CDB de ' + escapeHTML(operacao.emissor) + '">Ações</button>' : '—'}</td>
-    </tr>`).join('') || '<tr><td colspan="8">Nenhuma aplicação registrada.</td></tr>';
+    </tr>`).join('') || '<tr><td colspan="5">Nenhuma aplicação registrada.</td></tr>';
 
     const historico = [
       ...dados.acoes.map(op => {
@@ -692,14 +691,14 @@
         return { ...op, nome: op.tipo === 'troca_codigo' ? op.ticker + ' → ' + op.destino : op.ticker,
           tipo: rotulos[op.tipo] ?? 'Evento', quantidade: op.quantidadePosterior ?? op.quantidade, preco: '—' };
       }),
-      ...dados.rendaFixa.flatMap(op => LicinRendaFixa.movimentosCdb(op).map(m=>({ ...op,movimentoId:op.historicoCdb?m.id:null,data:m.data,nome: LicinRendaFixa.rotulo(op) + ' · ' + op.emissor, tipo:m.tipo==='resgate'?'Resgate':'Aplicação', preco: valor(m.valorBruto) }))),
+      ...dados.rendaFixa.flatMap(op => LicinRendaFixa.movimentosCdb(op).map(m=>({ ...op,movimentoId:op.historicoCdb?m.id:null,data:m.data,nome: LicinRendaFixa.rotulo(op) + ' · ' + op.emissor, tipo:m.tipo==='resgate'?'Resgate':'Aplicação', preco: valor(m.valorBruto), resgateCdb:m.tipo==='resgate'&&Number.isFinite(m.valorBruto)&&Number.isFinite(m.valorLiquido)?{bruto:m.valorBruto,liquido:m.valorLiquido}:null }))),
       ...dados.proventos.filter(op => diaValido.test(op.dataCom) && ['Dividendo', 'JCP'].includes(op.tipo))
         .map(op => ({ data: op.dataCom, nome: op.ticker, tipo: 'Aviso · ' + op.tipo, preco: valor(op.valorPorAcao, moedaUnitario) })),
     ].reverse().sort((a, b) => b.data.localeCompare(a.data));
     $('historico').innerHTML = historico.map(op => `<tr>
       <td><time datetime="${escapeHTML(op.data)}">${escapeHTML(dataBR(op.data))}</time></td>
       <td><strong>${escapeHTML(op.nome)}</strong></td><td>${escapeHTML(op.tipo)}</td>
-      <td>${op.quantidade ? fracionario.format(op.quantidade) : '—'}</td><td>${op.preco}</td><td>${op.taxas === null ? 'Não informada' : valor(op.taxas)}</td>
+      <td>${op.quantidade ? fracionario.format(op.quantidade) : '—'}</td><td>${op.resgateCdb?'Bruto '+valor(op.resgateCdb.bruto)+'<small>Líquido recebido '+valor(op.resgateCdb.liquido)+'</small>':op.preco}</td><td>${op.resgateCdb?valor((Math.round(op.resgateCdb.bruto*100)-Math.round(op.resgateCdb.liquido*100))/100)+'<small>Desconto total</small>':op.taxas === null ? 'Não informada' : valor(op.taxas)}</td>
       <td>${op.movimentoId ? '<button type="button" class="btn" data-cdb-corrigir="'+escapeHTML(op.movimentoId)+'" data-cdb-id="'+escapeHTML(op.id)+'">Editar</button>' : ['acao','renda_fixa'].includes(op.classe) && op.id ? '<button type="button" class="btn" data-editar="' + escapeHTML(op.id) + '" aria-label="Editar ' + (op.classe === 'renda_fixa' ? 'CDB de ' + escapeHTML(op.emissor) : escapeHTML(op.tipo) + ' de ' + escapeHTML(op.ticker)) + '">Editar</button>' : '—'}</td>
     </tr>`).join('') || '<tr><td colspan="7">Nenhum lançamento registrado.</td></tr>';
     eventosVisuais.atualizar(dados.acoes);

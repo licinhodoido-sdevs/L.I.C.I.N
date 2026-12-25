@@ -45,6 +45,8 @@ with sync_playwright() as p:
     page.locator('[data-login] button[type=submit]').click()
     page.wait_for_function("document.querySelector('#renda-fixa').textContent.includes('6.800,96')")
     page.evaluate("document.querySelector('#conta-dialog').close(); location.hash='ativos'")
+    assert page.locator('#renda-fixa').locator('xpath=../thead/tr/th').all_inner_texts()==['Aplicação','Vencimento','Principal','Saldo bruto informado','Ações']
+    assert page.locator('#renda-fixa tr').first.locator('td').count()==5
     assert page.locator('#renda-fixa tr').first.locator('button').count()==1, 'Uma única ação compacta por linha'
     page.locator('[data-cdb-opcoes="a"]').click()
     assert page.locator('#cdb-opcoes').is_visible()
@@ -70,6 +72,10 @@ with sync_playwright() as p:
     page.locator('#form-cdb-movimento [name="lote:a"]').fill('1000')
     page.locator('#form-cdb-movimento button[type=submit]').click()
     page.wait_for_function("document.querySelector('#renda-fixa').textContent.includes('1.800,96')")
+    resgate=page.locator('#historico tr').filter(has_text='Resgate').first
+    assert 'Bruto' in resgate.inner_text() and '1.000,00' in resgate.inner_text()
+    assert 'Líquido recebido' in resgate.inner_text() and '999,90' in resgate.inner_text()
+    assert 'Desconto total' in resgate.inner_text() and '0,10' in resgate.inner_text()
     page.evaluate("location.hash='ativos'")
     page.locator('[data-cdb-opcoes="a"]').click()
     page.evaluate("document.querySelector('[data-sair]').click()")
