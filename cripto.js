@@ -94,6 +94,20 @@ function montarHistorico({painel,ler,salvar,aoMudar}){
   const valor=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2,maximumFractionDigits:8});
   let sessao=0,ativa=false,ocupado=false,pendente=null,carregado=false;
   let operacoes=[];
+  function selecionarVenda(){
+    const venda=form.elements.tipo.value==='venda';
+    const seletor=form.elements.moedaVenda;
+    form.querySelector('[data-moeda-compra]').hidden=venda;form.elements.moeda.disabled=venda;
+    form.querySelector('[data-moeda-venda]').hidden=!venda;seletor.disabled=!venda;
+    if(!venda)return;
+    const anterior=seletor.value;
+    const data=form.elements.data.value||new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    const opcoes=raiz.LicinVendaAtivos.cripto(carregado?operacoes:null,data);
+    seletor.replaceChildren(new Option(opcoes.length?'Selecione uma moeda':'Nenhuma moeda com saldo registrado','',true,true),...opcoes.map(o=>new Option(o.moeda+' · '+quant.format(Number(o.quantidade))+' disponíveis',o.moeda)));
+    if(opcoes.some(o=>o.moeda===anterior))seletor.value=anterior;
+  }
+  form.elements.tipo.addEventListener('change',selecionarVenda);
+  form.elements.data.addEventListener('change',selecionarVenda);
   function mostrar(ops){
     operacoes=ops;
     tabela.replaceChildren();
@@ -103,6 +117,7 @@ function montarHistorico({painel,ler,salvar,aoMudar}){
       const t=tabela.insertRow();
       for(const v of [o.data.split('-').reverse().join('/'),o.moeda,o.tipo==='venda'?'Venda':'Compra',quant.format(Number(o.quantidade)),valor.format(Number(o.preco)),valor.format(Number(o.total)),o.taxas==null?'Não informadas':valor.format(Number(o.taxas))])t.insertCell().textContent=v;
     }
+    selecionarVenda();
     aoMudar(saldos,carregado?operacoes.slice():null);
   }
   async function atualizar(atual){
@@ -126,13 +141,13 @@ function montarHistorico({painel,ler,salvar,aoMudar}){
     e.preventDefault();
     if(!ativa||ocupado||!carregado)return;
     let d;
-    try{d=validarOperacao(Object.fromEntries(new FormData(form)));}
+    try{const campos=Object.fromEntries(new FormData(form));if(campos.tipo==='venda')campos.moeda=campos.moedaVenda;d=validarOperacao(campos);}
     catch(e){status.textContent=e.message;return;}
     const chave=JSON.stringify(d);if(pendente?.chave!==chave)pendente={chave,id:crypto.randomUUID()};
     ocupado=true;btn.disabled=true;const atual=sessao;
     try{
       await salvar(d,pendente.id);
-      if(await atualizar(atual)){pendente=null;form.reset();status.textContent='Operação salva.';}
+      if(await atualizar(atual)){pendente=null;form.reset();selecionarVenda();status.textContent='Operação salva.';}
     }catch(e){if(atual===sessao)status.textContent=e.message?.includes('Saldo insuficiente')?'Saldo insuficiente no histórico para essa venda. Confira se as compras anteriores já estão registradas.':'Não foi possível confirmar a gravação. Tente novamente sem mudar os dados para evitar duplicação.';}
     finally{if(atual===sessao){ocupado=false;btn.disabled=false;}}
   });
