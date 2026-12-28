@@ -78,6 +78,7 @@
       if (JSON.stringify(dados) === JSON.stringify(dadosRemotos)) return;
       dados = dadosRemotos;
       sincronizarTela();
+      if($('operacao').open&&!edicao){selecionarVendaB3();selecionarResgateCdb();}
     },
     onEstado({ conectado, nomeCarteira }) {
       const marcaCarteira = $('marca-carteira');
@@ -954,7 +955,7 @@
     saida.textContent = 'Estimativa bruta (não confirmada) a partir do saldo informado: '+valor(dia.rendimentoEstimado)+' em 1 dia útil; '+valor(mes.rendimentoEstimado)+' em 21 dias úteis. CDI de '+dataBR(taxaCdi.dataTaxa)+' mantido constante no cenário.';
   }
   function previaCdb() {
-    if (campos.classe.value !== 'renda_fixa') return;
+    if (campos.classe.value !== 'renda_fixa' || (!edicao && campos.tipoCdb.value==='resgate')) return;
     const dadosForm = new FormData(formulario);
     previaCdi(dadosForm);
     const obrigatorios = ['emissor', 'aplicacaoData', 'principal', 'valorBruto', 'dataValor', 'vencimento'];
@@ -968,6 +969,37 @@
       $('previa-cdb').textContent = erro.message;
     }
   }
+  function preencherOpcoes(seletor,opcoes,rotulo) {
+    const anterior=seletor.value;
+    seletor.replaceChildren(new Option(rotulo,'',true,true),...opcoes.map(o=>new Option(o.texto,o.id)));
+    if(opcoes.some(o=>o.id===anterior))seletor.value=anterior;
+  }
+  function selecionarVendaB3() {
+    const venda=Object.hasOwn(LicinCarteira.categorias,campos.classe.value)&&campos.tipo.value==='venda'&&!edicao;
+    const busca=formulario.querySelector('[data-categoria-busca]');
+    busca.hidden=venda;campos.ticker.disabled=venda;
+    $('campo-ticker-venda').hidden=!venda;campos.tickerVenda.disabled=!venda;
+    campos.quantidade.max='10000000';
+    if(!venda)return;
+    const posicoes=LicinVendaAtivos.b3(dados.acoes,campos.classe.value,campos.data.value);
+    preencherOpcoes(campos.tickerVenda,posicoes.map(p=>({id:p.ticker,texto:p.ticker+' · '+fracionario.format(p.quantidade)+' disponíveis'})),posicoes.length?'Selecione um ativo':'Nenhum ativo disponível nesta data');
+    const pos=posicoes.find(p=>p.ticker===campos.tickerVenda.value);
+    if(pos)campos.quantidade.max=String(Math.floor(pos.quantidade));
+    $('saldo-ticker-venda').textContent=pos?'Saldo na data: '+fracionario.format(pos.quantidade):'Escolha uma posição que você possui na data da venda.';
+  }
+  function selecionarResgateCdb() {
+    const cdb=campos.classe.value==='renda_fixa';
+    const resgate=cdb&&!edicao&&campos.tipoCdb.value==='resgate';
+    $('campo-tipo-cdb').hidden=Boolean(edicao);campos.tipoCdb.disabled=Boolean(edicao)||!cdb;
+    $('campo-cdb-resgate').hidden=!resgate;campos.cdbResgate.disabled=!resgate;
+    $('cdb-cadastro-campos').hidden=resgate;$('cdb-cadastro-campos').disabled=resgate;
+    registrar.textContent=resgate?'Continuar para resgate':edicao?'Salvar edição':'Registrar';
+    if(resgate){
+      const cdbs=LicinVendaAtivos.cdbs(dados.rendaFixa);
+      preencherOpcoes(campos.cdbResgate,cdbs.map(op=>({id:op.id,texto:LicinRendaFixa.rotulo(op)+' · '+op.emissor+' · aplicação '+dataBR(op.data)+' · venc. '+dataBR(op.vencimento)+' · '+valor(op.valorBruto)})),cdbs.length?'Selecione o CDB':'Nenhum CDB disponível');
+    }
+    previaCdb();
+  }
   function selecionarClasse() {
     for (const campo of formulario.querySelectorAll('[data-classe]')) {
       campo.hidden = campo.hasAttribute('data-mercado-b3') ? !Object.hasOwn(LicinCarteira.categorias,campos.classe.value) : campo.dataset.classe !== campos.classe.value;
@@ -977,9 +1009,13 @@
     registrar.hidden=campos.classe.value==='cripto';
     $('dica-classe-etf').hidden=!['etf','etf_rf'].includes(campos.classe.value);
     $('erro-operacao').hidden = true;
-    previaCdb();
+    selecionarVendaB3();selecionarResgateCdb();
   }
   campos.classe.addEventListener('change', selecionarClasse);
+  campos.tipo.addEventListener('change',selecionarVendaB3);
+  campos.data.addEventListener('change',selecionarVendaB3);
+  campos.tickerVenda.addEventListener('change',selecionarVendaB3);
+  campos.tipoCdb.addEventListener('change',selecionarResgateCdb);
   formulario.addEventListener('input', previaCdb);
   function abrirOperacao(original = null) {
     if (!nuvem.conectado) {
@@ -1222,6 +1258,7 @@
   function criarOperacao(dadosForm) {
     const classe = edicao ? (edicao.classe === 'renda_fixa' ? 'renda_fixa' : edicao.segmento ?? 'acao') : dadosForm.get('classe');
     if (classe === 'renda_fixa') {
+      if(!edicao&&dadosForm.get('tipoCdb')==='resgate')throw new Error('Selecione um CDB existente para registrar o resgate.');
       if(edicao?.historicoCdb){
         const {id,finalidade,...original}=edicao;
         const cdb={...original,emissor:String(dadosForm.get('emissor')).trim(),...(dadosForm.get('finalidadeCdb')==='caixa_tatico'?{finalidade:'caixa_tatico'}:{})};
@@ -1240,7 +1277,7 @@
     }
     if(!Object.hasOwn(LicinCarteira.categorias,classe))throw new Error('Escolha uma categoria de ativo válida.');
     const acao = {
-      classe:'acao', ...(classe!=='acao'?{segmento:classe}:{}), ticker: String(dadosForm.get('ticker')).toUpperCase(), tipo: dadosForm.get('tipo'), data: dadosForm.get('data'),
+      classe:'acao', ...(classe!=='acao'?{segmento:classe}:{}), ticker: String(dadosForm.get(!edicao&&dadosForm.get('tipo')==='venda'?'tickerVenda':'ticker')??'').toUpperCase(), tipo: dadosForm.get('tipo'), data: dadosForm.get('data'),
       quantidade: Number(dadosForm.get('quantidade')), preco: Number(dadosForm.get('preco')), taxas: edicao?.taxas === null && dadosForm.get('taxas') === '' ? null : Number(dadosForm.get('taxas')),
     };
     const historico = edicao ? dados.acoes.map(op => op.id === edicao.id ? acao : op) : [...dados.acoes, acao];
@@ -1251,6 +1288,11 @@
   formulario.addEventListener('submit', async evento => {
     evento.preventDefault();
     if (registrar.disabled) return;
+    if(!edicao&&campos.classe.value==='renda_fixa'&&campos.tipoCdb.value==='resgate'){
+      const original=LicinVendaAtivos.cdbs(dados.rendaFixa).find(op=>op.id===campos.cdbResgate.value);
+      if(!original){$('erro-operacao').textContent='Escolha um CDB que ainda tenha saldo.';$('erro-operacao').hidden=false;return;}
+      $('operacao').close();abrirMovimentoCdb(original,'resgate');return;
+    }
     registrar.disabled = true;
     try {
       const op = criarOperacao(new FormData(formulario));

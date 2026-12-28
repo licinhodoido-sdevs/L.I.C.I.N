@@ -49,7 +49,7 @@
   <script src="comparar-balancos.js?v=0.0.34" defer></script>
   <script src="acompanhamento.js?v=0.0.48" defer></script>
   <script src="fluxo-mensal.js?v=0.0.51" defer></script>
-  <script src="cripto.js?v=0.0.56" defer></script>
+  <script src="cripto.js?v=0.0.61" defer></script>
   <script src="patrimonio-dia.js?v=0.0.60" defer></script>
   <script src="balanceamento.js?v=0.0.43" defer></script>
   <script src="fiscal-acoes.js?v=0.0.47" defer></script>
@@ -68,7 +68,8 @@
   <script src="concentracao.js?v=0.0.40" defer></script>
   <script src="eventos-visuais.js?v=0.0.41" defer></script>
   <script src="imposto-cripto.js?v=0.0.45" defer></script>
-  <script src="app.js?v=0.0.60" defer></script>
+  <script src="venda-ativos.js?v=0.0.61" defer></script>
+  <script src="app.js?v=0.0.61" defer></script>
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -115,7 +116,7 @@
           <button type="button" class="icon-btn sino" id="sino" title="Notificações de proventos" aria-label="Notificações de proventos" aria-haspopup="dialog"><svg><use href="#i-bell"/></svg><span id="contador" hidden></span></button>
           <button type="button" class="btn principal" data-novo><svg><use href="#i-plus"/></svg>Novo lançamento</button>
         </div>
-        <span class="versao" aria-label="Versão 0.0.60">v0.0.60</span>
+        <span class="versao" aria-label="Versão 0.0.61">v0.0.61</span>
       </header>
       <main id="conteudo">
         <section id="carteira-entrada" aria-labelledby="titulo-entrada">
@@ -290,8 +291,9 @@
             <p data-resumo></p>
             <details id="novo-lancamento-cripto"><summary>Novo lançamento de cripto</summary>
               <form class="form-grade">
-                <label>Moeda<input name="moeda" maxlength="15" required placeholder="Ex.: BTC ou SOL"></label>
                 <label>Operação<select name="tipo"><option value="compra">Compra</option><option value="venda">Venda</option></select></label>
+                <label data-moeda-compra>Moeda<input name="moeda" maxlength="15" required placeholder="Ex.: BTC ou SOL"></label>
+                <label data-moeda-venda hidden>Moeda do histórico<select name="moedaVenda" required disabled><option value="">Selecione uma moeda</option></select><small>Saldo registrado na data escolhida.</small></label>
                 <label>Data<input name="data" type="date" min="1900-01-01" required></label>
                 <label>Quantidade<input name="quantidade" inputmode="decimal" required></label>
                 <label>Preço unitário (R$)<input name="preco" inputmode="decimal" required></label>
@@ -471,6 +473,8 @@
         <option value="acao">Ações e units da B3</option><option value="fii">Fundos imobiliários (FIIs)</option><option value="bdr">BDRs</option><option value="etf">ETF de renda variável</option><option value="etf_rf">ETF de renda fixa</option><option value="renda_fixa">Renda fixa · CDB</option><option value="cripto">Criptomoedas</option><option value="provento">Aviso de provento</option>
       </select></label>
       <fieldset class="form-grade" data-classe="acao" data-mercado-b3>
+        <label>Operação<select name="tipo"><option value="compra">Compra</option><option value="venda">Venda</option></select></label>
+        <label id="campo-ticker-venda" hidden>Ativo da sua carteira<select name="tickerVenda" disabled required><option value="">Selecione um ativo</option></select><small id="saldo-ticker-venda">Saldo na data do lançamento.</small></label>
         <div class="campo-ativo" data-busca-ativo data-categoria-busca="acao">
           <label for="ticker-acao">Ativo da B3</label>
           <input id="ticker-acao" name="ticker" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lista-ativos-acao" pattern="[A-Za-z][A-Za-z0-9]{3}[0-9]{1,2}" maxlength="80" required placeholder="Busque por código ou nome" autocomplete="off" spellcheck="false">
@@ -478,7 +482,6 @@
           <p role="status" hidden></p>
         </div>
         <p class="subtexto" id="dica-classe-etf" hidden>Confira o tipo de ETF na documentação do fundo. A busca de ETFs não distingue com segurança renda fixa de renda variável.</p>
-        <label>Operação<select name="tipo"><option value="compra">Compra</option><option value="venda">Venda</option></select></label>
         <label>Data<input name="data" type="date" required></label>
         <label>Quantidade<input name="quantidade" type="number" min="1" max="10000000" step="1" required></label>
         <label>Preço por unidade ou cota (R$)<input name="preco" type="number" min="0.01" max="1000000" step="0.01" required></label>
@@ -489,6 +492,9 @@
         <button type="button" class="btn principal" id="abrir-lancamento-cripto">Novo lançamento de cripto</button>
       </fieldset>
       <fieldset class="form-grade" data-classe="renda_fixa" hidden disabled>
+        <label id="campo-tipo-cdb">Operação<select name="tipoCdb"><option value="compra">Nova aplicação / compra</option><option value="resgate">Venda / resgate</option></select></label>
+        <label id="campo-cdb-resgate" hidden>CDB existente<select name="cdbResgate" disabled required><option value="">Selecione o CDB</option></select><small>Saldo bruto informado. O resgate é apenas registrado no LICIN.</small></label>
+        <fieldset id="cdb-cadastro-campos" class="form-grade" style="grid-column:1/-1;margin:0">
         <p class="subtexto">Para reaplicar no mesmo CDB, use <strong>Novo aporte</strong> em Meus Ativos → Renda fixa. Este formulário cadastra um CDB separado ou edita um cadastro.</p>
         <label>Como mostrar no app <select name="finalidadeCdb"><option value="normal">CDB normal</option><option value="caixa_tatico">Caixa tático (CDB)</option></select><small>Para separar as duas finalidades, registre cada aplicação uma única vez.</small></label>
         <label>Emissor<input name="emissor" maxlength="160" required></label>
@@ -500,6 +506,7 @@
         <label>Data de referência<input name="dataValor" type="date" required></label>
         <p class="subtexto" id="previa-cdi" aria-live="polite"></p>
         <p class="subtexto" id="previa-cdb">Informe o saldo bruto que consta no extrato. IR e IOF são estimados para resgate integral, com as regras conferidas em 15/12/2026.</p>
+        </fieldset>
       </fieldset>
       <fieldset class="form-grade" data-classe="provento" hidden disabled>
         <div class="campo-ativo" data-busca-ativo>
