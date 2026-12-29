@@ -40,6 +40,14 @@
     return {curvas,inicios,marco,ativos};
   }
   function caminhoTrechos(curva,x,y,inicios){
+    const suave=globalThis.LicinGrafico?.curvaTemporal;
+    if(suave){
+      const limites=[...new Set([0,...inicios,curva.length])].sort((a,b)=>a-b);
+      return limites.slice(1).map((fim,k)=>{
+        const inicio=limites[k];
+        return suave(curva.slice(inicio,fim),i=>x(inicio+i),y);
+      }).join(' ');
+    }
     const quebras=new Set(inicios);let vazio=true;
     return curva.map((v,i)=>{
       if(v==null){vazio=true;return '';}
@@ -63,13 +71,13 @@
     const {curvas,inicios,marco,ativos}=trechos(series,datas);
     const valores = curvas.flat().filter(Number.isFinite);
     const max=Math.max(.01,...valores), min=Math.min(-.01,...valores);
-    const largura=720, inicio=55, fim=705, cima=17, baixo=210;
+    const compacto=elemento.clientWidth<520, largura=compacto?410:720, inicio=compacto?72:55, fim=largura-15, cima=17, baixo=210;
     const x=i=>inicio+(fim-inicio)*i/(datas.length-1), y=v=>baixo-(baixo-cima)*(v-min)/(max-min);
-    const ticks=[...new Set(Array.from({length:4},(_,i)=>Math.round(i*(datas.length-1)/3)))];
+    const ticks=[...new Set(Array.from({length:compacto?3:4},(_,i)=>Math.round(i*(datas.length-1)/(compacto?2:3))))];
     const clipId='comparar-faixa-'+ ++desenho;
     const caminha=curva=>caminhoTrechos(curva,x,y,inicios);
-    elemento.innerHTML = `<div class="comparar-figura"><div class="comparar-valores" data-valores role="status"></div><p class="comparar-cobertura" data-cobertura hidden></p><svg viewBox="0 0 720 240" role="img" aria-label="Gráfico de rentabilidade. Arraste para comparar duas datas." style="width:100%;height:auto;touch-action:pan-y">
-    ${Array.from({length:5},(_,i)=>{const v=min+(max-min)*i/4;return `<text x="1" y="${y(v)+4}" fill="var(--muted)" font-size="11">${pct.format(v)}</text><path d="M${inicio} ${y(v)}H${fim}" stroke="var(--line)" />`;}).join('')}
+    elemento.innerHTML = `<div class="comparar-figura"><div class="comparar-valores" data-valores role="status"></div><p class="comparar-cobertura" data-cobertura hidden></p><svg viewBox="0 0 ${largura} 240" role="img" aria-label="Gráfico de rentabilidade. Arraste para comparar duas datas." style="width:100%;height:auto;touch-action:pan-y">
+    ${Array.from({length:5},(_,i)=>{const v=min+(max-min)*i/4;return `<text x="1" y="${y(v)+4}" fill="var(--muted)" font-size="${compacto?15:11}">${pct.format(v)}</text><path d="M${inicio} ${y(v)}H${fim}" stroke="var(--line)" />`;}).join('')}
     <defs><clipPath id="${clipId}"><rect data-recorte y="${cima}" height="${baixo-cima}" width="0"/></clipPath></defs>
     <rect data-trecho y="${cima}" height="${baixo-cima}" fill="var(--muted)" opacity=".20" hidden />
     ${[...curvas.keys()].slice(1).concat(0).map(j=>`<path data-serie="${j}" d="${caminha(curvas[j])}" fill="none" stroke="${series[j].cor}" stroke-width="${series[j].largura}" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}

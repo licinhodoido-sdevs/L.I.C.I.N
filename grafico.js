@@ -8,13 +8,11 @@
     const [primeiroAno, primeiroMes] = mesesOrigem[0].split('-').map(Number);
     const [ano, mes] = hoje.split('-').map(Number);
     const total = (ano - primeiroAno) * 12 + mes - primeiroMes + 1;
+    const calcular=custoPorData(acoes,rendaFixa,hoje);
     return Array.from({ length: total }, (_, i) => {
       const ultimoDia = new Date(Date.UTC(primeiroAno, primeiroMes + i, 0));
       const data = i === total - 1 ? hoje : ultimoDia.toISOString().slice(0, 10);
-      const acoesNaData = acoes.filter(op => op.data <= data);
-      const { custo } = LicinCarteira.calcular(acoesNaData, {}, { permitirSemCotacao: true });
-      const principal = rendaFixa.filter(op => op.data <= data).reduce((soma, op) => soma + (op.historicoCdb ? LicinRendaFixa.principalCdbNaData(op,data) : op.principal), 0);
-      return { data, mes: nomeMes.format(ultimoDia).replace('.', ''), valor: custo + principal };
+      return { ...calcular(data), mes: nomeMes.format(ultimoDia).replace('.', '') };
     });
   }
 
@@ -26,6 +24,7 @@
 
   function variacaoCusto(a, b) {
     const [inicio, fim] = a.data <= b.data ? [a, b] : [b, a];
+    if(!Number.isFinite(inicio.valor)||!Number.isFinite(fim.valor))return {diferenca:null,percentual:null};
     const diferenca = fim.valor - inicio.valor;
     return { diferenca, percentual: inicio.valor > 0 ? diferenca / inicio.valor * 100 : null };
   }
@@ -53,7 +52,7 @@
     const pontos = janela.map((ponto, indice) => ({
       ...ponto,
       x: margem + (largura - margem - 14) * (janela.length===1 ? .5 : indice / (janela.length - 1)),
-      y: base - (base - 13) * ponto.valor / teto,
+      y: ponto.valor===null ? null : base - (base - 13) * ponto.valor / teto,
     }));
     const grade = Array.from({ length: 5 }, (_, indice) => {
       const y = base - (base - 13) * indice / 4;
@@ -61,27 +60,30 @@
       return `<path d="M${margem - 4} ${y}H${largura - 14}" stroke="var(--line)"/>
         <text x="0" y="${y + 3}" fill="var(--muted)" font-size="10">R$ ${indice ? valorMil + ' mil' : '0'}</text>`;
     });
-    const linha = pontos.map(p => `${p.x},${p.y}`).join(' ');
-    const area = `${pontos[0].x},${base} ${linha} ${pontos.at(-1).x},${base}`;
+    const linha = curvaTemporal(pontos.map(p=>p.y),i=>pontos[i].x,v=>v);
+    const area = pontos.some(p=>p.y===null)?'':linha+'L'+pontos.at(-1).x+' '+base+'H'+pontos[0].x+'Z';
     const passo = Math.max(1, Math.ceil(janela.length / Math.max(3, Math.floor((largura-60)/64))));
-    const instrucao = 'Selecione dois pontos para comparar o custo.';
+    const lacuna=pontos.some(p=>p.valor===null);
+    const instrucao = lacuna?'? · Custo a conferir': 'Selecione dois pontos para comparar o custo.';
     elemento.innerHTML = `
-      ${pontos.length > 1 ? `<div class="grafico-custo-leitura" data-variacao-custo role="status">${instrucao}</div>` : ''}
+      ${pontos.length > 1 || lacuna ? `<div class="grafico-custo-leitura" data-variacao-custo role="status">${instrucao}</div>` : ''}
       <svg class="grafico-custo-svg" viewBox="0 0 ${largura} ${altura}" style="height:${altura}px" role="group" aria-label="Custo em carteira por mês">
         <defs><linearGradient id="sombra-grafico" x2="0" y2="1" gradientUnits="objectBoundingBox">
           <stop offset="0%" stop-color="var(--destaque-vinho)" stop-opacity=".26"/>
           <stop offset="100%" stop-color="var(--destaque-vinho)" stop-opacity="0"/>
         </linearGradient></defs>
         ${grade.join('')}
-        <polygon points="${area}" fill="url(#sombra-grafico)"/>
-        <polyline points="${linha}" fill="none" stroke="var(--destaque-vinho)" stroke-width="2.25" stroke-linejoin="round"/>
+        <path data-area-custo d="${area}" fill="url(#sombra-grafico)"/>
+        <path data-linha-custo d="${linha}" fill="none" stroke="var(--destaque-vinho)" stroke-width="2.25" stroke-linejoin="round"/>
         ${pontos.map(({ x, y, data, mes, valor }, indice) => {
-          const descricao = `${dataBR.format(new Date(data))} · ${moeda.format(valor)}`;
+          const descricao = `${dataBR.format(new Date(data))} · ${valor===null?pontos[indice].motivo:moeda.format(valor)}`;
           const rotulo = indice % passo === (janela.length - 1) % passo;
           return `<g tabindex="0" role="button" aria-pressed="false" aria-label="${descricao}" data-ponto="${descricao}">
             <line x1="${x}" x2="${x}" y1="10" y2="${base}" stroke="transparent" stroke-width="18"/>
+            ${valor===null ? `<text x="${x}" y="115" text-anchor="middle" fill="var(--muted)" font-size="16">?</text>` : `
             <circle cx="${x}" cy="${y}" r="2.7" fill="var(--destaque-vinho)"/>
             <circle cx="${x}" cy="${y}" r="6" fill="var(--panel)" stroke="var(--destaque-vinho)" opacity="0" pointer-events="none"/>
+`}
             ${rotulo ? `<text x="${x}" y="238" text-anchor="middle" fill="var(--muted)" font-size="10">${periodo === "tudo" ? mes + "/" + data.slice(2,4) : mes}</text>` : ''}
           </g>`;
         }).join('')}
@@ -101,7 +103,9 @@
       if (!resumo) return;
       legenda = selecao.length ? 'Selecione outro ponto.' : '';
       sentido = '';
-      if (selecao.length === 2) {
+      if(selecao.some(i=>pontos[i].valor===null)){
+        legenda='Custo a conferir';
+      } else if (selecao.length === 2) {
         const { diferenca, percentual } = variacaoCusto(pontos[selecao[0]], pontos[selecao[1]]);
         const taxa = percentual === null ? '' : ' · ' + percentualComSinal.format(percentual / 100);
         legenda = 'Variação do custo: ' + moedaComSinal.format(diferenca) + taxa;
@@ -121,7 +125,7 @@
       if (ativo) ativo.removeAttribute('data-ponto-ativo');
       ativo = ponto;
       if (!ponto) { balao.hidden = true; return; }
-      const ancora = ponto.querySelector('circle').getBoundingClientRect();
+      const ancora = ponto.querySelector('circle, text').getBoundingClientRect();
       const caixa = elemento.getBoundingClientRect();
       if (!caixa.width || !ancora.width) { balao.hidden = true; return; }
       balao.textContent = ponto.dataset.ponto;
@@ -206,5 +210,113 @@
     }
   }
 
-  globalThis.LicinGrafico = { serie, grafico, selecionarPeriodo, variacaoCusto };
+  function serieDiaria(acoes, rf, hoje, mes) {
+    if (!/^\d{4}-(0[1-9]|1[012])$/.test(mes)) return [];
+    const [ano,m] = mes.split('-').map(Number);
+    const calcular=custoPorData(acoes,rf,hoje);
+    return Array.from({length:new Date(Date.UTC(ano,m,0)).getUTCDate()}, (_,i)=>{
+      const data = mes+'-'+String(i+1).padStart(2,'0');
+      return calcular(data);
+    });
+  }
+
+  function custoPorData(acoes,rf,hoje) {
+    const ops = [...acoes,...rf];
+    const inicio = ops.map(o=>o.data).sort()[0];
+    // A venda altera quantidade e baixa custo médio. Sua taxa afeta o resultado, não o custo remanescente.
+    const historico = acoes.map(o=>o.tipo==='compra' && o.taxas==null ? {...o,taxas:null}
+      : o.tipo==='venda' && o.taxas===null ? Object.fromEntries(Object.entries(o).filter(([k])=>k!=='taxas')) : o);
+    let anterior,mesAnterior;
+    const movimento=new Set(acoes.map(o=>o.data));
+    return data=>{
+      const falta = motivo=>({data,valor:null,motivo});
+      if(data>hoje) return falta('Data futura');
+      if(!inicio || data<inicio) return falta('Sem histórico');
+      try {
+        if(!anterior || data.slice(0,7)!==mesAnterior || movimento.has(data)){
+          mesAnterior=data.slice(0,7);
+          anterior=null;
+          anterior=LicinCarteira.calcular(historico.filter(o=>o.data<=data),{}, {permitirSemCotacao:true});
+        }
+        const c=anterior;
+        if(c.posicoes.some(p=>p.quantidade && p.custoIncompleto)) return falta('Custo a conferir');
+        let valor=c.custo;
+        for(const o of rf.filter(o=>o.data<=data)){
+          if(o.conferencia && (!o.conferencia.dia || o.conferencia.dia<=data)) return falta('Resgate a conferir');
+          const principal=LicinRendaFixa.principalCdbNaData(o,data);
+          if(!Number.isFinite(principal)) return falta('Principal a conferir');
+          valor+=principal;
+        }
+        return Number.isFinite(valor) ? {data,valor:Math.round(valor*100)/100} : falta('Custo a conferir');
+      } catch { return falta('Custo a conferir'); }
+    };
+
+  }
+
+  // Amostras equidistantes. Tangentes harmônicas limitadas pelos declives vizinhos.
+  function curvaTemporal(valores,x,y){
+    const v=valores.map(a=>Number.isFinite(a)?y(a):null);
+    function inclinacao(i){
+      if(v[i-1]==null || v[i+1]==null)return 0;
+      if(Math.abs((x(i+1)-x(i))-(x(i)-x(i-1)))>1e-6)return 0;
+      const a=v[i]-v[i-1], b=v[i+1]-v[i];
+      return a*b>0 ? 2*a*b/(a+b) : 0;
+    }
+    return v.map((h,i)=>{
+      if(h===null)return '';
+      if(v[i-1]==null)return 'M'+x(i)+' '+h;
+      const passo=(x(i)-x(i-1))/3;
+      return 'C'+[x(i-1)+passo,v[i-1]+inclinacao(i-1)/3,x(i)-passo,h-inclinacao(i)/3,x(i),h].join(' ');
+    }).join('');
+  }
+
+  function graficoDiario(el,pontos,escolhido,aoSelecionar) {
+    const moeda=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+    const valores=pontos.map(p=>p.valor).filter(v=>v!==null);
+    const min=Math.min(...valores), max=Math.max(...valores);
+    const x=i=>10+280*i/(pontos.length-1);
+    const y=v=>max===min?55:98-86*(v-min)/(max-min);
+    const d=curvaTemporal(pontos.map(p=>p.valor),x,y);
+    const eixo=pontos.map((p,i)=>{
+      const label=i===0 || i===pontos.length-1 || ((i+1)%5===0 && pontos.length-i>3);
+      return '<line x1="'+x(i)+'" x2="'+x(i)+'" y1="108" y2="'+(label?115:112)+'" stroke="currentColor" opacity=".75"/>'+
+        (label?'<text x="'+x(i)+'" y="129" fill="currentColor" text-anchor="middle" font-size="12">'+(i+1)+'</text>':'');
+    }).join('');
+    const marcas=pontos.map((p,i)=>p.valor===null?'':'<circle cx="'+x(i)+'" cy="'+y(p.valor)+'" r="2.25" fill="currentColor"/>').join('');
+    el.innerHTML='<section class="dias-custo"><output aria-live="polite"></output><svg viewBox="0 0 300 136" preserveAspectRatio="none" aria-hidden="true"><g class="eixo">'+eixo+'</g><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><g class="amostras">'+marcas+'</g><circle class="escolha" r="4" stroke="var(--panel)" stroke-width="1.5" fill="currentColor"/></svg><div class="cal-custo" role="group" aria-label="Custo por dia"></div><small>Custo de aquisição em R$ · Dias tracejados sem valor confirmado</small></section>';
+    el.querySelector('path').setAttribute('d',d);
+    const cal=el.querySelector('.cal-custo'), dot=el.querySelector('.escolha');
+    for (const nome of ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb']){
+      const span=document.createElement('span');span.textContent=nome;cal.append(span);
+    }
+    function selecionar(i,foco){
+      const p=pontos[i];
+      if(!p || p.motivo==='Data futura')return;
+      aoSelecionar(p.data);
+      el.querySelector('output').textContent=botoes[i].ariaLabel;
+      dot.style.display=p.valor===null?'none':'';
+      dot.setAttribute('cx',x(i));dot.setAttribute('cy',p.valor===null?0:y(p.valor));
+      botoes.forEach((b,j)=>{b.tabIndex=i===j?0:-1;b.setAttribute('aria-pressed',String(i===j));});
+      if(foco)botoes[i].focus({preventScroll:true});
+    }
+    const botoes=pontos.map((p,i)=>{
+      const b=document.createElement('button');b.type='button';b.textContent=i+1;
+      b.ariaLabel=p.data.slice(5).split('-').reverse().join('/')+' · '+(p.valor===null?p.motivo:moeda.format(p.valor));
+      if(!i)b.style.gridColumnStart=1+new Date(p.data+'T00:00:00Z').getUTCDay();
+      if(p.motivo==='Data futura')b.disabled=true;
+      else if(p.valor===null)b.className='lacuna';
+      b.onclick=()=>selecionar(i,true);
+      b.onkeydown=e=>{
+        const pos={ArrowLeft:i-1,ArrowRight:i+1,ArrowDown:i+7,ArrowUp:i-7,Home:0,End:ultimo}[e.key];
+        if(Number.isInteger(pos)){e.preventDefault();selecionar(pos,true);}
+      };
+      cal.append(b);return b;
+    });
+    el.querySelector('svg').onclick=e=>selecionar(Math.max(0,Math.min(pontos.length-1,Math.round((300*(e.clientX-e.currentTarget.getBoundingClientRect().left)/e.currentTarget.clientWidth-10)*(pontos.length-1)/280))),false);
+    const ultimo=pontos.map(p=>p.motivo!=='Data futura').lastIndexOf(true);
+    const i=pontos.findIndex(p=>p.data===escolhido);
+    dot.style.display='none';
+    if(ultimo>=0)selecionar(i>=0 && i<=ultimo?i:ultimo,false);
+  }
+  globalThis.LicinGrafico = { curvaTemporal, serieDiaria, graficoDiario, serie, grafico, selecionarPeriodo, variacaoCusto };
 })();

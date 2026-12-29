@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest?v=0.0.34" crossorigin="use-credentials">
   <link rel="icon" href="icons/licin-192.png?v=0.1.1" type="image/png">
   <link rel="apple-touch-icon" href="icons/licin-apple-180.png?v=0.1.1" sizes="180x180">
-  <link rel="stylesheet" href="estilos.css?v=0.0.60">
+  <link rel="stylesheet" href="estilos.css?v=0.0.62">
   <link rel="stylesheet" href="grafico-comparar-legenda.css?v=0.0.51">
   <link rel="stylesheet" href="avisos.css?v=0.0.51">
   <link rel="stylesheet" href="taca.css">
@@ -35,7 +35,7 @@
   <script src="historico-mercado.js?v=0.0.34" defer></script>
   <script src="historico-ibov.js?v=0.0.34" defer></script>
   <script src="selic-copom.js?v=0.0.34" defer></script>
-  <script src="graficos-mercado.js?v=0.0.52" defer></script>
+  <script src="graficos-mercado.js?v=0.0.62" defer></script>
   <script src="numeros-vivos.js?v=0.0.56" defer></script>
   <script src="indice-medo.js?v=0.0.55" defer></script>
   <script src="mercado-global.js?v=0.0.55" defer></script>
@@ -60,8 +60,8 @@
   <script src="pregao.js?v=0.0.34" defer></script>
   <script src="rentabilidade.js?v=0.0.47" defer></script>
   <script src="comparar-carteira.js?v=0.0.60" defer></script>
-  <script src="grafico-comparar.js?v=0.0.51" defer></script>
-  <script src="grafico.js?v=0.0.60" defer></script>
+  <script src="grafico-comparar.js?v=0.0.62" defer></script>
+  <script src="grafico.js?v=0.0.62" defer></script>
   <script src="nuvem.js?v=0.0.34" defer></script>
   <script src="posicoes.js?v=0.0.37" defer></script>
   <script src="recuperar.js?v=0.0.34" defer></script>
@@ -69,7 +69,7 @@
   <script src="eventos-visuais.js?v=0.0.41" defer></script>
   <script src="imposto-cripto.js?v=0.0.45" defer></script>
   <script src="venda-ativos.js?v=0.0.61" defer></script>
-  <script src="app.js?v=0.0.61" defer></script>
+  <script src="app.js?v=0.0.62" defer></script>
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -80,7 +80,6 @@
     <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></symbol>
     <symbol id="i-tema" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2m10-10h-2M4 12H2m17-7-2 2M7 17l-2 2m0-14 2 2m10 10 2 2"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></symbol>
-    <symbol id="i-baixar" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M5 17v4h14v-4"/></symbol>
     <symbol id="i-analise" viewBox="0 0 24 24"><path d="M4 4v16h16M7 15l4-5 4 2 5-6"/></symbol>
     <symbol id="i-seta" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
     <symbol id="i-fechar" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
@@ -110,13 +109,12 @@
       <header class="barra">
         <div class="contexto"><span class="ponto"></span><span id="estado-carteira">Aguardando login</span></div>
         <div class="acoes">
-          <button type="button" class="btn btn-baixar" id="instalar" aria-haspopup="dialog" hidden><svg aria-hidden="true"><use href="#i-baixar"/></svg>Baixar app</button>
           <button type="button" class="btn" id="conta" aria-haspopup="dialog">Conta</button>
           <button type="button" class="icon-btn" id="tema" title="Ativar tema claro" aria-label="Ativar tema claro"><svg><use href="#i-tema"/></svg></button>
           <button type="button" class="icon-btn sino" id="sino" title="Notificações de proventos" aria-label="Notificações de proventos" aria-haspopup="dialog"><svg><use href="#i-bell"/></svg><span id="contador" hidden></span></button>
           <button type="button" class="btn principal" data-novo><svg><use href="#i-plus"/></svg>Novo lançamento</button>
         </div>
-        <span class="versao" aria-label="Versão 0.0.61">v0.0.61</span>
+        <span class="versao" aria-label="Versão 0.0.62">v0.0.62</span>
       </header>
       <main id="conteudo">
         <section id="carteira-entrada" aria-labelledby="titulo-entrada">
@@ -162,6 +160,7 @@
               <header class="cartao-topo">
                 <div><h2 id="titulo-evolucao">Evolução do custo em carteira</h2><p id="nota-evolucao">Custo de aquisição das posições registradas</p><button type="button" id="modo-comparar" class="btn" aria-pressed="false">Comparar rentabilidade</button></div>
                 <div class="periodos" role="group" aria-label="Período do gráfico">
+                  <button type="button" id="dia-custo" aria-pressed="false">Dia</button>
                   <button type="button" data-periodo="3" aria-pressed="false">3M</button>
                   <button type="button" data-periodo="6" aria-pressed="false">6M</button>
                   <button type="button" data-periodo="12" aria-pressed="true">12M</button>
@@ -171,6 +170,7 @@
                   <select id="proventos-grafico" class="ano-grafico" aria-label="Proventos na rentabilidade" hidden><option value="com">Com proventos</option><option value="sem">Sem proventos</option></select>
                 </div>
               </header>
+              <select id="mes-custo" aria-label="Detalhar custo por mês"></select>
               <div id="grafico"></div>
               <details open hidden id="rentabilidade-mensal">
                 <summary>Rentabilidade mês a mês</summary>
@@ -455,16 +455,6 @@
       <div class="form-rodape"><button class="btn principal" type="submit">Salvar nova senha</button></div>
     </form>
     <p class="subtexto" role="status"></p>
-  </dialog>
-  <dialog id="instalacao" aria-labelledby="titulo-instalacao">
-    <div class="dialog-topo"><h2 id="titulo-instalacao">Instalar o Licin</h2><button type="button" class="icon-btn" data-fechar title="Fechar" aria-label="Fechar"><svg><use href="#i-fechar"/></svg></button></div>
-    <div class="guia-instalacao">
-      <img src="icons/licin-192.png?v=0.1.1" width="56" height="56" alt="">
-      <div>
-        <p><strong>Android:</strong> no Chrome, abra o menu ⋮ e toque em <strong>Instalar app</strong> ou <strong>Adicionar à tela inicial</strong>.</p>
-        <p><strong>iPhone:</strong> no Safari, toque em <strong>Compartilhar → Adicionar à Tela de Início</strong>.</p>
-      </div>
-    </div>
   </dialog>
   <dialog id="operacao" aria-labelledby="titulo-operacao">
     <div class="dialog-topo"><h2 id="titulo-operacao">Novo lançamento</h2><button type="button" class="icon-btn" data-fechar title="Fechar" aria-label="Fechar"><svg><use href="#i-fechar"/></svg></button></div>

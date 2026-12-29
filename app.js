@@ -22,8 +22,9 @@
   let pedidoPrecos = 0;
   let consultaPrecos;
   let aguardaOperacao = false;
-  let periodo = 12;
+  let periodo = 12, diaAtivo=false, diaEscolhido=null;
   let historicoMensal = [];
+  let dataGrafico=hoje;
   let ultimaLarguraGrafico = 0, comparar = false, pedidoComparar = 0;
   let tempoMensagem;
   let pendente;
@@ -86,6 +87,7 @@
       marcaCarteira.hidden = !conectado;
       pendente = undefined;
       if (!conectado) {
+        diaAtivo=false; diaEscolhido=null; $('mes-custo').replaceChildren();
         dados = vazia();
         cotacoes = {};
         detalhesCotacoes = {};
@@ -345,10 +347,24 @@
 
 
   async function atualizarGrafico() {
+    const hoje=dataGrafico;
     ultimaLarguraGrafico = $('grafico').clientWidth;
     const pedido = ++pedidoComparar;
     const tabelaRent=$('rentabilidade-mensal');
     tabelaRent.hidden=true;
+    const mes=$('mes-custo'), dia=$('dia-custo');
+    dia.hidden=comparar;
+    mes.hidden=comparar || !historicoMensal.length;
+    dia.disabled=!historicoMensal.length;
+    dia.setAttribute('aria-pressed',String(diaAtivo&&!comparar));
+    for(const b of document.querySelectorAll('[data-periodo]'))
+      b.setAttribute('aria-pressed',String((comparar||!diaAtivo)&&b.dataset.periodo===String(periodo)));
+    $('ano-grafico').classList.toggle('ano-em-uso',!!$('ano-grafico').value && (comparar||!diaAtivo));
+    if(!comparar && diaAtivo && mes.value){
+      const pontos=LicinGrafico.serieDiaria(dados.acoes,dados.rendaFixa,hoje,mes.value);
+      LicinGrafico.graficoDiario($('grafico'),pontos,diaEscolhido,d=>diaEscolhido=d);
+      return;
+    }
     if (!comparar) { grafico($('grafico'), historicoMensal, periodo); return; }
     const categoria=$('categoria-grafico'), escolhida=categoria.value;
     const opcoes=LicinCompararCarteira.categorias({acoes:dados.acoes});
@@ -708,8 +724,20 @@
 
   const moedaUnitario = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 8 });
 
-  function sincronizarTela() {
+  function prepararPeriodos(){
+    const antiga=dataGrafico;
+    dataGrafico=diaLocal.format(new Date());
+    const hoje=dataGrafico;
     historicoMensal = serie(dados.acoes, dados.rendaFixa, hoje);
+    const meses=$('mes-custo'), anterior=meses.value;
+    const nome=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'});
+    meses.replaceChildren(new Option('Detalhar mês',''), ...historicoMensal.slice().reverse().map(p=>new Option(nome.format(new Date(p.data+'T00:00:00Z')),p.data.slice(0,7))));
+    if(diaAtivo){
+      const acompanhar=anterior===antiga.slice(0,7) && (!diaEscolhido || diaEscolhido===antiga);
+      meses.value=acompanhar?hoje.slice(0,7):anterior;
+      if(acompanhar)diaEscolhido=null;
+    }
+    if(!meses.value){diaAtivo=false;diaEscolhido=null;}
     const anos = [...new Set(historicoMensal.map(p=>p.data.slice(0,4)))].reverse();
     const seletor = $('ano-grafico');
     const ano = seletor.value;
@@ -717,6 +745,19 @@
     seletor.disabled = !anos.length;
     seletor.value = anos.includes(ano) ? ano : '';
     if (ano && !anos.includes(ano)) periodo=12;
+  }
+  function retomarGrafico(){
+    if(document.hidden || !nuvem.conectado || dataGrafico===diaLocal.format(new Date()))return;
+    prepararPeriodos();
+    atualizarGrafico();
+  }
+  window.addEventListener('focus',retomarGrafico);
+  window.addEventListener('pageshow',retomarGrafico);
+  document.addEventListener('visibilitychange',retomarGrafico);
+  // A aba pode permanecer em primeiro plano durante a meia-noite.
+  setInterval(retomarGrafico,60000);
+  function sincronizarTela() {
+    prepararPeriodos();
 
     mostrarCarteira(carteiraAtual());
     atualizarGrafico();
@@ -841,9 +882,21 @@
     if (location.hash === '#acompanhamento') { evento.preventDefault(); navegar(true); }
   });
   window.addEventListener('hashchange', () => navegar(true));
+  $('dia-custo').addEventListener('click',()=>{
+    const mes=$('mes-custo');
+    if(!mes.value)mes.selectedIndex=1;
+    diaAtivo=!!mes.value;
+    atualizarGrafico();
+  });
+  $('mes-custo').addEventListener('change',()=>{
+    diaAtivo=!!$('mes-custo').value;
+    diaEscolhido=null;
+    atualizarGrafico();
+  });
   const controlesPeriodo = document.querySelectorAll('[data-periodo]');
   for (const botao of controlesPeriodo) {
     botao.addEventListener('click', () => {
+      diaAtivo=false; $('mes-custo').value='';
       periodo = botao.dataset.periodo === 'tudo' ? 'tudo' : Number(botao.dataset.periodo);
       $('ano-grafico').value = '';
       for (const controle of controlesPeriodo) controle.setAttribute('aria-pressed', String(controle === botao));
@@ -851,6 +904,7 @@
     });
   }
   $('ano-grafico').addEventListener('change', () => {
+      diaAtivo=false; $('mes-custo').value='';
     periodo = $('ano-grafico').value || 12;
     for (const controle of controlesPeriodo) controle.setAttribute('aria-pressed', String(periodo === 12 && controle.dataset.periodo === '12'));
     atualizarGrafico();
@@ -874,27 +928,6 @@
   });
   $('conta').addEventListener('click', () => $('conta-dialog').showModal());
   $('entrar-carteira').addEventListener('click', () => $('conta-dialog').showModal());
-  let pedidoInstalacao;
-  const botaoInstalar = $('instalar');
-  botaoInstalar.hidden = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  window.addEventListener('beforeinstallprompt', evento => {
-    evento.preventDefault();
-    pedidoInstalacao = evento;
-  });
-  botaoInstalar.addEventListener('click', async () => {
-    const pedido = pedidoInstalacao;
-    pedidoInstalacao = undefined;
-    if (pedido) {
-      try { await pedido.prompt(); return; }
-      catch { /* Alguns navegadores cancelam a solicitação quando a aba perde o foco. */ }
-    }
-    $('instalacao').showModal();
-  });
-  window.addEventListener('appinstalled', () => {
-    pedidoInstalacao = undefined;
-    botaoInstalar.hidden = true;
-    $('instalacao').close();
-  });
   for (const botao of document.querySelectorAll('[data-fechar]')) {
     botao.addEventListener('click', () => {
       if (!botao.closest('form')?.querySelector('button[type="submit"]').disabled) botao.closest('dialog').close();

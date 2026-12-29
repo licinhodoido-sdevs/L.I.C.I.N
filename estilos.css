@@ -118,9 +118,9 @@ svg:has(> use) { width: 19px; height: 19px; fill: none; stroke: currentColor; st
 .icon-btn { width: 40px; color: var(--texto-secundario,var(--muted)); }
 .btn { padding: 8px 13px; font-weight: 600; font-size: .86rem; }
 .icon-btn:hover, .btn:hover { border-color: var(--destaque-vinho); }
-.btn-baixar { color: var(--texto-vinho,var(--destaque-vinho)); border-color: var(--destaque-vinho); white-space: nowrap; }
-.btn-baixar:hover { background: var(--subtle); }
-.btn-baixar svg { width: 16px; height: 16px; }
+
+
+
 .btn.principal { background: var(--botao-vinho); color: var(--texto-botao-vinho); border-color: var(--botao-vinho); }
 .btn.principal:hover { background: var(--botao-vinho-hover); }
 .sino { position: relative; }
@@ -230,11 +230,11 @@ dialog::backdrop { background: #120810b0; }
 .campo-ativo li strong { color: var(--gold); font-size: .9rem; }
 .campo-ativo li span { color: var(--texto-secundario,var(--muted)); font-size: .81rem; overflow-wrap: anywhere; }
 .campo-ativo p { padding: 8px; color: var(--texto-secundario,var(--muted)); font-size: .82rem; }
-.guia-instalacao { display: flex; align-items: flex-start; gap: 14px; }
-.guia-instalacao img { flex: none; border-radius: 12px; }
-.guia-instalacao p { margin: 0 0 12px; color: var(--texto-secundario,var(--muted)); line-height: 1.5; }
-.guia-instalacao p:last-child { margin-bottom: 0; }
-.guia-instalacao strong { color: var(--ink); }
+
+
+
+
+
 .form-rodape { display: flex; justify-content: flex-end; gap: 9px; margin-top: 18px; }
 .subtexto { color: var(--texto-secundario,var(--muted)); font-size: .86rem; }
 #confirmacao { position: fixed; bottom: 19px; right: 19px; background: var(--panel); border: 1px solid var(--destaque-vinho); padding: 10px 16px; border-radius: 8px; box-shadow: 0 8px 24px #0005; }
@@ -258,7 +258,7 @@ dialog::backdrop { background: #120810b0; }
   .lateral nav a { gap: 4px; padding: 9px 6px; font-size: .77rem; }
   .lateral nav svg { width: 14px; height: 14px; }
   .barra { min-height: 56px; padding: 8px 12px; }
-  .btn-baixar { flex: 1 0 100%; min-height: 44px; }
+
   main { padding-top: 22px; }
   .indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .indicador { padding: 11px; }
@@ -385,3 +385,31 @@ dialog::backdrop { background: #120810b0; }
 #ativos #renda-fixa .cdb-menu-botao { white-space:nowrap; overflow-wrap:normal; min-width:max-content; flex-shrink:0; }
 .cdb-menu { display:grid; gap:8px; }
 .cdb-menu .btn { width:100%; min-height:40px; text-align:left; white-space:normal; overflow-wrap:normal; word-break:normal; }
+
+
+#resumo .grafico-cartao .cartao-topo {flex-wrap:wrap;gap:10px}
+#resumo .periodos {gap:2px;max-width:100%;padding:3px}
+#resumo .periodos :where(button,#ano-grafico), #mes-custo, .cal-custo button {
+  border:1px solid transparent;background:var(--subtle);color:var(--ink);font-weight:600;font-size:.82rem;
+  padding:0 6px;min-width:0;height:40px;min-height:40px;border-radius:7px;cursor:pointer}
+#resumo .periodos #ano-grafico {width:76px;padding:0 2px}
+#resumo .periodos button[aria-pressed=true],#resumo #ano-grafico.ano-em-uso,.cal-custo button[aria-pressed=true]{background-color:#841e42;color:white;border-color:#e997b7}
+#resumo .periodos :focus-visible,#mes-custo:focus-visible,.cal-custo button:focus-visible {outline:3px solid var(--texto-vinho,#b74d72);outline-offset:1px}
+#mes-custo{width:100%;margin:0 0 10px;border-color:var(--line);text-align:center}
+.dias-custo {text-align:center;color:var(--texto-vinho,var(--destaque-vinho))}
+.dias-custo output {display:block;font-weight:700;font-size:1.1rem;color:var(--ink);font-variant-numeric:tabular-nums}
+#grafico .dias-custo svg {height:clamp(132px,35vw,190px);cursor:crosshair}
+.cal-custo {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-bottom:9px}
+.cal-custo span,.dias-custo small {font-size:.76rem;color:var(--texto-secundario,var(--muted))}
+.cal-custo button.lacuna {border:1px dashed currentColor}
+@media(max-width:600px){
+ #resumo .periodos {width:100%;box-sizing:border-box}
+ #resumo .periodos button {flex:1;padding:0 1px}
+}
+
+.cal-custo button:disabled{opacity:.52;background:transparent;cursor:default}
+#resumo .periodos button[data-periodo]{min-width:42px}
+@media(max-width:680px){
+ #resumo .periodos :is(#categoria-grafico,#proventos-grafico){flex:1 0 100%;width:100%;min-width:0;max-width:100%;height:40px;box-sizing:border-box}
+ #grafico:has(.comparar-figura){min-height:0}
+}
