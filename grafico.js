@@ -8,13 +8,11 @@
     const [primeiroAno, primeiroMes] = mesesOrigem[0].split('-').map(Number);
     const [ano, mes] = hoje.split('-').map(Number);
     const total = (ano - primeiroAno) * 12 + mes - primeiroMes + 1;
+    const calcular=custoPorData(acoes,rendaFixa,hoje);
     return Array.from({ length: total }, (_, i) => {
       const ultimoDia = new Date(Date.UTC(primeiroAno, primeiroMes + i, 0));
       const data = i === total - 1 ? hoje : ultimoDia.toISOString().slice(0, 10);
-      const acoesNaData = acoes.filter(op => op.data <= data);
-      const { custo } = LicinCarteira.calcular(acoesNaData, {}, { permitirSemCotacao: true });
-      const principal = rendaFixa.filter(op => op.data <= data).reduce((soma, op) => soma + (op.historicoCdb ? LicinRendaFixa.principalCdbNaData(op,data) : op.principal), 0);
-      return { data, mes: nomeMes.format(ultimoDia).replace('.', ''), valor: custo + principal };
+      return { ...calcular(data), mes: nomeMes.format(ultimoDia).replace('.', '') };
     });
   }
 
@@ -26,6 +24,7 @@
 
   function variacaoCusto(a, b) {
     const [inicio, fim] = a.data <= b.data ? [a, b] : [b, a];
+    if(!Number.isFinite(inicio.valor)||!Number.isFinite(fim.valor))return {diferenca:null,percentual:null};
     const diferenca = fim.valor - inicio.valor;
     return { diferenca, percentual: inicio.valor > 0 ? diferenca / inicio.valor * 100 : null };
   }
@@ -53,7 +52,7 @@
     const pontos = janela.map((ponto, indice) => ({
       ...ponto,
       x: margem + (largura - margem - 14) * (janela.length===1 ? .5 : indice / (janela.length - 1)),
-      y: base - (base - 13) * ponto.valor / teto,
+      y: ponto.valor===null ? null : base - (base - 13) * ponto.valor / teto,
     }));
     const grade = Array.from({ length: 5 }, (_, indice) => {
       const y = base - (base - 13) * indice / 4;
@@ -62,11 +61,12 @@
         <text x="0" y="${y + 3}" fill="var(--muted)" font-size="10">R$ ${indice ? valorMil + ' mil' : '0'}</text>`;
     });
     const linha = curvaTemporal(pontos.map(p=>p.y),i=>pontos[i].x,v=>v);
-    const area = linha+'L'+pontos.at(-1).x+' '+base+'H'+pontos[0].x+'Z';
+    const area = pontos.some(p=>p.y===null)?'':linha+'L'+pontos.at(-1).x+' '+base+'H'+pontos[0].x+'Z';
     const passo = Math.max(1, Math.ceil(janela.length / Math.max(3, Math.floor((largura-60)/64))));
-    const instrucao = 'Selecione dois pontos para comparar o custo.';
+    const lacuna=pontos.some(p=>p.valor===null);
+    const instrucao = lacuna?'? · Custo a conferir': 'Selecione dois pontos para comparar o custo.';
     elemento.innerHTML = `
-      ${pontos.length > 1 ? `<div class="grafico-custo-leitura" data-variacao-custo role="status">${instrucao}</div>` : ''}
+      ${pontos.length > 1 || lacuna ? `<div class="grafico-custo-leitura" data-variacao-custo role="status">${instrucao}</div>` : ''}
       <svg class="grafico-custo-svg" viewBox="0 0 ${largura} ${altura}" style="height:${altura}px" role="group" aria-label="Custo em carteira por mês">
         <defs><linearGradient id="sombra-grafico" x2="0" y2="1" gradientUnits="objectBoundingBox">
           <stop offset="0%" stop-color="var(--destaque-vinho)" stop-opacity=".26"/>
@@ -76,12 +76,14 @@
         <path data-area-custo d="${area}" fill="url(#sombra-grafico)"/>
         <path data-linha-custo d="${linha}" fill="none" stroke="var(--destaque-vinho)" stroke-width="2.25" stroke-linejoin="round"/>
         ${pontos.map(({ x, y, data, mes, valor }, indice) => {
-          const descricao = `${dataBR.format(new Date(data))} · ${moeda.format(valor)}`;
+          const descricao = `${dataBR.format(new Date(data))} · ${valor===null?pontos[indice].motivo:moeda.format(valor)}`;
           const rotulo = indice % passo === (janela.length - 1) % passo;
           return `<g tabindex="0" role="button" aria-pressed="false" aria-label="${descricao}" data-ponto="${descricao}">
             <line x1="${x}" x2="${x}" y1="10" y2="${base}" stroke="transparent" stroke-width="18"/>
+            ${valor===null ? `<text x="${x}" y="115" text-anchor="middle" fill="var(--muted)" font-size="16">?</text>` : `
             <circle cx="${x}" cy="${y}" r="2.7" fill="var(--destaque-vinho)"/>
             <circle cx="${x}" cy="${y}" r="6" fill="var(--panel)" stroke="var(--destaque-vinho)" opacity="0" pointer-events="none"/>
+`}
             ${rotulo ? `<text x="${x}" y="238" text-anchor="middle" fill="var(--muted)" font-size="10">${periodo === "tudo" ? mes + "/" + data.slice(2,4) : mes}</text>` : ''}
           </g>`;
         }).join('')}
@@ -101,7 +103,9 @@
       if (!resumo) return;
       legenda = selecao.length ? 'Selecione outro ponto.' : '';
       sentido = '';
-      if (selecao.length === 2) {
+      if(selecao.some(i=>pontos[i].valor===null)){
+        legenda='Custo a conferir';
+      } else if (selecao.length === 2) {
         const { diferenca, percentual } = variacaoCusto(pontos[selecao[0]], pontos[selecao[1]]);
         const taxa = percentual === null ? '' : ' · ' + percentualComSinal.format(percentual / 100);
         legenda = 'Variação do custo: ' + moedaComSinal.format(diferenca) + taxa;
@@ -121,7 +125,7 @@
       if (ativo) ativo.removeAttribute('data-ponto-ativo');
       ativo = ponto;
       if (!ponto) { balao.hidden = true; return; }
-      const ancora = ponto.querySelector('circle').getBoundingClientRect();
+      const ancora = ponto.querySelector('circle, text').getBoundingClientRect();
       const caixa = elemento.getBoundingClientRect();
       if (!caixa.width || !ancora.width) { balao.hidden = true; return; }
       balao.textContent = ponto.dataset.ponto;
@@ -209,20 +213,28 @@
   function serieDiaria(acoes, rf, hoje, mes) {
     if (!/^\d{4}-(0[1-9]|1[012])$/.test(mes)) return [];
     const [ano,m] = mes.split('-').map(Number);
+    const calcular=custoPorData(acoes,rf,hoje);
+    return Array.from({length:new Date(Date.UTC(ano,m,0)).getUTCDate()}, (_,i)=>{
+      const data = mes+'-'+String(i+1).padStart(2,'0');
+      return calcular(data);
+    });
+  }
+
+  function custoPorData(acoes,rf,hoje) {
     const ops = [...acoes,...rf];
     const inicio = ops.map(o=>o.data).sort()[0];
     // A venda altera quantidade e baixa custo médio. Sua taxa afeta o resultado, não o custo remanescente.
     const historico = acoes.map(o=>o.tipo==='compra' && o.taxas==null ? {...o,taxas:null}
       : o.tipo==='venda' && o.taxas===null ? Object.fromEntries(Object.entries(o).filter(([k])=>k!=='taxas')) : o);
-    let anterior;
+    let anterior,mesAnterior;
     const movimento=new Set(acoes.map(o=>o.data));
-    return Array.from({length:new Date(Date.UTC(ano,m,0)).getUTCDate()}, (_,i)=>{
-      const data = mes+'-'+String(i+1).padStart(2,'0');
+    return data=>{
       const falta = motivo=>({data,valor:null,motivo});
       if(data>hoje) return falta('Data futura');
       if(!inicio || data<inicio) return falta('Sem histórico');
       try {
-        if(!anterior || movimento.has(data)){
+        if(!anterior || data.slice(0,7)!==mesAnterior || movimento.has(data)){
+          mesAnterior=data.slice(0,7);
           anterior=null;
           anterior=LicinCarteira.calcular(historico.filter(o=>o.data<=data),{}, {permitirSemCotacao:true});
         }
@@ -237,7 +249,8 @@
         }
         return Number.isFinite(valor) ? {data,valor:Math.round(valor*100)/100} : falta('Custo a conferir');
       } catch { return falta('Custo a conferir'); }
-    });
+    };
+
   }
 
   // Amostras equidistantes. Tangentes harmônicas limitadas pelos declives vizinhos.

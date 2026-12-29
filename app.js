@@ -24,6 +24,7 @@
   let aguardaOperacao = false;
   let periodo = 12, diaAtivo=false, diaEscolhido=null;
   let historicoMensal = [];
+  let dataGrafico=hoje;
   let ultimaLarguraGrafico = 0, comparar = false, pedidoComparar = 0;
   let tempoMensagem;
   let pendente;
@@ -346,6 +347,7 @@
 
 
   async function atualizarGrafico() {
+    const hoje=dataGrafico;
     ultimaLarguraGrafico = $('grafico').clientWidth;
     const pedido = ++pedidoComparar;
     const tabelaRent=$('rentabilidade-mensal');
@@ -722,12 +724,19 @@
 
   const moedaUnitario = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 8 });
 
-  function sincronizarTela() {
+  function prepararPeriodos(){
+    const antiga=dataGrafico;
+    dataGrafico=diaLocal.format(new Date());
+    const hoje=dataGrafico;
     historicoMensal = serie(dados.acoes, dados.rendaFixa, hoje);
     const meses=$('mes-custo'), anterior=meses.value;
     const nome=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'});
     meses.replaceChildren(new Option('Detalhar mês',''), ...historicoMensal.slice().reverse().map(p=>new Option(nome.format(new Date(p.data+'T00:00:00Z')),p.data.slice(0,7))));
-    if(diaAtivo)meses.value=anterior;
+    if(diaAtivo){
+      const acompanhar=anterior===antiga.slice(0,7) && (!diaEscolhido || diaEscolhido===antiga);
+      meses.value=acompanhar?hoje.slice(0,7):anterior;
+      if(acompanhar)diaEscolhido=null;
+    }
     if(!meses.value){diaAtivo=false;diaEscolhido=null;}
     const anos = [...new Set(historicoMensal.map(p=>p.data.slice(0,4)))].reverse();
     const seletor = $('ano-grafico');
@@ -736,6 +745,19 @@
     seletor.disabled = !anos.length;
     seletor.value = anos.includes(ano) ? ano : '';
     if (ano && !anos.includes(ano)) periodo=12;
+  }
+  function retomarGrafico(){
+    if(document.hidden || !nuvem.conectado || dataGrafico===diaLocal.format(new Date()))return;
+    prepararPeriodos();
+    atualizarGrafico();
+  }
+  window.addEventListener('focus',retomarGrafico);
+  window.addEventListener('pageshow',retomarGrafico);
+  document.addEventListener('visibilitychange',retomarGrafico);
+  // A aba pode permanecer em primeiro plano durante a meia-noite.
+  setInterval(retomarGrafico,60000);
+  function sincronizarTela() {
+    prepararPeriodos();
 
     mostrarCarteira(carteiraAtual());
     atualizarGrafico();
