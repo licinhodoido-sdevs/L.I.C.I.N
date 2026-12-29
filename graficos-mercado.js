@@ -11,7 +11,10 @@
   const linkIbov = 'https://br.tradingview.com/symbols/BMFBOVESPA-IBOV/';
 
   function desenhar(alvo, resultado, { nome, formato, degraus, graficoAmpliado }, periodo) {
-    const pontos = resultado.pontos;
+    const amostras=resultado.pontos;
+    const valido=p=>Number.isFinite(p?.tempo)&&Number.isFinite(p.preco);
+    const pontos=amostras.filter(valido);
+    if(!pontos.length){alvo.textContent='Sem dados publicados para esse período.';return;}
     const primeira = pontos[0].tempo;
     const ultima = pontos.at(-1).tempo;
     const min = Math.min(...pontos.map(p => p.preco));
@@ -29,7 +32,13 @@
     const x = tempo => primeira === ultima ? (esquerda + direita) / 2 :
       esquerda + (tempo - primeira) / (ultima - primeira) * (direita - esquerda);
     const y = preco => base - (preco - min + folga) / (max - min + 2 * folga) * (base - topo);
-    const linha = pontos.map((ponto, i) => {
+    const suave=globalThis.LicinGrafico?.curvaTemporal;
+    // Mantém o eixo de tempo real. Em espaçamentos irregulares reduz as tangentes a zero.
+    const linha = !degraus && suave ?
+      suave(amostras.map(p=>valido(p)?p.preco:null),i=>x(amostras[i].tempo),y) :
+      amostras.map((ponto, i) => {
+      if(!valido(ponto))return '';
+      if(i && !valido(amostras[i-1]))return 'M'+x(ponto.tempo)+' '+y(ponto.preco);
       if (i === 0) return 'M' + x(ponto.tempo) + ' ' + y(ponto.preco);
       return degraus ? 'H' + x(ponto.tempo) + 'V' + y(ponto.preco) : 'L' + x(ponto.tempo) + ' ' + y(ponto.preco);
     }).join('');
