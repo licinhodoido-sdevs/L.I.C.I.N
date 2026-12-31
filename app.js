@@ -1,4 +1,6 @@
+let painelDesatualizado64=false;
 function limparPainel63(){
+ painelDesatualizado64=true;
  const host=document.getElementById('composicao63');
  if(host){host.replaceChildren();host.hidden=true}
  globalThis.LicinRFRealizado?.([]);
@@ -10,7 +12,7 @@ const LicinComposicao=(()=>{
  const cores=['#efb76b','#ed94b5','#b89bde','#abaafb','#82aedb','#70c6b6','#cbd884','#f88275','#f5dacd']
  const real=n=>(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
  const cent=x=>Number.isFinite(x)&&x>=0&&Number.isSafeInteger(Math.round(x*100))?Math.round(x*100):null
- function montar(posicoes,cdbs,cripto,total){
+ function montar(posicoes,cdbs,cripto,livro,total){
   const mapa=new Map(),linhas=[]
   let ok=cent(total)!==null
   const add=(k,v)=>{
@@ -22,9 +24,14 @@ const LicinComposicao=(()=>{
   for(const p of posicoes)if(p.quantidade>0)add(p.segmento||'acao',p.valor)
   for(const l of cdbs)add(LicinRendaFixa.caixaTatico(l.operacao)?'tat':'rf',l.operacao.dataValor?l.calculo.bruto:null)
   if(cripto!==0)add('cripto',cripto)
+  let reserva=null
+  if(livro){
+   add('livre',livro.caixa);reserva=cent(livro.reserva)
+   if(reserva===null||reserva>mapa.get('livre')){ok=false;reserva=null}
+  }
   Object.keys(nomes).forEach((k,i)=>{if(mapa.has(k))linhas.push({k,nome:nomes[k],n:mapa.get(k),cor:cores[i]})})
   const soma=linhas.reduce((s,l)=>s+l.n,0)
-  return {linhas,total:ok&&soma===cent(total)?soma:null}
+  return {linhas,reserva,total:ok&&soma===cent(total)?soma:null,livro:!!livro}
  }
  let pct=false
  function render(...args){
@@ -49,7 +56,8 @@ const LicinComposicao=(()=>{
   }
   bt.onclick=()=>{pct=!pct;pintar()};pintar()
   if(x.total===null)el(host,'p','Composição incompleta. Confira saldos e cotações.')
-  el(host,'p','Caixa livre não informado. O total considera os investimentos registrados.')
+  if(!x.livro)el(host,'p','Caixa livre não informado. O total considera os investimentos registrados.')
+  else if(x.reserva!==null)el(host,'p','O caixa livre já inclui '+real(x.reserva)+' de proventos.')
  }
  return {montar,render}
 })();
@@ -262,6 +270,7 @@ const LicinComposicao=(()=>{
    filtro.replaceChildren(new Option('Total de renda fixa',''),...ops.map((o,i)=>new Option((o.emissor||'CDB')+' · '+o.data.split('-').reverse().join('/')+' · '+(i+1),i)));
  };
 })();
+
 (() => {
   'use strict';
 
@@ -340,7 +349,8 @@ const LicinComposicao=(()=>{
       calcular(dadosRemotos.acoes, {}, { permitirSemCotacao: true });
       dadosRemotos.rendaFixa.forEach(LicinRendaFixa.calcular);
       if (!nuvem.conectado) avisos.limparLeituras();
-      if (JSON.stringify(dados) === JSON.stringify(dadosRemotos)) return;
+      if (JSON.stringify(dados) === JSON.stringify(dadosRemotos) && !painelDesatualizado64) return;
+      painelDesatualizado64=false;
       dados = dadosRemotos;
       sincronizarTela();
       if($('operacao').open&&!edicao){selecionarVendaB3();selecionarResgateCdb();}
@@ -821,6 +831,11 @@ const LicinComposicao=(()=>{
   }
 
   function mostrarDiaPatrimonio() {
+    if(dados.i5){
+      $('pat-dia-reais').hidden=true; $('pat-dia-parcial').hidden=true; $('pat-dia').dataset.estado='indisponivel';
+      $('pat-dia-ajuda').textContent='Movimentos do caixa a conferir para a variação diária.';
+      LicinNumerosVivos.mostrar($('pat-dia-numero'),'—');return;
+    }
     const dia=diaLocal.format(new Date());
     const medida=LicinPatrimonioDia.calcular({dia,...dados,criptos:historicoCripto.operacoes(),
       cotacoesB3:detalhesCotacoes,cotacoesCripto:cotacoesDiaCripto,criptoManual:cripto.saldosManuaisSemHistorico()});
@@ -852,10 +867,15 @@ const LicinComposicao=(()=>{
     cotacoesDiaCripto=precos;
     cripto.definirCotacoesDia(precos);
   }
-  function atualizarPatrimonio(b3,cdb,nB3,nCdb) {
-    const patrimonio=b3==null||saldoCriptoTotal==null?null:b3+cdb+saldoCriptoTotal;
+function atualizarPatrimonio(b3,cdb,nB3,nCdb) {
+    const patrimonio=b3==null||saldoCriptoTotal==null?null:b3+cdb+saldoCriptoTotal+(dados.i5?.caixa??0);
     LicinNumerosVivos.mostrar($('pat-valor'),valor(patrimonio));
     mostrarDiaPatrimonio();
+
+    if(dados.i5){
+      $('pat-ativos').textContent='Somente leitura · '+'Caixa incluído '+valor(dados.i5.caixa)+' · Reserva incluída no caixa '+valor(dados.i5.reserva);
+      return patrimonio;
+    }
     $('pat-ativos').textContent=patrimonio==null?'Aguardando cotações para apurar o total.':
        `${nB3} ${nB3===1?'ativo':'ativos'} da B3 · ${nCdb} ${nCdb===1?'aplicação':'aplicações'}${saldoCriptoTotal>0?' · inclui criptomoedas':''}`;
     LicinTaca.render($('taca-marca'),patrimonio??0);
@@ -869,7 +889,7 @@ const LicinComposicao=(()=>{
       custoRendaFixa:cdbs.reduce((total,p)=>total+p.calculo.principal,0),custoCripto,
     });
     const totalComposicao=atualizarPatrimonio(carteira.valor,saldoRendaFixa,posicoes.length,cdbs.length);
-    if(navigator.onLine) LicinComposicao.render(posicoes,cdbs,saldoCriptoTotal,totalComposicao);
+    if(navigator.onLine&&!document.documentElement.hasAttribute("data-i5-falha")) LicinComposicao.render(posicoes,cdbs,saldoCriptoTotal,dados.i5,totalComposicao);
     LicinNumerosVivos.mostrar($('res-custo'),valor(investido));
     preencherResultado('res-aberto',emAberto);
     preencherPercentualSobreCusto('pat-aberto-percentual',emAberto,investido);
@@ -946,7 +966,7 @@ const LicinComposicao=(()=>{
   }
 
   function mostrarCarteira(carteira) {
-    globalThis.LicinRFRealizado?.(dados.rendaFixa);
+    if(navigator.onLine&&!document.documentElement.hasAttribute('data-i5-falha'))globalThis.LicinRFRealizado?.(dados.rendaFixa.map(o=>({...o,tributosRF:(dados.i5?.realizados??[]).filter(x=>x.lote===o.id)})));
     const posicoes = carteira.posicoes.filter(p => p.quantidade > 0).sort((a, b) => b.custo - a.custo);
     atualizarAnalise(posicoes);
     const cdbs = dados.rendaFixa.map(operacao => ({ operacao, calculo: LicinRendaFixa.calcular(operacao) }));

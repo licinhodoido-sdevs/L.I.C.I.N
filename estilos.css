@@ -456,3 +456,9 @@ dialog::backdrop { background: #120810b0; }
 #composicao63 p{margin:12px 0 0;font-size:.83rem;line-height:1.5;color:var(--muted)}
 
 #composicao63[hidden]{display:none}
+
+html[data-i5-falha] [data-pagina]{visibility:hidden!important}
+html[data-i5-falha] dialog:not(#conta-dialog):not(#recuperar-dialog)>:not(.dialog-topo){visibility:hidden!important}
+html[data-i5-falha] dialog:not(#conta-dialog):not(#recuperar-dialog)::before{display:block;padding:12px;content:'Consulta indisponível. Reconecte para atualizar ou feche a janela.'}
+html[data-i5-falha] dialog [data-fechar]{visibility:visible!important}
+html[data-consulta64] :is(a[href="#lancamentos"],#lancamentos,#form-credito){display:none!important}

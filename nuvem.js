@@ -1,3 +1,82 @@
+const LicinI5=(()=>{
+ let epoca=-1,conta='',seq=0,timer,expira=0;
+ const ativo=()=>false; // laboratório somente
+ function estado(texto){if(texto)globalThis.LicinRFRealizado?.([]);
+  let aviso=document.getElementById('i5-aviso');
+  if(!aviso){
+   aviso=document.createElement('aside');aviso.id='i5-aviso';aviso.setAttribute('role','status');
+   aviso.style.cssText='position:sticky;top:0;z-index:50;background:#52172c;color:white;padding:12px;font-size:14px';
+   document.body.prepend(aviso);
+   const estilo=document.createElement('style');
+   estilo.textContent='html[data-i5-falha] :is(#pat-valor,#res-custo,#res-aberto,#pat-dia,#pat-dia-reais,#posicoes,#pat-ativos,#res-vendas){visibility:hidden!important}';
+   document.head.append(estilo);
+  }
+  aviso.textContent=texto;aviso.hidden=!texto;
+  document.documentElement.toggleAttribute('data-i5-falha',Boolean(texto));
+ }
+ function invalidar(msg){globalThis.limparPainel63?.();globalThis.LicinRFRealizado?.([]);seq++;clearTimeout(timer);expira=0;estado(msg)}
+ function sair(){if(conta){conta='';epoca=-1;document.documentElement.removeAttribute('data-consulta64');invalidar('')}}
+ function moeda(x){if(typeof x!=='number'||!Number.isSafeInteger(Math.round(x*100))||Math.round(x*100)/100!==x)throw Error('centavos');return Math.round(x*100)}
+ function montar(b,id,nonce){
+  if(!b||b.titular!==id||b.nonce!==nonce||b.leitor!==5||!Number.isSafeInteger(b.emitido)||Math.abs(Date.now()-b.emitido)>60000)throw Error('leitura antiga');
+  if(b.modo==='legado'&&epoca<0)return null;
+  if(!['p06','unificado'].includes(b.modo)||b.epoca<0||!Number.isSafeInteger(b.epoca)||b.epoca<epoca)throw Error('revisão antiga');
+  epoca=b.epoca;
+  if(b.pendentesCentavos.length)throw Error('pendente');
+  const p=b.posicao;
+  if(p.parcial!==false||!Array.isArray(p.acoes)||!Array.isArray(p.rendaFixa)||!Array.isArray(b.creditos)||moeda(p.caixa)<0||moeda(p.reserva)<0||p.reserva>p.caixa)throw Error('dados parciais');
+  if(p.extrato){
+   const x=p.extrato;
+   if(!Number.isSafeInteger(x.baseCentavos)||!Array.isArray(x.retornos)||!Array.isArray(x.usos)||x.retornos.some(r=>!Number.isSafeInteger(r.livre)||r.livre<0||r.livre>r.valor)||x.retornos.reduce((s,r)=>s+r.livre,x.baseCentavos)!==moeda(p.reserva))throw Error('reserva divergente');
+  }
+  const vistos=new Set();
+  for(const x of p.rendaFixa){
+   if(!x.id||vistos.has(x.id))throw Error('duplicado');
+   vistos.add(x.id);LicinRendaFixa.calcular(x);
+  }
+  return {acoes:p.acoes,rendaFixa:p.rendaFixa,proventos:b.creditos,i5:{lotes:p.rendaFixa,fluxos:p.fluxos,agenda:b.agenda,epoca:b.epoca,titular:b.titular,extrato:p.extrato,caixa:p.caixa,reserva:p.reserva,juros:p.jurosRealizados,pausado:b.pausado===true,modo:b.modo,realizados:b.realizadosCentavos}};
+ }
+ async function ler(id,obter,legado){
+
+  if(conta!==id){sair();conta=id}
+
+  const ticket=++seq;
+  let timeout;
+  try{
+   if(!navigator.onLine)throw Error('offline');
+   const resultado=await Promise.race([(async()=>{
+    if(!ativo()){
+    if(epoca>=0)throw Error('protocolo alterado');
+    return legado()
+   }
+   const nonce=crypto.randomUUID();const resposta=await obter(nonce);
+    if(ticket!==seq)throw Error('cancelado');
+    return montar(resposta,id,nonce)??await legado();
+   })(),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('timeout')),15000)})]);
+   if(ticket!==seq||!navigator.onLine)throw Error('cancelado');
+   clearTimeout(timer);expira=Date.now()+300000;
+   timer=setTimeout(()=>invalidar('Consulta desatualizada. Atualize a carteira.'),300000);
+   return resultado;
+  }catch(e){
+   if(ticket!==seq)throw e;
+   const msg=e.message==='pendente'?'Resgate a conferir. Saldo indisponível.':!navigator.onLine?'Sem conexão. Saldo indisponível.':'Consulta indisponível ou desatualizada. Atualize a carteira.';
+   invalidar(msg);throw Error(msg)
+  }finally{clearTimeout(timeout)}
+ }
+ addEventListener('offline',()=>{if(conta)invalidar('Sem conexão. Saldo indisponível.')});
+ addEventListener('pageshow',e=>{if(conta&&(e.persisted||(expira>0&&Date.now()>=expira)))invalidar('Consulta desatualizada. Atualize a carteira.')});
+ document.addEventListener('visibilitychange',()=>{if(conta&&!document.hidden&&expira&&Date.now()>=expira)invalidar('Consulta desatualizada. Atualize a carteira.')});
+ return {ler,sair,confirmar(dados){
+   if(!conta||Date.now()>=expira||!navigator.onLine)throw Error('Consulta vencida.');
+   document.documentElement.toggleAttribute('data-consulta64',!!dados.i5);
+   estado('');
+   const aviso=document.getElementById('i5-aviso');
+   if(dados.i5){aviso.hidden=false;aviso.textContent='Somente leitura. Alterações indisponíveis nesta versão.'}
+ },validar(path){
+   if(epoca>=0)throw Error('Carteira em modo somente leitura.');
+   if(!conta||!navigator.onLine||Date.now()>=expira)throw Error('Atualize a carteira antes de gravar.');
+ },falhou(){if(conta)invalidar('Saldo indisponível. Confira a atualização.')}};
+})();
 (() => {
   'use strict';
 
@@ -53,6 +132,7 @@
   }
 
   async function requisitar(path, accessToken, corpo) {
+    if(path.startsWith('/rest/')&&!['licin_listar','licin_leitor_i5','licin_ler_cripto','licin_listar_cripto','licin_ler_balanceamento'].includes(path.split('/').pop())) LicinI5.validar(path);
     const headers = { apikey: chave };
     if (accessToken) headers.Authorization = 'Bearer ' + accessToken;
     if (corpo) headers['Content-Type'] = 'application/json';
@@ -133,6 +213,7 @@
     }
 
     function encerrar(mensagem) {
+      LicinI5.sair();
       sessao = null;
       pronta = false;
       revisao++;
@@ -190,14 +271,14 @@
     }
 
     async function lerCarteira(contexto) {
-      return carregar(executar => comSessao(executar, contexto));
+      return LicinI5.ler(contexto.usuario,nonce=>comSessao(({accessToken})=>requisitar('/rest/v1/rpc/licin_leitor_i5',accessToken,{nonce}),contexto),()=>carregar(executar => comSessao(executar, contexto)));
     }
 
     function confirmarCarteira(dados) {
       const primeiraLeitura = !pronta;
       pronta = true;
       try {
-        onDados(dados);
+        try{LicinI5.confirmar(dados);onDados(dados)}catch(erro){LicinI5.falhou();throw erro}
       } catch (erro) {
         if (primeiraLeitura) pronta = false;
         throw erro;
