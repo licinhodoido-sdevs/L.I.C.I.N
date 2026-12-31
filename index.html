@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest?v=0.0.34" crossorigin="use-credentials">
   <link rel="icon" href="icons/licin-192.png?v=0.1.1" type="image/png">
   <link rel="apple-touch-icon" href="icons/licin-apple-180.png?v=0.1.1" sizes="180x180">
-  <link rel="stylesheet" href="estilos.css?v=0.0.62">
+  <link rel="stylesheet" href="estilos.css?v=0.0.63">
   <link rel="stylesheet" href="grafico-comparar-legenda.css?v=0.0.51">
   <link rel="stylesheet" href="avisos.css?v=0.0.51">
   <link rel="stylesheet" href="taca.css">
@@ -35,7 +35,7 @@
   <script src="historico-mercado.js?v=0.0.34" defer></script>
   <script src="historico-ibov.js?v=0.0.34" defer></script>
   <script src="selic-copom.js?v=0.0.34" defer></script>
-  <script src="graficos-mercado.js?v=0.0.62" defer></script>
+  <script src="graficos-mercado.js?v=0.0.63" defer></script>
   <script src="numeros-vivos.js?v=0.0.56" defer></script>
   <script src="indice-medo.js?v=0.0.55" defer></script>
   <script src="mercado-global.js?v=0.0.55" defer></script>
@@ -60,16 +60,16 @@
   <script src="pregao.js?v=0.0.34" defer></script>
   <script src="rentabilidade.js?v=0.0.47" defer></script>
   <script src="comparar-carteira.js?v=0.0.60" defer></script>
-  <script src="grafico-comparar.js?v=0.0.62" defer></script>
-  <script src="grafico.js?v=0.0.62" defer></script>
-  <script src="nuvem.js?v=0.0.34" defer></script>
+  <script src="grafico-comparar.js?v=0.0.63" defer></script>
+  <script src="grafico.js?v=0.0.63" defer></script>
+  <script src="nuvem.js?v=0.0.63" defer></script>
   <script src="posicoes.js?v=0.0.37" defer></script>
   <script src="recuperar.js?v=0.0.34" defer></script>
   <script src="concentracao.js?v=0.0.40" defer></script>
   <script src="eventos-visuais.js?v=0.0.41" defer></script>
   <script src="imposto-cripto.js?v=0.0.45" defer></script>
   <script src="venda-ativos.js?v=0.0.61" defer></script>
-  <script src="app.js?v=0.0.62" defer></script>
+  <script src="app.js?v=0.0.63" defer></script>
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -114,7 +114,7 @@
           <button type="button" class="icon-btn sino" id="sino" title="Notificações de proventos" aria-label="Notificações de proventos" aria-haspopup="dialog"><svg><use href="#i-bell"/></svg><span id="contador" hidden></span></button>
           <button type="button" class="btn principal" data-novo><svg><use href="#i-plus"/></svg>Novo lançamento</button>
         </div>
-        <span class="versao" aria-label="Versão 0.0.62">v0.0.62</span>
+        <span class="versao" aria-label="Versão 0.0.63">v0.0.63</span>
       </header>
       <main id="conteudo">
         <section id="carteira-entrada" aria-labelledby="titulo-entrada">
@@ -149,6 +149,7 @@
                 <p id="pat-dia-ajuda" class="pat-leitor">Variação de mercado das posições comparáveis desde o começo do dia. Não conta aportes nem proventos.</p>
               </div>
             </article>
+            <article class="cartao" id="composicao63" hidden></article>
             <div class="indicadores">
               <article class="cartao indicador"><h2>Lucro ou prejuízo em aberto</h2><strong id="res-aberto">—</strong><small id="res-aberto-escopo">Carteira inteira, incluindo criptomoedas</small></article>
               <article class="cartao indicador indicador-gelo"><h2>Lucro ou prejuízo nas vendas</h2><div class="indicador-valores"><strong id="res-vendas">—</strong><span id="res-vendas-percentual" hidden></span></div><small>Só o que você já vendeu na B3</small></article>
@@ -213,7 +214,7 @@
           <div class="cartao tabela-area" tabindex="0" role="region" aria-label="Resumo por ativo">
             <table id="tabela-posicoes"><thead><tr id="cabecalho-posicoes"></tr></thead><tbody id="posicoes"></tbody></table>
           </div>
-          <h2 class="titulo-tabela">Renda fixa</h2>
+          <h2 class="titulo-tabela">Renda fixa</h2><button class="btn" type="button" id="rf-abrir" hidden>Rendimentos de renda fixa</button>
           <div class="cartao tabela-area" tabindex="0" role="region" aria-label="Aplicações de renda fixa">
             <table><thead><tr><th>Aplicação</th><th>Vencimento</th><th>Principal</th><th>Saldo bruto informado</th><th>Ações</th></tr></thead><tbody id="renda-fixa"></tbody></table>
           </div>
@@ -567,7 +568,15 @@
       <div class="form-rodape"><button class="btn" type="button" data-fechar>Cancelar</button><button class="btn principal" type="submit">Vincular aportes</button></div>
     </form>
   </dialog>
-  <dialog id="cdb-rendimentos" aria-labelledby="titulo-cdb-rendimentos">
+    <dialog id="rf-realizado" aria-labelledby="rf-titulo">
+    <header class="dialog-topo"><h2 id="rf-titulo">Rendimentos de renda fixa</h2><button type="button" data-fechar class="icon-btn" aria-label="Fechar">×</button></header>
+    <select id="rf-filtro" aria-label="Aplicação"></select>
+    <div class="rf-grade" role="group" aria-label="Agrupar por"><button type="button" data-rf="dia" aria-pressed="false">Dia</button><button type="button" data-rf="mes" aria-pressed="true">Mês</button><button type="button" data-rf="ano" aria-pressed="false">Ano</button></div>
+    <section id="rf-aberto"><h3>Em aberto</h3><select id="rf-janela" aria-label="Período observado"></select><output aria-live="polite"></output><div id="rf-curva"></div><small>Ganhos sobre o principal ainda aplicado. A curva só liga observações consecutivas.</small></section><h3>Realizado nos resgates</h3>
+    <p class="subtexto">Ganhos sobre o principal resgatado. O líquido já inclui os descontos. Só aparecem períodos com resgate registrado.</p>
+    <div id="rf-lista" aria-live="polite"></div>
+  </dialog>
+<dialog id="cdb-rendimentos" aria-labelledby="titulo-cdb-rendimentos">
     <div class="dialog-topo"><h2 id="titulo-cdb-rendimentos">Rendimentos do CDB</h2><button type="button" class="icon-btn" data-fechar aria-label="Fechar"><svg><use href="#i-fechar"/></svg></button></div>
     <div class="cdb-acoes" role="group" aria-label="Período de rendimento"><button class="btn" type="button" data-cdb-periodo="dia" aria-pressed="true">Diário</button><button class="btn" type="button" data-cdb-periodo="mes" aria-pressed="false">Mensal</button></div>
     <p class="subtexto">Rendimento confirmado em reais. Aportes e resgates não são lucro. Intervalos sem saldos confirmados não são preenchidos com estimativas.</p>
