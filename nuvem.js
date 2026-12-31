@@ -1,7 +1,7 @@
 const LicinI5=(()=>{
  let epoca=-1,conta='',seq=0,timer,expira=0;
  const ativo=()=>false; // laboratório somente
- function estado(texto){if(texto)globalThis.LicinRFRealizado?.([]);
+ function estado(texto){if(!globalThis.document)return;if(texto)globalThis.LicinRFRealizado?.([]);
   let aviso=document.getElementById('i5-aviso');
   if(!aviso){
    aviso=document.createElement('aside');aviso.id='i5-aviso';aviso.setAttribute('role','status');
@@ -14,8 +14,8 @@ const LicinI5=(()=>{
   aviso.textContent=texto;aviso.hidden=!texto;
   document.documentElement.toggleAttribute('data-i5-falha',Boolean(texto));
  }
- function invalidar(msg){globalThis.limparPainel63?.();globalThis.LicinRFRealizado?.([]);seq++;clearTimeout(timer);expira=0;estado(msg)}
- function sair(){if(conta){conta='';epoca=-1;document.documentElement.removeAttribute('data-consulta64');invalidar('')}}
+ function invalidar(msg){globalThis.limparPainel63?.();globalThis.LicinRFRealizado?.([]);seq++;globalThis.clearTimeout?.(timer);expira=0;estado(msg)}
+ function sair(){if(conta){conta='';epoca=-1;globalThis.document?.documentElement.removeAttribute('data-consulta64');invalidar('')}}
  function moeda(x){if(typeof x!=='number'||!Number.isSafeInteger(Math.round(x*100))||Math.round(x*100)/100!==x)throw Error('centavos');return Math.round(x*100)}
  function montar(b,id,nonce){
   if(!b||b.titular!==id||b.nonce!==nonce||b.leitor!==5||!Number.isSafeInteger(b.emitido)||Math.abs(Date.now()-b.emitido)>60000)throw Error('leitura antiga');
@@ -52,26 +52,26 @@ const LicinI5=(()=>{
    const nonce=crypto.randomUUID();const resposta=await obter(nonce);
     if(ticket!==seq)throw Error('cancelado');
     return montar(resposta,id,nonce)??await legado();
-   })(),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('timeout')),15000)})]);
+   })(),new Promise((_,reject)=>{timeout=globalThis.setTimeout?.(()=>reject(Error('timeout')),15000)})]);
    if(ticket!==seq||!navigator.onLine)throw Error('cancelado');
-   clearTimeout(timer);expira=Date.now()+300000;
-   timer=setTimeout(()=>invalidar('Consulta desatualizada. Atualize a carteira.'),300000);
+   globalThis.clearTimeout?.(timer);expira=Date.now()+300000;
+   timer=globalThis.setTimeout?.(()=>invalidar('Consulta desatualizada. Atualize a carteira.'),300000);
    return resultado;
   }catch(e){
    if(ticket!==seq)throw e;
    const msg=e.message==='pendente'?'Resgate a conferir. Saldo indisponível.':!navigator.onLine?'Sem conexão. Saldo indisponível.':'Consulta indisponível ou desatualizada. Atualize a carteira.';
-   invalidar(msg);throw Error(msg)
-  }finally{clearTimeout(timeout)}
+   invalidar(msg);if(!ativo()&&epoca<0)throw e;throw Error(msg)
+  }finally{globalThis.clearTimeout?.(timeout)}
  }
- addEventListener('offline',()=>{if(conta)invalidar('Sem conexão. Saldo indisponível.')});
- addEventListener('pageshow',e=>{if(conta&&(e.persisted||(expira>0&&Date.now()>=expira)))invalidar('Consulta desatualizada. Atualize a carteira.')});
- document.addEventListener('visibilitychange',()=>{if(conta&&!document.hidden&&expira&&Date.now()>=expira)invalidar('Consulta desatualizada. Atualize a carteira.')});
- return {ler,sair,confirmar(dados){
+ globalThis.addEventListener?.('offline',()=>{if(conta)invalidar('Sem conexão. Saldo indisponível.')});
+ globalThis.addEventListener?.('pageshow',e=>{if(conta&&(e.persisted||(expira>0&&Date.now()>=expira)))invalidar('Consulta desatualizada. Atualize a carteira.')});
+ globalThis.document?.addEventListener?.('visibilitychange',()=>{if(conta&&!document.hidden&&expira&&Date.now()>=expira)invalidar('Consulta desatualizada. Atualize a carteira.')});
+ return {ler,sair,precisaRevalidar:()=>epoca<0&&Date.now()>=expira,confirmar(dados){
    if(!conta||Date.now()>=expira||!navigator.onLine)throw Error('Consulta vencida.');
-   document.documentElement.toggleAttribute('data-consulta64',!!dados.i5);
+   globalThis.document?.documentElement.toggleAttribute('data-consulta64',!!dados.i5);
    estado('');
-   const aviso=document.getElementById('i5-aviso');
-   if(dados.i5){aviso.hidden=false;aviso.textContent='Somente leitura. Alterações indisponíveis nesta versão.'}
+   const aviso=globalThis.document?.getElementById('i5-aviso');
+   if(dados.i5&&aviso){aviso.hidden=false;aviso.textContent='Somente leitura. Alterações indisponíveis nesta versão.'}
  },validar(path){
    if(epoca>=0)throw Error('Carteira em modo somente leitura.');
    if(!conta||!navigator.onLine||Date.now()>=expira)throw Error('Atualize a carteira antes de gravar.');
@@ -274,11 +274,12 @@ const LicinI5=(()=>{
       return LicinI5.ler(contexto.usuario,nonce=>comSessao(({accessToken})=>requisitar('/rest/v1/rpc/licin_leitor_i5',accessToken,{nonce}),contexto),()=>carregar(executar => comSessao(executar, contexto)));
     }
 
+    let ultimaLeitura;
     function confirmarCarteira(dados) {
       const primeiraLeitura = !pronta;
       pronta = true;
       try {
-        try{LicinI5.confirmar(dados);onDados(dados)}catch(erro){LicinI5.falhou();throw erro}
+        try{const copia=JSON.stringify(dados);LicinI5.confirmar(dados);onDados(dados);ultimaLeitura=copia}catch(erro){LicinI5.falhou();throw erro}
       } catch (erro) {
         if (primeiraLeitura) pronta = false;
         throw erro;
@@ -331,6 +332,13 @@ const LicinI5=(()=>{
       emAndamento = true;
       sair.disabled = true;
       try {
+        if (LicinI5.precisaRevalidar()) {
+          const atual = await lerCarteira(contexto);
+          verificarConta(contexto);
+          const mudou = JSON.stringify(atual) !== ultimaLeitura;
+          confirmarCarteira(atual);
+          if (mudou) throw new Error('A carteira mudou. Confira os dados antes de salvar.');
+        }
         await comSessao(({ accessToken }) => requisitar(path, accessToken, corpo), contexto);
         try {
           const dados = await lerCarteira(contexto);
@@ -358,6 +366,7 @@ const LicinI5=(()=>{
           confirmarCarteira(dados);
           return true;
         } catch (erro) {
+          if (sessao !== contexto && erro.message === 'cancelado') return false;
           if (sessao === contexto && !pronta) mostrarConta('Não foi possível carregar a carteira agora. A sessão foi mantida.');
           throw erro;
         } finally {
