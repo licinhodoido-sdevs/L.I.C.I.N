@@ -1,3 +1,267 @@
+function limparPainel63(){
+ const host=document.getElementById('composicao63');
+ if(host){host.replaceChildren();host.hidden=true}
+ globalThis.LicinRFRealizado?.([]);
+}
+addEventListener('offline',limparPainel63);
+addEventListener('pageshow',e=>{if(e.persisted)limparPainel63()});
+const LicinComposicao=(()=>{
+ const nomes={acao:'Ações e units',fii:'FIIs',etf:'ETFs',etf_rf:'ETFs de renda fixa',bdr:'BDRs',rf:'Renda fixa estrutural',tat:'Caixa aplicado · CDB',cripto:'Cripto',livre:'Caixa livre'}
+ const cores=['#efb76b','#ed94b5','#b89bde','#abaafb','#82aedb','#70c6b6','#cbd884','#f88275','#f5dacd']
+ const real=n=>(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
+ const cent=x=>Number.isFinite(x)&&x>=0&&Number.isSafeInteger(Math.round(x*100))?Math.round(x*100):null
+ function montar(posicoes,cdbs,cripto,total){
+  const mapa=new Map(),linhas=[]
+  let ok=cent(total)!==null
+  const add=(k,v)=>{
+   if(!Object.hasOwn(nomes,k)){ok=false;return}
+   const n=cent(v)
+   if(n===null||mapa.get(k)===null){ok=false;mapa.set(k,null)}
+   else mapa.set(k,(mapa.get(k)||0)+n)
+  }
+  for(const p of posicoes)if(p.quantidade>0)add(p.segmento||'acao',p.valor)
+  for(const l of cdbs)add(LicinRendaFixa.caixaTatico(l.operacao)?'tat':'rf',l.operacao.dataValor?l.calculo.bruto:null)
+  if(cripto!==0)add('cripto',cripto)
+  Object.keys(nomes).forEach((k,i)=>{if(mapa.has(k))linhas.push({k,nome:nomes[k],n:mapa.get(k),cor:cores[i]})})
+  const soma=linhas.reduce((s,l)=>s+l.n,0)
+  return {linhas,total:ok&&soma===cent(total)?soma:null}
+ }
+ let pct=false
+ function render(...args){
+  const host=document.getElementById('composicao63')
+  if(!host)return
+  const x=montar(...args)
+  host.replaceChildren();host.hidden=!x.linhas.length
+  const el=(pai,tag,s='')=>{const e=document.createElement(tag);e.textContent=s;pai.append(e);return e}
+  const top=el(host,'div');el(top,'h2','Composição do patrimônio')
+  const bt=el(top,'button');bt.type='button';bt.disabled=!x.total
+  const faixa=el(host,'div');faixa.className='faixa63';faixa.setAttribute('aria-hidden','true')
+  const rows=x.linhas.map(l=>{
+   if(x.total&&l.n){const i=el(faixa,'i');i.style.flex=String(l.n);i.style.background=l.cor}
+   const linha=el(host,'div');linha.className='linha63'
+   el(linha,'i').style.background=l.cor;el(linha,'span',l.nome)
+   return [el(linha,'strong'),l.n]
+  })
+  function pintar(){
+   const modo=pct&&!!x.total
+   bt.textContent=modo?'Ver em R$':'Ver em %'
+   for(const [e,n] of rows)e.textContent=n===null?'A conferir':modo?(n/x.total).toLocaleString('pt-BR',{style:'percent',maximumFractionDigits:2}):real(n)
+  }
+  bt.onclick=()=>{pct=!pct;pintar()};pintar()
+  if(x.total===null)el(host,'p','Composição incompleta. Confira saldos e cotações.')
+  el(host,'p','Caixa livre não informado. O total considera os investimentos registrados.')
+ }
+ return {montar,render}
+})();
+(()=>{
+ 'use strict';
+ const reais=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+ const moeda=n=>n==null?'Pendente':reais.format(n/100);
+ const percentual=n=>n==null?'—':n.toLocaleString('pt-BR',{style:'percent',minimumFractionDigits:2,maximumFractionDigits:2});
+ function cents(n){
+   if(!Number.isFinite(n)||n<0||Math.abs(n*100-Math.round(n*100))>1e-5||!Number.isSafeInteger(Math.round(n*100)))return null;
+   return Math.round(n*100);
+ }
+ const soma=(a,b)=>a==null||b==null||!Number.isSafeInteger(a+b)?null:a+b;
+ function agrupar(ops,periodo,ate){
+   const n={dia:10,mes:7,ano:4}[periodo];
+   if(!n)throw Error('Período inválido');
+   const grupos=new Map(),vistos=new Set(),contas=new Set();
+   for(const op of ops){
+     if(!op.id||contas.has(op.id))throw Error('Confira as aplicações repetidas.');
+     contas.add(op.id);
+     const registros=op.historicoCdb?.resgates??[];
+     const lista=op.conferencia?[...registros,{id:op.conferencia.evento,data:op.conferencia.dia,pendente:true}]:registros;
+     for(const r of lista){
+       if(!/^\d{4}-\d{2}-\d{2}$/.test(r.data)||!Number.isFinite(Date.parse(r.data))||new Date(r.data).toISOString().slice(0,10)!==r.data)throw Error('Confira a data do resgate.');
+       if(r.data>ate)continue;
+       const chave=JSON.stringify([op.id,r.id]);
+       if(!r.id||vistos.has(chave))throw Error('Confira os resgates repetidos.');
+       vistos.add(chave);
+       const data=r.data.slice(0,n);
+       const g=grupos.get(data)??{data,principal:0,bruto:0,liquido:0,ir:0,iof:0,quantidade:0};
+       grupos.set(data,g);g.quantidade++;
+       const bruto=cents(r.valorBruto),liq=cents(r.valorLiquido);
+       const lotes=new Set();
+       const p=r.alocacoes?.length?r.alocacoes.reduce((acc,a)=>{
+         if(!a.loteId||lotes.has(a.loteId))return null;
+         lotes.add(a.loteId);return soma(acc,cents(a.principal));
+       },0):null;
+       const valido=!r.pendente&&p>0&&bruto>0&&liq!==null&&liq<=bruto;
+       g.principal=soma(g.principal,valido?p:null);
+       g.bruto=soma(g.bruto,valido?bruto-p:null);
+       g.liquido=soma(g.liquido,valido?liq-p:null);
+       const taxas=(op.tributosRF??[]).filter(x=>x.id===r.id&&x.dia===r.data);
+       const t=taxas.length===1?taxas[0]:null;
+       const ok=valido&&t&&t.bruto===bruto&&t.liquido===liq&&t.principal===p&&
+         [t.ir,t.iof].every(v=>Number.isSafeInteger(v)&&v>=0)&&t.ir+t.iof===bruto-liq;
+       g.ir=soma(g.ir,ok?t.ir:null);g.iof=soma(g.iof,ok?t.iof:null);
+     }
+   }
+   return [...grupos.values()].sort((a,b)=>b.data.localeCompare(a.data)).map(g=>({...g,
+     pctBruto:g.principal?g.bruto/g.principal:null,pctLiquido:g.principal?g.liquido/g.principal:null}));
+ }
+ function observar(ops,ate){
+   const RF=globalThis.LicinRendaFixa;
+   const datas=new Set(),ids=new Set();
+   const fontes=ops.map(op=>{
+     if(!op.id||ids.has(op.id))throw Error('Aplicação repetida');
+     ids.add(op.id);
+     const h=op.historicoCdb;
+     const saldos=h?.saldos??[{data:op.dataValor,valorBruto:op.valorBruto}];
+     const mapa=new Map();
+     const inicio=h?h.lotes.map(l=>l.data).sort()[0]:op.data;
+     for(const s of saldos){
+       if(!s.data||s.data>ate||s.data<inicio)continue;
+       if(mapa.has(s.data))throw Error('Saldo repetido');
+       mapa.set(s.data,s);datas.add(s.data);
+     }
+     if(op.conferencia?.dia<=ate)datas.add(op.conferencia.dia);
+     return {op,inicio,mapa};
+   });
+   return [...datas].sort().map(data=>{
+     let principal=0,bruto=0,liquido=0;
+     const falta=motivo=>({data,principal:null,bruto:null,liquido:null,motivo});
+     for(const {op,inicio,mapa} of fontes){
+       if(!inicio)return falta('Início a conferir');
+       if(data<inicio)continue;
+       if(op.conferencia&&(!op.conferencia.dia||data>=op.conferencia.dia))return falta('Resgate a conferir');
+       let p;
+       try{p=cents(RF.principalCdbNaData(op,data))}catch{return falta('Principal a conferir')}
+       if(p===null)return falta('Principal a conferir');
+       const saldo=mapa.get(data),b=cents(saldo?.valorBruto);
+       if(p===0){
+         if(b===0||(!saldo&&op.historicoCdb&&RF.saldoCdbNaData(op,data)===0))continue;
+         return falta('Principal a conferir');
+       }
+       if(b===null)return falta('Sem saldo na data');
+       principal=soma(principal,p);bruto=soma(bruto,b-p);
+       // Extensão de leitura opcional. O contrato atual não fornece líquido confirmado.
+       const l=cents(saldo?.valorLiquidoConfirmado);
+       liquido=soma(liquido,l===null||l>b?null:l-p);
+     }
+     if(!principal||bruto===null)return falta('Sem base aberta confirmada');
+     return {data,principal,bruto,liquido,pctBruto:bruto/principal,pctLiquido:liquido===null?null:liquido/principal};
+   });
+ }
+ function janela(observacoes,modo,janela,ate){
+   const largura={dia:10,mes:7,ano:4}[modo],porPeriodo=new Map();
+   for(const p of observacoes){
+     if(p.data>ate)continue;
+     const chave=p.data.slice(0,largura);
+     porPeriodo.set(chave,p);
+   }
+   const chaves=[...porPeriodo.keys()];
+   if(!chaves.length)return [];
+   let tamanho=12;
+   if(modo==='dia')tamanho=new Date(Date.UTC(+janela.slice(0,4),+janela.slice(5),0)).getUTCDate();
+   if(modo==='ano')tamanho=Number(ate.slice(0,4))-Number(chaves[0])+1;
+   return Array.from({length:tamanho},(_,i)=>{
+     const chave=modo==='ano'?String(+chaves[0]+i):janela+'-'+String(i+1).padStart(2,'0');
+     const p=porPeriodo.get(chave);
+     return {chave,...(p||{bruto:null,liquido:null,motivo:'Sem observação'}),futuro:chave>ate.slice(0,largura)};
+   });
+ }
+ function desenhar(selecao,ate){
+   const alvo=$('rf-curva'),saida=$('rf-aberto').querySelector('output'),seletor=$('rf-janela');
+   alvo.replaceChildren();saida.replaceChildren();
+   const obs=observar(selecao,ate);
+   const opcoes=[...new Set(obs.map(p=>p.data.slice(0,periodo==='dia'?7:4)))].reverse();
+   const anterior=seletor.value;
+   seletor.replaceChildren(...opcoes.map(k=>new Option(k.split('-').reverse().join('/'),k)));
+   if(opcoes.includes(anterior))seletor.value=anterior;
+   seletor.hidden=periodo==='ano'||!obs.length;
+   if(!obs.length){saida.textContent='Sem saldos observados.';return;}
+   const serie=janela(obs,periodo,seletor.value,ate);
+   const valores=serie.flatMap(p=>[p.bruto,p.liquido]).filter(Number.isFinite);
+   const min=Math.min(...valores),max=Math.max(...valores);
+   const x=i=>13+254*i/Math.max(1,serie.length-1),y=v=>max===min?45:80-72*(v-min)/(max-min);
+   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+   svg.setAttribute('viewBox','0 0 280 111');svg.setAttribute('aria-hidden','true');
+   const passo=Math.ceil(serie.length/7);
+   const linha=k=>{
+     const v=serie.map(p=>p[k]);
+     return '<g class="rf-'+k+'"><path fill="none" stroke="currentColor" stroke-width="2" d="'+LicinGrafico.curvaTemporal(v,x,y)+'"/>'+v.map((n,i)=>n==null?'':'<circle cx="'+x(i)+'" cy="'+y(n)+'" r="2.8" fill="currentColor"/>').join('')+'</g>';
+   };
+   svg.innerHTML=linha('bruto')+linha('liquido')+serie.map((p,i)=>{
+     const ultimo=i===serie.length-1;
+     return '<path d="M'+x(i)+' 87v4" stroke="currentColor"/>'+((ultimo||i%passo===0&&serie.length-1-i>=passo/2)?'<text x="'+x(i)+'" y="105" text-anchor="middle" font-size="11" fill="currentColor">'+(periodo==='ano'?p.chave:i+1)+'</text>':'');
+   }).join('')+'<line stroke="currentColor" stroke-dasharray="3 3" y1="4" y2="86"/>';
+   alvo.append(svg);
+   const controles=document.createElement('div');controles.className='rf-navegar';alvo.append(controles);
+   const botao=(texto,nome)=>{
+     const b=document.createElement('button');b.type='button';b.textContent=texto;b.setAttribute('aria-label',nome);controles.append(b);return b;
+   };
+   const ant=botao('‹','Anterior'),rot=document.createElement('span');controles.append(rot);
+   const prox=botao('›','Próximo');
+   let indice;
+   function selecionar(i){
+     const p=serie[i];if(!p||p.futuro)return;
+     indice=i;ant.disabled=i===0;prox.disabled=!serie[i+1]||serie[i+1].futuro;
+     const regua=svg.querySelector('line');for(const k of ['x1','x2'])regua.setAttribute(k,x(i));
+     rot.textContent=p.chave.split('-').reverse().join('/');
+     saida.replaceChildren();
+     function texto(tag,txt,classe=''){const e=document.createElement(tag);e.textContent=txt;e.className=classe;saida.append(e)}
+     texto('small',p.data?'Observação de '+p.data.split('-').reverse().join('/'):'Sem saldo registrado');
+     if(p.bruto===null){texto('strong',p.motivo);return;}
+     texto('strong','Bruto  '+moeda(p.bruto)+' · '+percentual(p.pctBruto),'rf-bruto');
+     texto('strong',p.liquido===null?'Líquido a conferir':'Líquido  '+moeda(p.liquido)+' · '+percentual(p.pctLiquido),'rf-liquido');
+     texto('small','Principal aplicado: '+moeda(p.principal));
+   }
+   ant.onclick=()=>selecionar(indice-1);prox.onclick=()=>selecionar(indice+1);
+   controles.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();selecionar(indice+(e.key==='ArrowLeft'?-1:1))}};
+   svg.onclick=e=>selecionar(Math.round(((e.clientX-svg.getBoundingClientRect().left)*280/svg.clientWidth-13)*(serie.length-1)/254));
+   selecionar(serie.map(p=>!!p.data).lastIndexOf(true));
+ }
+ if(typeof module!=='undefined'){module.exports=Object.assign(agrupar,{observar,janela});return}
+
+ const $=id=>document.getElementById(id),abrir=$('rf-abrir'),dialog=$('rf-realizado'),filtro=$('rf-filtro'),lista=$('rf-lista');
+ let ops=[],periodo='mes';
+ function pintar(){
+   lista.replaceChildren();
+   let linhas;
+   try{
+     const itens=filtro.value===''?ops:[ops[Number(filtro.value)]];
+     const ate=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date());
+     desenhar(itens,ate);
+     linhas=agrupar(itens,periodo,ate);
+     if(periodo!=='ano' && $('rf-janela').value)linhas=linhas.filter(p=>p.data.startsWith($('rf-janela').value));
+   }catch{lista.textContent='Confira os registros antes de calcular.';return}
+   if(!linhas.length){lista.textContent='Sem resgates registrados. O saldo aplicado não é rendimento.';return}
+   const max=Math.max(1,...linhas.flatMap(g=>[Math.abs(g.bruto??0),Math.abs(g.liquido??0)]));
+   for(const g of linhas){
+     const bloco=document.createElement('article');lista.append(bloco);
+     const rotulo=g.data.split('-').reverse().join('/');
+     const titulo=document.createElement('h3');titulo.textContent=rotulo+' · '+g.quantidade+(g.quantidade===1?' resgate':' resgates');bloco.append(titulo);
+     for(const [label,v,pc] of [['Bruto',g.bruto,g.pctBruto],['Líquido',g.liquido,g.pctLiquido]]){
+       const row=document.createElement('div');row.className='rf-valor';
+       const valor=document.createElement('strong');valor.textContent=moeda(v)+(v==null?'':' · '+percentual(pc));
+       row.append(label,valor);bloco.append(row);
+       if(v!==null){
+         const barra=document.createElement('div');barra.className='rf-trilho';
+         const parte=document.createElement('i');parte.style.width=Math.abs(v)/max*50+'%';
+         parte.style[v<0?'right':'left']='50%';barra.append(parte);bloco.append(barra);
+       }
+     }
+     const texto=document.createElement('p');texto.textContent='IR: '+moeda(g.ir)+'  ·  IOF: '+moeda(g.iof);bloco.append(texto);
+     const base=document.createElement('small');base.textContent='Principal resgatado: '+moeda(g.principal);bloco.append(base);
+   }
+ }
+ abrir.onclick=()=>{pintar();dialog.showModal()};
+ filtro.onchange=pintar;
+ $('rf-janela').onchange=pintar;
+ for(const b of dialog.querySelectorAll('[data-rf]'))b.onclick=()=>{
+   periodo=b.dataset.rf;
+   for(const x of dialog.querySelectorAll('[data-rf]'))x.setAttribute('aria-pressed',String(b===x));
+   pintar();
+ };
+ globalThis.LicinRFRealizado=itens=>{
+   if(dialog.open)dialog.close();lista.replaceChildren();
+   $('rf-curva').replaceChildren();$('rf-janela').replaceChildren();$('rf-aberto').querySelector('output').replaceChildren();
+   ops=navigator.onLine?itens:[];abrir.hidden=!ops.length;
+   filtro.replaceChildren(new Option('Total de renda fixa',''),...ops.map((o,i)=>new Option((o.emissor||'CDB')+' · '+o.data.split('-').reverse().join('/')+' · '+(i+1),i)));
+ };
+})();
 (() => {
   'use strict';
 
@@ -87,6 +351,7 @@
       marcaCarteira.hidden = !conectado;
       pendente = undefined;
       if (!conectado) {
+        limparPainel63();
         diaAtivo=false; diaEscolhido=null; $('mes-custo').replaceChildren();
         dados = vazia();
         cotacoes = {};
@@ -594,6 +859,7 @@
     $('pat-ativos').textContent=patrimonio==null?'Aguardando cotações para apurar o total.':
        `${nB3} ${nB3===1?'ativo':'ativos'} da B3 · ${nCdb} ${nCdb===1?'aplicação':'aplicações'}${saldoCriptoTotal>0?' · inclui criptomoedas':''}`;
     LicinTaca.render($('taca-marca'),patrimonio??0);
+    return patrimonio;
   }
   function mostrarResumoCompleto(carteira,posicoes,cdbs,saldoRendaFixa){
     const custoCripto=LicinCripto.custoEmCarteira(operacoesCriptoResumo,posicoesCriptoResumo);
@@ -602,7 +868,8 @@
       custoB3:carteira.custo,
       custoRendaFixa:cdbs.reduce((total,p)=>total+p.calculo.principal,0),custoCripto,
     });
-    atualizarPatrimonio(carteira.valor,saldoRendaFixa,posicoes.length,cdbs.length);
+    const totalComposicao=atualizarPatrimonio(carteira.valor,saldoRendaFixa,posicoes.length,cdbs.length);
+    if(navigator.onLine) LicinComposicao.render(posicoes,cdbs,saldoCriptoTotal,totalComposicao);
     LicinNumerosVivos.mostrar($('res-custo'),valor(investido));
     preencherResultado('res-aberto',emAberto);
     preencherPercentualSobreCusto('pat-aberto-percentual',emAberto,investido);
@@ -679,6 +946,7 @@
   }
 
   function mostrarCarteira(carteira) {
+    globalThis.LicinRFRealizado?.(dados.rendaFixa);
     const posicoes = carteira.posicoes.filter(p => p.quantidade > 0).sort((a, b) => b.custo - a.custo);
     atualizarAnalise(posicoes);
     const cdbs = dados.rendaFixa.map(operacao => ({ operacao, calculo: LicinRendaFixa.calcular(operacao) }));
