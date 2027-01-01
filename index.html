@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest?v=0.0.34" crossorigin="use-credentials">
   <link rel="icon" href="icons/licin-192.png?v=0.1.1" type="image/png">
   <link rel="apple-touch-icon" href="icons/licin-apple-180.png?v=0.1.1" sizes="180x180">
-  <link rel="stylesheet" href="estilos.css?v=0.0.65">
+  <link rel="stylesheet" href="estilos.css?v=0.0.66">
   <link rel="stylesheet" href="grafico-comparar-legenda.css?v=0.0.51">
   <link rel="stylesheet" href="avisos.css?v=0.0.51">
   <link rel="stylesheet" href="taca.css">
@@ -49,9 +49,9 @@
   <script src="comparar-balancos.js?v=0.0.34" defer></script>
   <script src="acompanhamento.js?v=0.0.48" defer></script>
   <script src="fluxo-mensal.js?v=0.0.51" defer></script>
-  <script src="cripto.js?v=0.0.65" defer></script>
+  <script src="cripto.js?v=0.0.66" defer></script>
   <script src="patrimonio-dia.js?v=0.0.60" defer></script>
-  <script src="balanceamento.js?v=0.0.65" defer></script>
+  <script src="balanceamento.js?v=0.0.66" defer></script>
   <script src="fiscal-acoes.js?v=0.0.47" defer></script>
   <script src="imposto-vendas.js?v=20270101" defer></script>
   <script src="relatorio-ir-anual.js?v=0.0.48" defer></script>
@@ -62,14 +62,14 @@
   <script src="comparar-carteira.js?v=0.0.60" defer></script>
   <script src="grafico-comparar.js?v=0.0.64" defer></script>
   <script src="grafico.js?v=0.0.64" defer></script>
-  <script src="nuvem.js?v=0.0.65" defer></script>
+  <script src="nuvem.js?v=0.0.66" defer></script>
   <script src="posicoes.js?v=0.0.37" defer></script>
   <script src="recuperar.js?v=0.0.34" defer></script>
   <script src="concentracao.js?v=0.0.40" defer></script>
   <script src="eventos-visuais.js?v=0.0.41" defer></script>
   <script src="imposto-cripto.js?v=0.0.45" defer></script>
   <script src="venda-ativos.js?v=0.0.61" defer></script>
-  <script src="app.js?v=0.0.65" defer></script>
+  <script src="app.js?v=0.0.66" defer></script>
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -114,7 +114,7 @@
           <button type="button" class="icon-btn sino" id="sino" title="Notificações de proventos" aria-label="Notificações de proventos" aria-haspopup="dialog"><svg><use href="#i-bell"/></svg><span id="contador" hidden></span></button>
           <button type="button" class="btn principal" data-novo><svg><use href="#i-plus"/></svg>Novo lançamento</button>
         </div>
-        <span class="versao" aria-label="Versão 0.0.65">v0.0.65</span>
+        <span class="versao" aria-label="Versão 0.0.66">v0.0.66</span>
       </header>
       <main id="conteudo">
         <section id="carteira-entrada" aria-labelledby="titulo-entrada">
@@ -228,7 +228,7 @@
             </form>
             <p id="status-cripto" role="status" class="subtexto"></p>
             <div class="tabela-area"><table><thead><tr><th>Moeda</th><th>Quantidade</th><th>Cotação</th><th>Valor atual</th></tr></thead><tbody id="posicoes-cripto"></tbody></table></div>
-            <p class="subtexto">O saldo de BTC calculado tem prioridade no balanceamento quando a cotação estiver disponível. O ETH é mostrado em separado e não muda sua meta de BTC.</p>
+            <p class="subtexto">Todas as moedas com saldo entram na classe Cripto. Veja a divisão por moeda em Balanceamento.</p>
           </article>
           <article class="cartao balanceamento-cartao">
             <header class="cartao-topo">
@@ -267,7 +267,7 @@
           <form class="cartao balanceamento-cartao" id="mc65" hidden>
             <h2>Metas por criptomoeda</h2>
             <p class="mc-aviso"></p>
-            <p class="subtexto">Distribua 100% entre as moedas. A meta geral da carteira não muda.</p>
+            <p class="subtexto">Atual e meta usam só o total de cripto. Distribua 100% entre as moedas. % Carteira usa o patrimônio bruto. % Ideal combina a meta geral salva com a divisão abaixo, inclusive durante a edição. A posição é uma comparação matemática.</p>
             <div class="mc-grade mc-legenda"><span>Moeda</span><span>Atual</span><span>Meta (%)</span><span>Diferença</span></div>
             <div class="mc-lista"></div>
             <p class="subtexto">Diferença = atual − meta, em pontos percentuais.</p>
