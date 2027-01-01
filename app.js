@@ -307,7 +307,7 @@ const LicinComposicao=(()=>{
   let cdbGrafico = null;
   let consultaProventos = 0;
   let focoFichaEmpresa = false;
-  let valorBitcoin = null;
+  let valorClasseCripto = null;
   let saldoCriptoTotal = 0, operacoesCriptoResumo=null, posicoesCriptoResumo=[];
   let cotacoesDiaCripto={}, consultaDiaCripto={chave:'',quando:0,pendente:false};
 
@@ -390,6 +390,7 @@ const LicinComposicao=(()=>{
         avisos.limparLeituras();
         sincronizarTela();
       }
+      metasCripto.conectar(conectado);
       balanceamento.conectar(conectado);
       cripto.conectar(conectado);
       historicoCripto.conectar(conectado);
@@ -435,6 +436,7 @@ const LicinComposicao=(()=>{
     },
   });
 
+  const metasCripto=LicinBalanceamento.painelMoedas($('mc65'),nuvem);
   const balanceamento = LicinBalanceamento.montar({
     form: $('form-balanceamento'), feedback: $('status-balanceamento'),
     paineis: [
@@ -445,17 +447,20 @@ const LicinComposicao=(()=>{
     onResumo: resumo => oportunidades.atualizar({ balanceamento: resumo }),
   });
 
+  window.addEventListener('offline',()=>metasCripto.atualizar(posicoesCriptoResumo,false));
   const cripto = LicinCripto.montar({
     painel:$('painel-cripto'),form:$('form-cripto'),corpo:$('posicoes-cripto'),status:$('status-cripto'),
     ler:nuvem.lerCripto,salvar:nuvem.salvarCripto,
-    emBitcoin(saldo,totalCripto,linhas) {
-      valorBitcoin=saldo;
+    emBitcoin(saldo,totalCripto,linhas,quantidadesLidas) {
+      const completa=quantidadesLidas&&navigator.onLine&&Array.isArray(operacoesCriptoResumo);
+      metasCripto.atualizar(linhas,completa);
+      valorClasseCripto=LicinBalanceamento.dividir(linhas,{},completa).total;
       saldoCriptoTotal=totalCripto;
       posicoesCriptoResumo=linhas;
       const carteira=carteiraAtual(), {valor,posicoes}=carteira;
       const cdbs=dados.rendaFixa.map(operacao=>({operacao,calculo:LicinRendaFixa.calcular(operacao)}));
       const saldos=LicinRendaFixa.separarSaldos(cdbs);
-      balanceamento.atualizar({acoes:valor,renda_fixa:saldos.renda_fixa,caixa_aplicado:saldos.caixa_aplicado,btc:valorBitcoin});
+      balanceamento.atualizar({acoes:valor,renda_fixa:saldos.renda_fixa,caixa_aplicado:saldos.caixa_aplicado,cripto:valorClasseCripto});
       mostrarResumoCompleto(carteira,posicoes.filter(p=>p.quantidade>0),cdbs,saldos.total);
       consultarDiaCripto();
     },
@@ -900,7 +905,7 @@ function atualizarPatrimonio(b3,cdb,nB3,nCdb) {
     const custoTotal = carteira.custo + cdbs.reduce((total, p) => total + p.calculo.principal, 0);
     const saldosCdb = LicinRendaFixa.separarSaldos(cdbs);
     oportunidades.atualizar({ ativa:nuvem.conectado,posicoes,acoes:dados.acoes });
-    balanceamento.atualizar({ acoes:carteira.valor,renda_fixa:saldosCdb.renda_fixa,caixa_aplicado:saldosCdb.caixa_aplicado,btc:valorBitcoin });
+    balanceamento.atualizar({ acoes:carteira.valor,renda_fixa:saldosCdb.renda_fixa,caixa_aplicado:saldosCdb.caixa_aplicado,cripto:valorClasseCripto });
     mostrarResumoCompleto(carteira,posicoes,cdbs,saldosCdb.total);
     $('aviso-custos-b3').hidden = !temCustosPendentes();
     preencherResultado('res-vendas', carteira.realizado);

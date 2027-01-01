@@ -9,6 +9,7 @@ const vencimentos={
  '2026-04':['2026-05-29','maio'],'2026-05':['2026-06-30','junho'],'2026-06':['2026-07-31','julho'],
  '2026-07':['2026-08-31','Agosto'],'2026-08':['2026-09-30','Setembro'],'2026-09':['2026-10-30','Outubro'],
  '2026-10':['2026-11-30','Novembro'],'2026-11':['2026-12-30','Dezembro'],
+ '2026-12':['2027-01-29','Janeiro'],
 };
 const isoBr=s=>s.split('-').reverse().join('/');
 function vencimento(periodo){
