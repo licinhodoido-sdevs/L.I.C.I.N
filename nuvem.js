@@ -132,7 +132,7 @@ const LicinI5=(()=>{
   }
 
   async function requisitar(path, accessToken, corpo) {
-    if(path.startsWith('/rest/')&&!['licin_listar','licin_leitor_i5','licin_ler_cripto','licin_listar_cripto','licin_ler_balanceamento'].includes(path.split('/').pop())) LicinI5.validar(path);
+    if(path.startsWith('/rest/')&&!['licin_listar','licin_leitor_i5','licin_ler_cripto','licin_listar_cripto','licin_ler_balanceamento','licin_ler_metas_cripto'].includes(path.split('/').pop())) LicinI5.validar(path);
     const headers = { apikey: chave };
     if (accessToken) headers.Authorization = 'Bearer ' + accessToken;
     if (corpo) headers['Content-Type'] = 'application/json';
@@ -397,6 +397,15 @@ const LicinI5=(()=>{
       return resposta;
     }
 
+    async function metasMoedas(pedido=null) {
+      const contexto=sessao;
+      if(!pronta||!contexto||!navigator.onLine)throw Error('Reconecte para consultar as metas.');
+      const path=pedido?'/rest/v1/rpc/licin_salvar_metas_cripto':'/rest/v1/rpc/licin_ler_metas_cripto';
+      const r=await comSessao(({accessToken})=>requisitar(path,accessToken,pedido??{}),contexto);
+      verificarConta(contexto);
+      return r;
+    }
+
     async function balanceamento(pedido = null) {
       const contexto = sessao;
       if (!pronta || !contexto) throw new Error('Entre na sua conta para acessar o balanceamento.');
@@ -420,6 +429,7 @@ const LicinI5=(()=>{
       salvarCripto: dados => cripto(dados),
       lerHistoricoCripto: () => historicoCripto(),
       salvarOperacaoCripto: (dados,id) => historicoCripto({p_id:id,p_dados:dados}),
+      metasMoedas,
       lerBalanceamento: () => balanceamento(),
       salvarBalanceamento: metas => balanceamento(metas),
       recarregar, comSessao,

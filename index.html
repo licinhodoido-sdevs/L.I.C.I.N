@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest?v=0.0.34" crossorigin="use-credentials">
   <link rel="icon" href="icons/licin-192.png?v=0.1.1" type="image/png">
   <link rel="apple-touch-icon" href="icons/licin-apple-180.png?v=0.1.1" sizes="180x180">
-  <link rel="stylesheet" href="estilos.css?v=0.0.64">
+  <link rel="stylesheet" href="estilos.css?v=0.0.65">
   <link rel="stylesheet" href="grafico-comparar-legenda.css?v=0.0.51">
   <link rel="stylesheet" href="avisos.css?v=0.0.51">
   <link rel="stylesheet" href="taca.css">
@@ -49,11 +49,11 @@
   <script src="comparar-balancos.js?v=0.0.34" defer></script>
   <script src="acompanhamento.js?v=0.0.48" defer></script>
   <script src="fluxo-mensal.js?v=0.0.51" defer></script>
-  <script src="cripto.js?v=0.0.61" defer></script>
+  <script src="cripto.js?v=0.0.65" defer></script>
   <script src="patrimonio-dia.js?v=0.0.60" defer></script>
-  <script src="balanceamento.js?v=0.0.43" defer></script>
+  <script src="balanceamento.js?v=0.0.65" defer></script>
   <script src="fiscal-acoes.js?v=0.0.47" defer></script>
-  <script src="imposto-vendas.js?v=0.0.47" defer></script>
+  <script src="imposto-vendas.js?v=20270101" defer></script>
   <script src="relatorio-ir-anual.js?v=0.0.48" defer></script>
   <script src="alertas-mercado.js?v=0.0.34" defer></script>
   <script src="busca-ativos.js" defer></script>
@@ -62,14 +62,14 @@
   <script src="comparar-carteira.js?v=0.0.60" defer></script>
   <script src="grafico-comparar.js?v=0.0.64" defer></script>
   <script src="grafico.js?v=0.0.64" defer></script>
-  <script src="nuvem.js?v=0.0.64" defer></script>
+  <script src="nuvem.js?v=0.0.65" defer></script>
   <script src="posicoes.js?v=0.0.37" defer></script>
   <script src="recuperar.js?v=0.0.34" defer></script>
   <script src="concentracao.js?v=0.0.40" defer></script>
   <script src="eventos-visuais.js?v=0.0.41" defer></script>
   <script src="imposto-cripto.js?v=0.0.45" defer></script>
   <script src="venda-ativos.js?v=0.0.61" defer></script>
-  <script src="app.js?v=0.0.64" defer></script>
+  <script src="app.js?v=0.0.65" defer></script>
 </head>
 <body>
   <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -114,7 +114,7 @@
           <button type="button" class="icon-btn sino" id="sino" title="Notificações de proventos" aria-label="Notificações de proventos" aria-haspopup="dialog"><svg><use href="#i-bell"/></svg><span id="contador" hidden></span></button>
           <button type="button" class="btn principal" data-novo><svg><use href="#i-plus"/></svg>Novo lançamento</button>
         </div>
-        <span class="versao" aria-label="Versão 0.0.64">v0.0.64</span>
+        <span class="versao" aria-label="Versão 0.0.65">v0.0.65</span>
       </header>
       <main id="conteudo">
         <section id="carteira-entrada" aria-labelledby="titulo-entrada">
@@ -250,13 +250,13 @@
                 <legend>Metas por classe</legend>
                 <label>Ações (%)<input name="acoes" type="number" inputmode="decimal" min="0" max="100" step=".01" required><small class="saldo-sob-meta" data-saldo-meta="acoes">Saldo: —</small></label>
                 <label>Renda fixa (%)<input name="renda_fixa" type="number" inputmode="decimal" min="0" max="100" step=".01" required><small class="saldo-sob-meta" data-saldo-meta="renda_fixa">Saldo: —</small></label>
-                <label>Bitcoin (%)<input name="btc" type="number" inputmode="decimal" min="0" max="100" step=".01" required><small class="saldo-sob-meta" data-saldo-meta="btc">Saldo: —</small></label>
+                <label>Cripto (%)<input name="btc" type="number" inputmode="decimal" min="0" max="100" step=".01" required><small class="saldo-sob-meta" data-saldo-meta="btc">Saldo: —</small></label>
                 <label>Caixa tático (%)<input name="caixa" type="number" inputmode="decimal" min="0" max="100" step=".01" required><small class="saldo-sob-meta" data-saldo-meta="caixa">Saldo: —</small></label>
               </fieldset>
               <fieldset class="form-grade">
                 <legend>Saldos informados por você</legend>
                 <p class="subtexto">Preencha só os saldos que o app não busca sozinho. Use R$ 0 se não tiver saldo; campo vazio significa não informado.</p>
-                <label>Valor do Bitcoin que você já tem (R$)<input name="saldo_btc" type="number" inputmode="decimal" min="0" max="999999999999.99" step=".01"></label>
+                <label>BTC manual (R$, apenas referência)<input name="saldo_btc" type="number" inputmode="decimal" min="0" max="999999999999.99" step=".01"></label>
                 <label>Dinheiro reservado para investir (R$)<input name="saldo_caixa" type="number" inputmode="decimal" min="0" max="999999999999.99" step=".01"><small>Não é somado quando você cadastra um CDB como Caixa tático.</small></label>
                 <label>Valor total das suas ações (R$, opcional)<input aria-describedby="saldo-acoes-ajuda" name="saldo_acoes" type="number" inputmode="decimal" min="0" max="999999999999.99" step=".01"><small id="saldo-acoes-ajuda">Só é usado se faltar cotação para calcular sua carteira. Se as cotações aparecem, deixe em branco.</small></label>
               </fieldset>
@@ -264,6 +264,18 @@
               <div class="form-rodape"><button type="submit" class="btn principal" disabled>Salvar balanceamento</button></div>
             </form>
           </article>
+          <form class="cartao balanceamento-cartao" id="mc65" hidden>
+            <h2>Metas por criptomoeda</h2>
+            <p class="mc-aviso"></p>
+            <p class="subtexto">Distribua 100% entre as moedas. A meta geral da carteira não muda.</p>
+            <div class="mc-grade mc-legenda"><span>Moeda</span><span>Atual</span><span>Meta (%)</span><span>Diferença</span></div>
+            <div class="mc-lista"></div>
+            <p class="subtexto">Diferença = atual − meta, em pontos percentuais.</p>
+            <p role="status"></p>
+            <button class="btn principal" type="submit" disabled>Salvar metas de cripto</button>
+            <button class="btn" type="button" data-reler>Recarregar metas</button>
+            <small>Salve para manter as metas na conta. Recarregue para ver mudanças de outro aparelho.</small>
+          </form>
           <article class="cartao balanceamento-cartao">
             <header class="cartao-topo"><div><h2>Distribuição atual e metas</h2><p id="balanceamento-resumo-info"></p></div></header>
             <div class="tabela-area" tabindex="0" role="region" aria-label="Distribuição atual e metas">
@@ -360,7 +372,7 @@
               <li>Se houver imposto a recolher, emita o DARF pelo ReVar ou pelo <a class="text-link" href="https://sicalc.receita.fazenda.gov.br/sicalc/principal" target="_blank" rel="noopener noreferrer">SicalcWeb da Receita</a>, código <strong>6015</strong>, com o mês das vendas.</li>
               <li>Pague a guia no seu banco pelos meios que ela indicar. Se estiver em atraso, use a guia atualizada do SicalcWeb, que calcula os acréscimos.</li>
             </ol>
-            <p>Estimativas conforme as regras conferidas em 15/12/2026. Se a legislação mudar, confira a apuração no ReVar. A estimativa de FIIs usa 20%; a de BDRs e ETFs de renda variável em operações comuns usa 15%, sem a isenção de ações. O cálculo por grupo não é para somar guias ou repetir IRRF e compensações; apure o conjunto no ReVar. ETF de renda fixa segue retenção própria.</p>
+            <p>Regras conferidas em 15/12/2026. Calendário do DARF 6015 conferido até a competência de dezembro de 2026. Se a legislação mudar, confira a apuração no ReVar. A estimativa de FIIs usa 20%; a de BDRs e ETFs de renda variável em operações comuns usa 15%, sem a isenção de ações. O cálculo por grupo não é para somar guias ou repetir IRRF e compensações; apure o conjunto no ReVar. ETF de renda fixa segue retenção própria.</p>
             <p>Fontes: <a class="text-link" target="_blank" rel="noopener noreferrer" href="https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/pagamento/renda-variavel/fundos-de-investimento-no-brasil">Receita: fundos imobiliários</a> · <a class="text-link" target="_blank" rel="noopener noreferrer" href="https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/pagamento/renda-variavel/bolsa-de-valores-1/bolsa-de-valores/">Receita: ganhos em bolsa</a>. O app não emite nem paga guias.</p>
           </article>
           <details class="cartao fiscal-acoes" id="ir-cripto">

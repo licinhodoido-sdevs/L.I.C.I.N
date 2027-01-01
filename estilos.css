@@ -462,3 +462,20 @@ html[data-i5-falha] dialog:not(#conta-dialog):not(#recuperar-dialog)>:not(.dialo
 html[data-i5-falha] dialog:not(#conta-dialog):not(#recuperar-dialog)::before{display:block;padding:12px;content:'Consulta indisponível. Reconecte para atualizar ou feche a janela.'}
 html[data-i5-falha] dialog [data-fechar]{visibility:visible!important}
 html[data-consulta64] :is(a[href="#lancamentos"],#lancamentos,#form-credito){display:none!important}
+
+#mc65{min-width:0;padding:clamp(12px,4vw,22px);font-variant-numeric:tabular-nums}
+#mc65 h2{font-size:1.12rem;margin:0}
+#mc65 p,#mc65 small{display:block;font-size:.84rem;line-height:1.45;margin:10px 0}
+#mc65 small,.mc-legenda{color:var(--muted)}
+.mc-grade{display:grid;grid-template-columns:minmax(0,1fr) 1.05fr 1fr 1.32fr;align-items:center;gap:7px 4px;text-align:right;font-size:.82rem;margin:15px 0;overflow-wrap:anywhere}
+.mc-grade>:first-child{text-align:left}
+.mc-grade input{width:100%;min-width:0;padding:8px 2px;text-align:center;font-size:1rem}
+.mc-legenda{font-size:.73rem;margin-bottom:0}
+.mc-legenda>:nth-child(3){text-align:center}
+.mc-grade i{grid-column:1/-1;height:4px;background:#ad708535;border-radius:8px}
+.mc-grade b{display:block;height:100%;background:#df879c;border-radius:8px}
+#mc65 button{width:100%}
+#mc65 input{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px}
+#mc65 input:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+#mc65 .mc-aviso{font-size:1rem;font-weight:650}
+#mc65 [role=status]{font-weight:600}

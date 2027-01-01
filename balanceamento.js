@@ -2,7 +2,7 @@
   'use strict';
 
   const classes = [
-    ['acoes', 'Ações'], ['renda_fixa', 'Renda fixa'], ['btc', 'Bitcoin (BTC)'], ['caixa', 'Caixa tático'],
+    ['acoes', 'Ações'], ['renda_fixa', 'Renda fixa'], ['btc', 'Cripto'], ['caixa', 'Caixa tático'],
   ];
   const camposSaldo = ['saldo_acoes', 'saldo_btc', 'saldo_caixa'];
   const tetoSaldo = 99_999_999_999_999;
@@ -65,7 +65,7 @@
     const caixaAplicado = emCentavos(mercado.caixa_aplicado);
     const valores = {
       acoes: acoesCotadas ?? saldoInformado('saldo_acoes'), renda_fixa: emCentavos(mercado.renda_fixa),
-      btc: emCentavos(mercado.btc) ?? saldoInformado('saldo_btc'), caixa: caixaAplicado ?? saldoInformado('saldo_caixa'),
+      btc: Object.hasOwn(mercado,'cripto') ? emCentavos(mercado.cripto) : emCentavos(mercado.btc) ?? saldoInformado('saldo_btc'), caixa: caixaAplicado ?? saldoInformado('saldo_caixa'),
     };
     const linhas = classes.map(([chave, nome]) => ({
       chave, nome, valor: valores[chave], meta: config[chave], atual: null, alvo: null, diferenca: null,
@@ -215,7 +215,122 @@
     };
   }
 
-  const api = Object.freeze({ padrao, validar, resumir, montar });
+  function metasInternas(entradas) {
+    const pares = Object.entries(entradas).map(([k,v])=>{
+      const s=String(v).trim().replace(',','.');
+      if(!/^\d{1,3}(\.\d{1,2})?$/.test(s)||Number(s)>100)
+        throw Error('Preencha cada meta de 0 a 100%, com até duas casas.');
+      return [k,Math.round(Number(s)*100)];
+    });
+    const soma=pares.reduce((s,[,v])=>s+v,0);
+    if(soma!==10000)throw Error('Soma de '+percentual.format(soma/10000)+'. Ajuste para 100%.');
+    return Object.fromEntries(pares);
+  }
+
+  function dividir(linhas,metas,completo=true) {
+    const valores=linhas.map(p=>Number.isFinite(p.quantidade)&&p.quantidade>=0 ? emCentavos(p.valor):null);
+    const soma=valores.reduce((s,v)=>s+(v??0),0);
+    const total=completo&&linhas.length&&valores.every(v=>v!==null)&&Number.isSafeInteger(soma)?soma/100:null;
+    return {total,itens:linhas.map(({moeda},i)=>{
+      const atual=total>0?valores[i]*100/soma:null;
+      const meta=metas[moeda];
+      return {moeda,atual,dif:atual===null||meta==null?null:atual-meta/100};
+    })};
+  }
+
+  function painelMoedas(form,nuvem){
+    const reler=form.querySelector('[data-reler]');
+    let ciclo=0,revisao=null,pronto=false,ocupado=false,sujo=false,erro='';
+    const lista=form.querySelector('.mc-lista'),status=form.querySelector('[role=status]');
+    const botao=form.querySelector('button'),fmt=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2,signDisplay:'exceptZero'});
+    let chave='',linhas=[],completo=false,rascunho=new Map(),campos=new Map(),salva=false;
+    function pintar(){
+      const valores=Object.fromEntries([...campos].map(([m,c])=>[m,c.input.value]));
+      let metas;
+      try{metas=metasInternas(valores)}catch(e){status.textContent=e.message}
+      botao.disabled=!metas||!chave||!pronto||ocupado||!sujo;
+      reler.disabled=ocupado;
+      for(const {input} of campos.values())input.disabled=ocupado||!pronto;
+      if(metas)status.textContent=salva?'100% distribuídos · Salvo na conta.':'100% distribuídos · Pronto para guardar.';
+      if(erro||ocupado)status.textContent=erro||'Sincronizando metas…';
+      const calc=dividir(linhas,{},completo);
+      const aviso=form.querySelector('.mc-aviso');
+      aviso.textContent=calc.total===null?'Percentuais indisponíveis. Confira quantidades e cotações.':calc.total===0?'Sem saldo em cripto para calcular percentuais.':'Total em cripto · '+moeda.format(calc.total);
+      const atuais=new Map(calc.itens.map(x=>[x.moeda,x.atual]));
+      for(const [m,c] of campos){
+        const atual=atuais.has(m)?atuais.get(m):calc.total>0?0:null;
+        const s=c.input.value.trim().replace(',','.');
+        const dif=atual!==null&&/^\d{1,3}(\.\d{1,2})?$/.test(s)&&Number(s)<=100?atual-Number(s):null;
+        c.atual.textContent=atual===null?'—':percentual.format(atual/100);
+        c.dif.textContent=dif===null?'—':fmt.format(dif)+' p.p.';
+        c.barra.style.width=(atual??0)+'%';
+      }
+    }
+    function atualizar(novas,ok){
+      linhas=novas;completo=ok;
+      if(!chave)return;
+      const nomes=[...new Set([...linhas.map(x=>x.moeda),...rascunho.keys()])];
+      if(nomes.join()!==[...campos.keys()].join()){
+        lista.replaceChildren();campos.clear();
+        for(const m of nomes){
+          const tr=document.createElement('div');tr.className='mc-grade';
+          tr.innerHTML='<strong></strong><span></span><input inputmode="decimal" type="text" maxlength="6" placeholder="—"><output></output><i><b></b></i>';
+          const [nome,atual,input,dif]=tr.children;
+          nome.textContent=m.toUpperCase();input.setAttribute('aria-label','Meta de '+nome.textContent+' em %');
+          input.value=rascunho.get(m)??'';
+          input.oninput=()=>{rascunho.set(m,input.value);salva=false;sujo=true;erro='';pintar()};
+          campos.set(m,{atual,input,dif,barra:tr.querySelector('b')});lista.append(tr);
+        }
+      }
+      pintar();
+    }
+    function validarResposta(r){
+      if(!r||typeof r.revisao!=='string'||!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(r.revisao)||
+        !r.metas||Array.isArray(r.metas)||!Object.entries(r.metas).every(([k,v])=>/^[a-z0-9][a-z0-9.-]{0,14}$/.test(k)&&/[a-z]/.test(k)&&k!=='constructor'&&Number.isInteger(v)&&v>=0&&v<=10000)||
+        Object.values(r.metas).reduce((n,v)=>n+v,0)!==10000)throw Error('Resposta inválida');
+    }
+    async function carregar(){
+      if(!chave||ocupado)return;
+      const ticket=ciclo;
+      ocupado=true;pronto=false;erro='';pintar();
+      try{
+        const r=await nuvem.metasMoedas();
+        if(ticket!==ciclo)return;
+        if(r!==null)validarResposta(r);
+        revisao=r?.revisao??null;salva=!!r;sujo=false;pronto=true;
+        rascunho.clear();lista.replaceChildren();campos.clear();
+        for(const [m,v] of Object.entries(r?.metas??{}))rascunho.set(m,String(v/100).replace('.',','));
+        atualizar(linhas,completo);
+      }catch{if(ticket===ciclo)erro='Não foi possível ler as metas. Recarregue antes de editar.'}
+      finally{if(ticket===ciclo){ocupado=false;pintar()}}
+    }
+    reler.onclick=()=>{if(!sujo||confirm('Descartar as edições locais e ler as metas da conta?'))void carregar()};
+    form.onsubmit=async e=>{
+      e.preventDefault();if(!chave||botao.disabled||ocupado||!pronto||!sujo)return;
+      const ticket=ciclo;
+      ocupado=true;erro='';pintar();
+      try{
+        const metas=metasInternas(Object.fromEntries([...campos].map(([m,c])=>[m,c.input.value])));
+        const r=await nuvem.metasMoedas({p_metas:metas,p_revisao:revisao});
+        if(ticket!==ciclo)return;
+        validarResposta(r);
+        if(Object.keys(metas).length!==Object.keys(r.metas).length||Object.keys(metas).some(k=>metas[k]!==r.metas[k]))throw Error('Divergência');
+        revisao=r.revisao;salva=true;sujo=false;
+      }catch(e){
+        if(ticket!==ciclo)return;
+        if(e.codigo==='PT409'){pronto=false;erro='Metas alteradas em outro aparelho. Recarregue para conferir.'}
+        else erro='Salvamento não confirmado. Confira ou tente novamente.';
+      }finally{if(ticket===ciclo){ocupado=false;pintar()}}
+    };
+    return {atualizar,conectar(id){
+      ciclo++;chave=!!id;ocupado=pronto=sujo=salva=false;erro='';revisao=null;
+      form.hidden=!chave;campos.clear();lista.replaceChildren();rascunho.clear();
+      linhas=[];completo=false;
+      if(chave)void carregar();
+    }};
+  }
+
+  const api = Object.freeze({ dividir, metasInternas, painelMoedas, padrao, validar, resumir, montar });
   globalThis.LicinBalanceamento = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

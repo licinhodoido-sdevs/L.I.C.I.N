@@ -154,7 +154,7 @@ function montarHistorico({painel,ler,salvar,aoMudar}){
   return {conectar,operacoes:()=>carregado?operacoes.slice():null};
 }
 function montar({painel,form,corpo,status,ler,salvar,emBitcoin}){
-  let conta=false,config={},precos={},precosDia={},sessao=0,consulta=0,quando=0,carregando=false;
+  let quantidadesLidas=false,conta=false,config={},precos={},precosDia={},sessao=0,consulta=0,quando=0,carregando=false;
   const enviar=form.querySelector('button');
   let saldos={};
   const indica=document.getElementById('origem-saldo-cripto');
@@ -185,7 +185,7 @@ function montar({painel,form,corpo,status,ler,salvar,emBitcoin}){
         else row.cells[n+2].textContent=valores[n];
       }
     }
-    emBitcoin(linhas[0].valor,linhas.some(p=>p.quantidade>0&&p.valor==null)?null:linhas.reduce((t,p)=>t+(p.valor??0),0),linhas);
+    emBitcoin(linhas[0].valor,linhas.some(p=>p.quantidade>0&&p.valor==null)?null:linhas.reduce((t,p)=>t+(p.valor??0),0),linhas,quantidadesLidas);
   }
   async function consultar(){
     if(!conta||!navigator.onLine||document.hidden||carregando||Date.now()-quando<55000)return;
@@ -213,14 +213,14 @@ function montar({painel,form,corpo,status,ler,salvar,emBitcoin}){
   }
   async function conectar(ativa){
     if(ativa===conta)return;
-    conta=ativa;painel.hidden=!ativa;enviar.disabled=true;
+    quantidadesLidas=false;conta=ativa;painel.hidden=!ativa;enviar.disabled=true;
     const atual=++sessao;
     if(!ativa){config={};precos={};precosDia={};quando=0;carregando=false;tabela();return;}
     status.textContent='Carregando suas quantidades…';
     try{
       const r=await ler();
       if(atual!==sessao)return;
-      config=r??{};for(const m of ativos)form.elements[m].value=config[m]??'';
+      quantidadesLidas=true;config=r??{};for(const m of ativos)form.elements[m].value=config[m]??'';
       enviar.disabled=false;tabela();
       consultar();
     }catch{if(atual===sessao)status.textContent='Não foi possível carregar suas quantidades.';}
