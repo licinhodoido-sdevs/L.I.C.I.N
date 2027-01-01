@@ -475,6 +475,12 @@ html[data-consulta64] :is(a[href="#lancamentos"],#lancamentos,#form-credito){dis
 .mc-grade i{grid-column:1/-1;height:4px;background:#ad708535;border-radius:8px}
 .mc-grade b{display:block;height:100%;background:#df879c;border-radius:8px}
 #mc65 button{width:100%}
+.mc66{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:left;margin:4px 0 12px;padding:12px 8px;border-radius:12px;background:linear-gradient(125deg,#74243f59,#39182755);gap:12px 6px}
+.mc66 dt{font-size:.74rem;color:var(--muted)}
+.mc66 dd{margin:4px 0 0;font-weight:600;overflow-wrap:anywhere}
+.mc66 div:nth-child(3){color:var(--gold)}
+.mc66 div:last-child{grid-column:span 2}
+@media(max-width:480px){.mc66{grid-template-columns:repeat(2,minmax(0,1fr))}.mc66 div:nth-child(3){grid-column:1/-1}}
 #mc65 input{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px}
 #mc65 input:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 #mc65 .mc-aviso{font-size:1rem;font-weight:650}

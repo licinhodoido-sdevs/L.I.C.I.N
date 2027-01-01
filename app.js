@@ -342,12 +342,14 @@ const LicinComposicao=(()=>{
     },
   });
 
+  let patrimonioCarregado66=false;
   const nuvem = LicinNuvem.montar({
     elemento: $('conta-conteudo'),
     onDados(dadosRemotos) {
       // Valide o histórico antes de substituir a carteira mostrada.
       calcular(dadosRemotos.acoes, {}, { permitirSemCotacao: true });
       dadosRemotos.rendaFixa.forEach(LicinRendaFixa.calcular);
+      patrimonioCarregado66=!!nuvem.conectado;
       if (!nuvem.conectado) avisos.limparLeituras();
       if (JSON.stringify(dados) === JSON.stringify(dadosRemotos) && !painelDesatualizado64) return;
       painelDesatualizado64=false;
@@ -390,6 +392,7 @@ const LicinComposicao=(()=>{
         avisos.limparLeituras();
         sincronizarTela();
       }
+      if(!conectado)patrimonioCarregado66=false;
       metasCripto.conectar(conectado);
       balanceamento.conectar(conectado);
       cripto.conectar(conectado);
@@ -444,10 +447,12 @@ const LicinComposicao=(()=>{
       { tabela: $('balanceamento-resumo'), informe: $('balanceamento-resumo-info') },
     ],
     ler: nuvem.lerBalanceamento, salvar: nuvem.salvarBalanceamento,
-    onResumo: resumo => oportunidades.atualizar({ balanceamento: resumo }),
+    onResumo: resumo => {metasCripto.classe(resumo?.metaConfirmada);oportunidades.atualizar({ balanceamento: resumo })},
   });
 
-  window.addEventListener('offline',()=>metasCripto.atualizar(posicoesCriptoResumo,false));
+  const invalidarMoedas=()=>{metasCripto.patrimonio(null,null);metasCripto.atualizar(posicoesCriptoResumo,false)};
+  window.addEventListener('offline',invalidarMoedas);
+  window.addEventListener('pageshow',e=>{if(e.persisted)invalidarMoedas()});
   const cripto = LicinCripto.montar({
     painel:$('painel-cripto'),form:$('form-cripto'),corpo:$('posicoes-cripto'),status:$('status-cripto'),
     ler:nuvem.lerCripto,salvar:nuvem.salvarCripto,
@@ -894,6 +899,9 @@ function atualizarPatrimonio(b3,cdb,nB3,nCdb) {
       custoRendaFixa:cdbs.reduce((total,p)=>total+p.calculo.principal,0),custoCripto,
     });
     const totalComposicao=atualizarPatrimonio(carteira.valor,saldoRendaFixa,posicoes.length,cdbs.length);
+    const coberto=patrimonioCarregado66&&nuvem.conectado&&navigator.onLine&&!painelDesatualizado64&&!document.documentElement.hasAttribute("data-i5-falha")
+      &&LicinComposicao.montar(posicoes,cdbs,saldoCriptoTotal,dados.i5,totalComposicao).total!==null&&Number.isFinite(saldoRendaFixa)&&(!dados.i5||Number.isFinite(dados.i5.caixa));
+    metasCripto.patrimonio(coberto?totalComposicao:null,operacoesCriptoResumo);
     if(navigator.onLine&&!document.documentElement.hasAttribute("data-i5-falha")) LicinComposicao.render(posicoes,cdbs,saldoCriptoTotal,dados.i5,totalComposicao);
     LicinNumerosVivos.mostrar($('res-custo'),valor(investido));
     preencherResultado('res-aberto',emAberto);

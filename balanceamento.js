@@ -85,7 +85,7 @@
     const entradas = form.querySelectorAll('input');
     const saldosMeta = new Map([...form.querySelectorAll('[data-saldo-meta]')].map(e=>[e.dataset.saldoMeta,e]));
     let mercado = {};
-    let config = padrao;
+    let config = padrao, metaConfirmada=null;
     let conectado = false;
     let pronto = false;
     let carregando = false;
@@ -117,7 +117,7 @@
 
     function mostrar() {
       const { total, linhas, acoesInformadas, caixaPeloCdb } = resumir(mercado, config);
-      if (onResumo) onResumo(pronto ? { total, linhas } : null);
+      if (onResumo) onResumo(pronto ? { total, linhas, metaConfirmada } : null);
       let mensagem;
       if (!pronto) mensagem = 'Carregando as metas da sua carteira…';
       else if (total === 0) mensagem = 'Inclua os valores da carteira para calcular o balanceamento.';
@@ -158,6 +158,7 @@
         const resposta = await ler();
         if (versao !== pedido) return;
         config = resposta || padrao;
+        metaConfirmada=resposta?.btc??null;
         pronto = true;
         editar(true);
         preencher();
@@ -184,7 +185,7 @@
         feedback.textContent = 'Salvando metas e saldos…';
         await salvar(novos);
         if (versao !== pedido) return;
-        config = novos;
+        config = novos; metaConfirmada=novos.btc;
         mostrar();
         feedback.textContent = 'Metas e saldos salvos na sua carteira.';
       } catch (erro) {
@@ -238,7 +239,24 @@
     })};
   }
 
+  function compararMoeda(p,total,geral,interna,ops){
+    const temPreco=Number.isFinite(p?.preco)&&p.preco>0;
+    const saldo=temPreco&&Number.isFinite(p.valor)&&p.valor>=0?p.valor:null;
+    const valido=n=>Number.isInteger(n)&&n>=0&&n<=10000;
+    const ideal=valido(geral)&&valido(interna)?geral*interna/1e8:null;
+    const atual=saldo!==null&&Number.isFinite(total)&&total>0&&saldo<=total?saldo/total:null;
+    const situacao=atual===null||ideal===null?'—':Math.abs(atual-ideal)<1e-12?'Na meta':atual<ideal?'Abaixo da meta':'Acima da meta';
+    const hist=Array.isArray(ops)&&p?ops.filter(o=>o.moeda?.toLowerCase()===p.moeda):[];
+    const base=p?.quantidade>0&&hist.length&&hist.every(o=>o.tipo!=='compra'||o.taxas!=null)
+      ?globalThis.LicinCripto.custoEmCarteira(hist,[p]):null;
+    const medio=base>0?base/p.quantidade:null;
+    return {atual,ideal,situacao,saldo,medio,variacao:temPreco&&medio?p.preco/medio-1:null};
+  }
   function painelMoedas(form,nuvem){
+    let geral=null,total=null,ops=null;
+    const qtd=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:8});
+    const preco=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:8});
+    const exibir=(v,f)=>Number.isFinite(v)?f.format(v):'—';
     const reler=form.querySelector('[data-reler]');
     let ciclo=0,revisao=null,pronto=false,ocupado=false,sujo=false,erro='';
     const lista=form.querySelector('.mc-lista'),status=form.querySelector('[role=status]');
@@ -264,6 +282,12 @@
         c.atual.textContent=atual===null?'—':percentual.format(atual/100);
         c.dif.textContent=dif===null?'—':fmt.format(dif)+' p.p.';
         c.barra.style.width=(atual??0)+'%';
+        const p=completo?linhas.find(x=>x.moeda===m):null;
+        const info=compararMoeda(p,calc.total!==null&&calc.total<=total?total:null,geral,pronto?metas?.[m]:null,ops);
+        const dados=[exibir(info.atual,percentual),exibir(info.ideal,percentual),info.situacao,
+          exibir(p?.quantidade,qtd),exibir(info.medio,preco),exibir(p?.preco>0?p.preco:null,preco),
+          exibir(info.variacao,percentual),exibir(info.saldo,moeda)];
+        c.valores.forEach((el,i)=>el.textContent=dados[i]);
       }
     }
     function atualizar(novas,ok){
@@ -279,7 +303,13 @@
           nome.textContent=m.toUpperCase();input.setAttribute('aria-label','Meta de '+nome.textContent+' em %');
           input.value=rascunho.get(m)??'';
           input.oninput=()=>{rascunho.set(m,input.value);salva=false;sujo=true;erro='';pintar()};
-          campos.set(m,{atual,input,dif,barra:tr.querySelector('b')});lista.append(tr);
+          const bloco=document.createElement('dl');bloco.className='mc66';
+          const valores=['% Carteira','% Ideal','Posição','Quantidade','Preço médio','Preço atual','Variação sobre o médio','Saldo'].map(rotulo=>{
+            const div=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');
+            dt.textContent=rotulo;div.append(dt,dd);bloco.append(div);return dd;
+          });
+          tr.append(bloco);
+          campos.set(m,{atual,input,dif,valores,barra:tr.querySelector('b')});lista.append(tr);
         }
       }
       pintar();
@@ -322,7 +352,8 @@
         else erro='Salvamento não confirmado. Confira ou tente novamente.';
       }finally{if(ticket===ciclo){ocupado=false;pintar()}}
     };
-    return {atualizar,conectar(id){
+    return {atualizar,classe(v){geral=v;pintar()},patrimonio(v,h){total=v;ops=h;pintar()},conectar(id){
+      total=geral=ops=null;
       ciclo++;chave=!!id;ocupado=pronto=sujo=salva=false;erro='';revisao=null;
       form.hidden=!chave;campos.clear();lista.replaceChildren();rascunho.clear();
       linhas=[];completo=false;
@@ -330,7 +361,7 @@
     }};
   }
 
-  const api = Object.freeze({ dividir, metasInternas, painelMoedas, padrao, validar, resumir, montar });
+  const api = Object.freeze({ compararMoeda, dividir, metasInternas, painelMoedas, padrao, validar, resumir, montar });
   globalThis.LicinBalanceamento = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
