@@ -7,8 +7,14 @@ test('calcula sobre ganho líquido e confirma prazo na agenda oficial, sem presu
  assert.equal(r.vencimento.data,'2026-12-30');
  assert.match(r.vencimento.fonte,/receitafederal/);
 });
-test('isenta operação comum no limite; não produz prazo exato sem fonte',()=>{
+test('confirma o prazo oficial de dezembro de 2026 e a isenção no limite',()=>{
  const r=I().calcular({...caso,periodo:'2026-12',vendas:20000,custo:10000});
+ assert.equal(r.isento,true);assert.equal(r.recolher,0);
+ assert.equal(r.vencimento.data,'2027-01-29');
+ assert.equal(r.vencimento.fonte,'https://www.gov.br/receitafederal/pt-br/assuntos/agenda-tributaria/2027/Janeiro/dia-29-01-2027');
+});
+test('mantém isenção no limite sem inventar prazo para janeiro',()=>{
+ const r=I().calcular({...caso,periodo:'2027-01',vendas:20000,custo:10000});
  assert.equal(r.isento,true);assert.equal(r.recolher,0);
  assert.equal(r.vencimento.data,null);
 });
