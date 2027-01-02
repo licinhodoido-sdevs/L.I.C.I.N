@@ -21,7 +21,7 @@
     },0);
     const custoMedio=capitalDias/dias;
     return {custoMedio,creditado:valor,taxa:custoMedio>0?valor/custoMedio:null,acumulado:ate<fim,ate,
-      taxaEstimada:inclui.some(op=>op.taxas===null||(op.tipo==='bonificacao'&&op.custoFiscal===null))};
+      taxaEstimada:inclui.some(op=>(['compra','venda'].includes(op.tipo)&&op.taxas==null)||(op.tipo==='bonificacao'&&op.custoFiscal==null))};
   }
   const api=Object.freeze({anual});
   if(typeof module==='object'&&module.exports)module.exports=api;else raiz.LicinRendaProventos=api;

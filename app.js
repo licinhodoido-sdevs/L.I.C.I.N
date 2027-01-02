@@ -101,9 +101,11 @@ const LicinComposicao=(()=>{
        g.liquido=soma(g.liquido,valido?liq-p:null);
        const taxas=(op.tributosRF??[]).filter(x=>x.id===r.id&&x.dia===r.data);
        const t=taxas.length===1?taxas[0]:null;
+       // Só exibir parcelas documentadas. A diferença não identifica o tributo.
+       const confere=v=>v==null||(Number.isSafeInteger(v)&&v>=0&&v<=bruto-liq);
        const ok=valido&&t&&t.bruto===bruto&&t.liquido===liq&&t.principal===p&&
-         [t.ir,t.iof].every(v=>Number.isSafeInteger(v)&&v>=0)&&t.ir+t.iof===bruto-liq;
-       g.ir=soma(g.ir,ok?t.ir:null);g.iof=soma(g.iof,ok?t.iof:null);
+         confere(t.ir)&&confere(t.iof)&&(t.ir==null||t.iof==null||t.ir+t.iof===bruto-liq);
+       g.ir=soma(g.ir,ok?t.ir??null:null);g.iof=soma(g.iof,ok?t.iof??null:null);
      }
    }
    return [...grupos.values()].sort((a,b)=>b.data.localeCompare(a.data)).map(g=>({...g,
@@ -938,6 +940,17 @@ function atualizarPatrimonio(b3,cdb,nB3,nCdb) {
     const vazia = $('posicoes').querySelector('[data-posicoes-vazias]');
     if (vazia) vazia.colSpan = colunasVisiveis.length;
   }
+  function origemCotacao(q, agora = new Date()) {
+    if (!q) return '';
+    const tipo = q.modalidade === 'fechamento' ? 'Fechamento' : 'brapi';
+    const ms = Date.parse(q.data);
+    if (!Number.isFinite(ms)) return tipo + ' · sem horário';
+    if (ms > agora.getTime()) return tipo + ' · horário a conferir';
+    const aberta = ['aberta', 'leilao'].includes(LicinPregao.estado(agora).codigo);
+    const aviso = aberta && agora.getTime() - ms > 3600000 ? ' · Desatualizada (>1 h)' : '';
+    return tipo + ' · ' + momentoCotacao.format(new Date(ms)) + aviso;
+  }
+
   function textoVariacao(cotacao, quantidade) {
     const dia = LicinPosicoes.variacaoDia(cotacao, quantidade);
     if (dia) return `${dia.estimada ? "≈ " : ""}${moedaSinal.format(dia.valor)} · ${percentual.format(dia.porcentagem)}`;
@@ -963,9 +976,10 @@ function atualizarPatrimonio(b3,cdb,nB3,nCdb) {
       const preco = valor(cotacoes[p.ticker]);
       LicinNumerosVivos.mostrar(numero,preco);
       numero.classList.toggle('cotacao-destaque', cotacoes[p.ticker] != null);
-      celula.title = cotacao?.data ? 'Cotação da fonte: ' + momentoCotacao.format(new Date(cotacao.data)) : '';
       const fonte = celula.querySelector('[data-modalidade-cotacao]');
-      fonte.hidden = cotacao?.modalidade !== 'fechamento';
+      fonte.textContent = origemCotacao(cotacao);
+      fonte.hidden = !cotacao;
+      celula.title = fonte.textContent;
       LicinNumerosVivos.mostrar(linha.querySelector('[data-valor-posicao]'),valor(p.valor));
       LicinNumerosVivos.mostrar(linha.querySelector('[data-coluna=dia]'),textoVariacao(cotacao,p.quantidade));
       const resultado = linha.querySelector('[data-resultado-posicao]');
@@ -988,7 +1002,7 @@ function atualizarPatrimonio(b3,cdb,nB3,nCdb) {
     const abertas = posicoes.map(p => `<tr data-ticker-posicao="${escapeHTML(p.ticker)}">
       <td data-coluna="ativo"><a href="#acompanhamento" data-analisar="${escapeHTML(p.ticker)}" class="atalho-analise" aria-label="Analisar ${escapeHTML(p.ticker)}"><strong>${escapeHTML(p.ticker)}</strong><small>${p.segmento ? escapeHTML(LicinCarteira.categorias[p.segmento]) : 'Analisar'}</small></a></td>
       <td data-coluna="quantidade">${inteiro.format(p.quantidade)}</td>
-      <td data-coluna="medio">${valor(p.precoMedio)}</td><td data-coluna="cotacao" data-preco-posicao><span data-numero-cotacao${cotacoes[p.ticker] != null ? ' class="cotacao-destaque"' : ''}>${valor(cotacoes[p.ticker])}</span><small data-modalidade-cotacao${detalhesCotacoes[p.ticker]?.modalidade !== 'fechamento' ? ' hidden' : ''}>Fechamento</small></td>
+      <td data-coluna="medio">${valor(p.precoMedio)}</td><td data-coluna="cotacao" data-preco-posicao><span data-numero-cotacao${cotacoes[p.ticker] != null ? ' class="cotacao-destaque"' : ''}>${valor(cotacoes[p.ticker])}</span><small data-modalidade-cotacao${!detalhesCotacoes[p.ticker] ? ' hidden' : ''}>${escapeHTML(origemCotacao(detalhesCotacoes[p.ticker]))}</small></td>
       <td data-coluna="saldo" data-valor-posicao>${valor(p.valor)}</td><td data-coluna="dia">${textoVariacao(detalhesCotacoes[p.ticker], p.quantidade)}</td>
       <td data-coluna="aberto" data-resultado-posicao class="${classeSinal(p.naoRealizado)}"><span data-resultado-numero>${valor(p.naoRealizado, moedaSinal)}</span> <small data-resultado-margem${p.naoRealizado==null||p.custo<=0?' hidden':''}>${p.naoRealizado!=null&&p.custo>0?percentual.format(p.naoRealizado/p.custo):''}</small></td>
       <td data-coluna="realizado" class="${classeSinal(p.realizado)}">${valor(p.realizado, moedaSinal)}</td>
@@ -1124,7 +1138,7 @@ function atualizarPatrimonio(b3,cdb,nB3,nCdb) {
     cotacoes = Object.fromEntries(Object.entries(detalhesCotacoes).map(([ticker, item]) => [ticker, Math.round(item.preco * 100) / 100]));
     const ausentes = ativos.filter(ticker => !Object.hasOwn(cotacoes, ticker));
     const pendentes = ativos.filter(ticker => !atualizadas.has(ticker) && detalhesCotacoes[ticker]);
-    status.textContent = ['Consultado às ' + horaLocal.format(new Date()) + ' (Brasília).',
+    status.textContent = ['Tentativa de consulta às ' + horaLocal.format(new Date()) + '. Horários da fonte em cada ativo (Brasília).',
       pendentes.length ? 'Última leitura exibida para ' + pendentes.join(', ') + '.' : '',
       ausentes.length ? 'Sem cotação para ' + ausentes.join(', ') + '.' : ''].filter(Boolean).join(' ');
     atualizarValoresDeMercado();
